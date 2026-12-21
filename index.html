@@ -284,6 +284,79 @@
         font-weight: 600;
       }
 
+      /* Étape en cours : ajoute class="en-cours" sur le <li> */
+      .etapes li.en-cours {
+        border-style: dashed;
+        border-color: var(--accent);
+      }
+      .etapes li.en-cours .numero {
+        background: var(--accent-doux);
+        color: var(--accent);
+        border-color: var(--accent);
+      }
+      .etapes li.en-cours .etat {
+        color: var(--accent);
+        font-weight: 600;
+      }
+      .etapes li .detail {
+        display: block;
+        font-size: 0.88rem;
+        color: var(--texte-doux);
+        margin-top: 2px;
+      }
+
+      /* ---------- Barre de progression du parcours ---------- */
+      .progression {
+        background: var(--carte);
+        border: 1px solid var(--bordure);
+        border-radius: 16px;
+        padding: 18px 20px;
+        margin-bottom: 16px;
+      }
+      .progression-texte {
+        display: flex;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 8px;
+        font-size: 0.95rem;
+        margin-bottom: 10px;
+      }
+      .progression-texte strong {
+        color: var(--accent);
+      }
+      .jauge {
+        height: 10px;
+        border-radius: 999px;
+        background: var(--accent-doux);
+        overflow: hidden;
+      }
+      .jauge span {
+        display: block;
+        height: 100%;
+        border-radius: 999px;
+        background: var(--accent);
+      }
+      .sous-titre-parcours {
+        margin: 32px 0 12px;
+        font-size: 1.1rem;
+      }
+      .sous-titre-parcours small {
+        font-weight: 400;
+        color: var(--texte-doux);
+        font-size: 0.9rem;
+      }
+      @media (max-width: 600px) {
+        .etapes li {
+          display: grid;
+          grid-template-columns: 36px 1fr;
+          column-gap: 14px;
+          row-gap: 4px;
+          padding: 14px 16px;
+        }
+        .etapes li .numero { grid-row: span 2; }
+        .etapes li .etat { margin-left: 0; grid-column: 2; }
+      }
+
       /* ---------- Encadré du jeu ---------- */
       .encadre {
         background: var(--texte);
@@ -383,6 +456,14 @@
       <section id="parcours">
         <div class="etiquette">Parcours</div>
         <h2>Mon bac à sable, étape par étape</h2>
+        <!-- Barre de progression : mets à jour les chiffres et la largeur (en %) quand une étape avance -->
+        <div class="progression">
+          <div class="progression-texte">
+            <span><strong>Parcours de base terminé : 7 étapes sur 7</strong></span>
+            <span>Bonus : 5 étapes sur 5</span>
+          </div>
+          <div class="jauge"><span style="width: 100%"></span></div>
+        </div>
         <!-- Pour marquer une étape comme terminée : class="fait" et « Terminé » -->
         <ol class="etapes">
           <li class="fait"><span class="numero">1</span> Créer mon dépôt GitHub <span class="etat">Terminé</span></li>
@@ -392,6 +473,16 @@
           <li class="fait"><span class="numero">5</span> Travailler avec des branches et des pull requests <span class="etat">Terminé</span></li>
           <li class="fait"><span class="numero">6</span> <span>Construire un petit outil utile : <a href="courses.html">ma liste de courses de Noël</a></span> <span class="etat">Terminé</span></li>
           <li class="fait"><span class="numero">7</span> <span>Monter un agent de veille : <a href="gta6.html">le carnet des secrets de GTA 6</a></span> <span class="etat">Terminé</span></li>
+        </ol>
+
+        <h3 class="sous-titre-parcours">Bonus : pour aller plus loin <small>(étapes ajoutées en chemin)</small></h3>
+        <!-- Étape en cours : class="en-cours" et « En cours » -->
+        <ol class="etapes" start="8">
+          <li class="fait"><span class="numero">8</span> <span>Créer un vrai jeu complet : <a href="towerdefense.html">Les Gardiens du Sapin</a><span class="detail">Un tower defense avec 4 tourelles, des vagues de Grignous et un record.</span></span> <span class="etat">Terminé</span></li>
+          <li class="fait"><span class="numero">9</span> <span>Passer du PC au téléphone avec un QR code<span class="detail">Ma liste de courses, mon carnet GTA 6 et mon record suivent sur le téléphone.</span></span> <span class="etat">Terminé</span></li>
+          <li class="fait"><span class="numero">10</span> <span>Faire composer une musique à l'IA<span class="detail">Une musique de Noël originale, jouée directement par le navigateur dans le tower defense.</span></span> <span class="etat">Terminé</span></li>
+          <li class="fait"><span class="numero">11</span> <span>Rendre mon agent de veille autonome<span class="detail">Chaque lundi matin, il cherche de nouveaux secrets GTA 6 et me propose la mise à jour.</span></span> <span class="etat">Terminé</span></li>
+          <li class="fait"><span class="numero">12</span> <span>Passer à la 3D : <a href="sniper.html">Opération Flocon</a><span class="detail">Un jeu de tir de précision en 3D dans une vallée enneigée, avec 5 missions.</span></span> <span class="etat">Terminé</span></li>
         </ol>
       </section>
 
