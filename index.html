@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <!--
-  Page d'accueil de mon bac à sable.
-  Les réglages faciles à changer (couleurs) sont tout en haut du bloc <style>.
-  Les textes sont dans la partie <body>, plus bas.
+  Page d'accueil du bac à sable.
+  - Les couleurs se changent tout en haut du bloc <style>.
+  - Pour ajouter un projet : copie un bloc <a class="projet"> et mets son image dans le dossier images/.
+  - Pour ajouter une étape : copie un <li> dans la partie « Parcours ».
 -->
 <html lang="fr">
   <head>
@@ -12,548 +13,221 @@
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Mon bac à sable</title>
+    <title>Bac à sable</title>
+    <meta name="description" content="Des jeux, des outils et un agent de veille construits avec l'intelligence artificielle." />
 
-    <!-- Police d'écriture « Inter », chargée depuis Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&display=swap"
-      rel="stylesheet"
-    />
+    <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600&display=swap" rel="stylesheet" />
 
     <style>
-      /* ====== TES COULEURS : change-les ici, tout le site suivra ====== */
+      /* ====== LES COULEURS : change-les ici, toute la page suivra ====== */
       :root {
-        --accent: #e63946;        /* ton rouge : boutons, titres, détails */
-        --accent-doux: #fde8ea;   /* version très claire du rouge, pour les fonds */
-        --fond: #fbf8f6;          /* fond de la page, blanc cassé chaud */
-        --carte: #ffffff;         /* fond des cartes */
-        --texte: #1d1d1f;         /* texte principal, presque noir */
-        --texte-doux: #6b6b70;    /* texte secondaire, gris */
-        --bordure: #ece7e3;       /* fines bordures */
+        --accent: #e63946;      /* le rouge, réservé à quelques détails */
+        --fond: #ffffff;
+        --texte: #161618;
+        --texte-doux: #5c5c63;
+        --trait: #dcdcdf;       /* fines lignes de séparation */
+        --bloc: #f3f3f4;        /* fond gris de la partie « Méthode » */
       }
 
-      * {
-        box-sizing: border-box;
-      }
-
+      * { box-sizing: border-box; min-width: 0; }
+      html { scroll-behavior: smooth; }
       body {
         margin: 0;
-        font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+        font: 17px/1.55 "Hanken Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
         background: var(--fond);
         color: var(--texte);
-        line-height: 1.6;
         -webkit-font-smoothing: antialiased;
-        overflow-x: clip; /* évite que la tache rouge crée un défilement horizontal */
       }
-
-      .conteneur {
-        max-width: 960px;
-        margin: 0 auto;
-        padding: 0 24px;
-      }
+      img { display: block; width: 100%; }
+      a { color: inherit; }
+      a:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
+      .large { max-width: 1240px; margin: 0 auto; padding: 0 clamp(20px, 4vw, 48px); }
 
       /* ---------- Barre du haut ---------- */
-      nav {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        padding: 24px 0;
-      }
-      .logo {
-        font-weight: 800;
-        font-size: 1.1rem;
-        letter-spacing: -0.02em;
-      }
-      .logo span {
-        color: var(--accent);
-      }
-      nav ul {
-        display: flex;
-        gap: 28px;
-        list-style: none;
-        margin: 0;
-        padding: 0;
-      }
-      nav a {
-        color: var(--texte-doux);
-        text-decoration: none;
-        font-weight: 500;
-        font-size: 0.95rem;
-      }
-      nav a:hover {
-        color: var(--accent);
-      }
+      nav { display: flex; justify-content: space-between; align-items: center; height: 72px; }
+      nav a { text-decoration: none; }
+      .logo { font-weight: 600; font-size: 1.1rem; display: flex; align-items: center; gap: 10px; }
+      .logo::before { content: ""; width: 12px; height: 12px; background: var(--accent); }
+      nav div { display: flex; gap: clamp(16px, 3vw, 32px); }
+      nav div a { color: var(--texte-doux); padding: 10px 0; }
+      nav div a:hover { color: var(--texte); }
 
-      /* ---------- Grand bandeau d'accueil ---------- */
-      .accueil {
-        position: relative;
-        padding: 72px 0 96px;
-        isolation: isolate;
-      }
-      /* La tache de couleur floue derrière le titre */
-      .accueil::before {
-        content: "";
-        position: absolute;
-        width: min(520px, 100vw);
-        height: 520px;
-        /* dépasse un peu à droite, sans jamais sortir de l'écran */
-        right: max(-160px, calc((100% - 100vw) / 2));
-        top: -100px;
-        background: radial-gradient(circle, var(--accent-doux) 0%, transparent 70%);
-        z-index: -1;
-      }
-      .badge {
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        background: var(--carte);
-        border: 1px solid var(--bordure);
-        border-radius: 999px;
-        padding: 6px 14px;
-        font-size: 0.85rem;
-        color: var(--texte-doux);
-      }
-      .badge .point {
-        width: 8px;
-        height: 8px;
-        border-radius: 50%;
-        background: #22c55e;
-      }
-      h1 {
-        font-size: clamp(2.4rem, 6vw, 4rem);
-        line-height: 1.05;
-        letter-spacing: -0.04em;
-        font-weight: 800;
-        margin: 24px 0 20px;
-        max-width: 14ch;
-      }
-      h1 em {
-        font-style: normal;
-        color: var(--accent);
-      }
-      .intro {
-        font-size: 1.15rem;
-        color: var(--texte-doux);
-        max-width: 52ch;
-        margin: 0 0 36px;
-      }
-      .boutons {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 12px;
-      }
-      .bouton {
-        display: inline-block;
-        padding: 14px 24px;
-        border-radius: 12px;
-        font-weight: 600;
-        text-decoration: none;
-        transition: transform 0.15s, box-shadow 0.15s;
-      }
-      .bouton:hover {
-        transform: translateY(-2px);
-      }
-      .bouton-plein {
-        background: var(--accent);
-        color: white;
-        box-shadow: 0 8px 24px -8px var(--accent);
-      }
-      .bouton-vide {
-        background: var(--carte);
-        color: var(--texte);
-        border: 1px solid var(--bordure);
-      }
+      /* ---------- Ouverture ---------- */
+      header { display: grid; grid-template-columns: 7fr 5fr; gap: 24px 48px; align-items: end; padding: clamp(32px, 6vw, 80px) 0 clamp(32px, 4vw, 56px); }
+      h1, h2, h3 { font-weight: 600; letter-spacing: -0.02em; margin: 0; text-wrap: balance; }
+      h1 { font-size: clamp(2.2rem, 4.6vw, 3.6rem); line-height: 1.05; }
+      header p { margin: 0; color: var(--texte-doux); font-size: 1.1rem; }
+      .une { display: block; text-decoration: none; }
+      .une img { height: clamp(240px, 36vw, 520px); object-fit: cover; }
+      .une span { display: flex; justify-content: space-between; gap: 8px 24px; flex-wrap: wrap; padding-top: 14px; }
+      .une small { font-size: 1rem; color: var(--texte-doux); }
 
-      /* ---------- Sections ---------- */
-      section {
-        padding: 56px 0;
-      }
-      .etiquette {
-        color: var(--accent);
-        font-weight: 600;
-        font-size: 0.85rem;
-        text-transform: uppercase;
-        letter-spacing: 0.1em;
-      }
-      h2 {
-        font-size: clamp(1.7rem, 3.5vw, 2.3rem);
-        letter-spacing: -0.03em;
-        line-height: 1.15;
-        margin: 8px 0 32px;
-      }
+      /* ---------- Projets ---------- */
+      section.large { padding-top: clamp(64px, 9vw, 120px); }
+      h2 { font-size: clamp(1.7rem, 3vw, 2.3rem); line-height: 1.15; }
+      .projets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 48px 32px; margin-top: 32px; }
+      .projet { text-decoration: none; }
+      .projet .vue { overflow: hidden; background: var(--bloc); border: 1px solid var(--trait); }
+      .projet img { aspect-ratio: 16 / 10; object-fit: cover; transition: transform 0.5s; }
+      .projet:hover img { transform: scale(1.025); }
+      .projet h3 { font-size: 1.3rem; margin: 18px 0 4px; }
+      .projet:hover h3, .une:hover b { text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 5px; }
+      .projet p { margin: 0; color: var(--texte-doux); max-width: 56ch; }
+      .projet .support { margin-top: 8px; font-size: 0.94rem; color: var(--texte); }
+      b { font-weight: 600; }
 
-      /* Grille de cartes : 3 colonnes sur ordinateur, 1 sur téléphone */
-      .grille {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-        gap: 20px;
-      }
-      .carte {
-        background: var(--carte);
-        border: 1px solid var(--bordure);
-        border-radius: 20px;
-        padding: 28px;
-        transition: transform 0.2s, box-shadow 0.2s;
-      }
-      .carte:hover {
-        transform: translateY(-4px);
-        box-shadow: 0 16px 40px -20px rgba(0, 0, 0, 0.25);
-      }
-      .icone {
-        width: 48px;
-        height: 48px;
-        display: grid;
-        place-items: center;
-        font-size: 1.5rem;
-        background: var(--accent-doux);
-        border-radius: 14px;
-        margin-bottom: 18px;
-      }
-      .carte-lien {
-        display: block;
-        color: inherit;
-        text-decoration: none;
-        max-width: 420px;
-      }
-      .carte h3 {
-        margin: 0 0 6px;
-        font-size: 1.15rem;
-      }
-      .carte p {
-        margin: 0;
-        color: var(--texte-doux);
-      }
+      /* ---------- Méthode ---------- */
+      .methode { background: var(--bloc); margin-top: clamp(64px, 9vw, 120px); padding: clamp(48px, 6vw, 88px) 0; }
+      .methode .large { display: grid; grid-template-columns: 5fr 7fr; gap: 24px 48px; }
+      .methode p { margin: 0 0 1em; max-width: 62ch; }
+      .methode p:last-child { margin: 0; }
 
-      /* ---------- Parcours (liste d'étapes) ---------- */
-      .etapes {
-        list-style: none;
-        margin: 0;
-        padding: 0;
-        display: grid;
-        gap: 12px;
-      }
-      .etapes li {
-        display: flex;
-        align-items: center;
-        gap: 16px;
-        background: var(--carte);
-        border: 1px solid var(--bordure);
-        border-radius: 16px;
-        padding: 16px 20px;
-      }
-      .numero {
-        flex-shrink: 0;
-        width: 36px;
-        height: 36px;
-        border-radius: 50%;
-        display: grid;
-        place-items: center;
-        font-weight: 600;
-        font-size: 0.9rem;
-        background: var(--fond);
-        color: var(--texte-doux);
-        border: 1px solid var(--bordure);
-      }
-      /* Une étape terminée : ajoute class="fait" sur le <li> */
-      .etapes li.fait .numero {
-        background: var(--accent);
-        color: white;
-        border-color: var(--accent);
-      }
-      .etapes li.fait {
-        border-color: var(--accent-doux);
-      }
-      .etat {
-        margin-left: auto;
-        flex-shrink: 0;
-        font-size: 0.85rem;
-        color: var(--texte-doux);
-      }
-      .etapes li a {
-        color: var(--accent);
-        font-weight: 600;
-        text-decoration: none;
-      }
-      .etapes li a:hover {
-        text-decoration: underline;
-      }
-      .etapes li.fait .etat {
-        color: var(--accent);
-        font-weight: 600;
-      }
-
+      /* ---------- Parcours ---------- */
+      .parcours-titre { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px 24px; }
+      .parcours-titre p { margin: 0; color: var(--texte-doux); }
+      .colonnes { display: grid; grid-template-columns: 1fr 1fr; gap: 48px 32px; margin-top: 32px; }
+      .colonnes h3 { font-size: 1.1rem; padding-bottom: 14px; letter-spacing: 0; }
+      ol { margin: 0; padding: 0; list-style: none; }
+      ol li { display: grid; grid-template-columns: 44px 1fr; border-top: 1px solid var(--trait); padding: 14px 0; }
+      ol li > b { color: var(--texte-doux); font-weight: 500; font-variant-numeric: tabular-nums; }
+      ol a { text-decoration-color: var(--accent); text-decoration-thickness: 1.5px; text-underline-offset: 4px; }
       /* Étape en cours : ajoute class="en-cours" sur le <li> */
-      .etapes li.en-cours {
-        border-style: dashed;
-        border-color: var(--accent);
-      }
-      .etapes li.en-cours .numero {
-        background: var(--accent-doux);
-        color: var(--accent);
-        border-color: var(--accent);
-      }
-      .etapes li.en-cours .etat {
-        color: var(--accent);
-        font-weight: 600;
-      }
-      .etapes li .detail {
-        display: block;
-        font-size: 0.88rem;
-        color: var(--texte-doux);
-        margin-top: 2px;
-      }
+      li.en-cours > b { color: var(--accent); }
+      li.en-cours span::after { content: " · en cours"; color: var(--accent); }
 
-      /* ---------- Barre de progression du parcours ---------- */
-      .progression {
-        background: var(--carte);
-        border: 1px solid var(--bordure);
-        border-radius: 16px;
-        padding: 18px 20px;
-        margin-bottom: 16px;
-      }
-      .progression-texte {
-        display: flex;
-        justify-content: space-between;
-        flex-wrap: wrap;
-        gap: 8px;
-        font-size: 0.95rem;
-        margin-bottom: 10px;
-      }
-      .progression-texte strong {
-        color: var(--accent);
-      }
-      .jauge {
-        height: 10px;
-        border-radius: 999px;
-        background: var(--accent-doux);
-        overflow: hidden;
-      }
-      .jauge span {
-        display: block;
-        height: 100%;
-        border-radius: 999px;
-        background: var(--accent);
-      }
-      .sous-titre-parcours {
-        margin: 32px 0 12px;
-        font-size: 1.1rem;
-      }
-      .sous-titre-parcours small {
-        font-weight: 400;
-        color: var(--texte-doux);
-        font-size: 0.9rem;
-      }
-      @media (max-width: 600px) {
-        .etapes li {
-          display: grid;
-          grid-template-columns: 36px 1fr;
-          column-gap: 14px;
-          row-gap: 4px;
-          padding: 14px 16px;
-        }
-        .etapes li .numero { grid-row: span 2; }
-        .etapes li .etat { margin-left: 0; grid-column: 2; }
-      }
+      footer { margin-top: clamp(64px, 9vw, 120px); border-top: 1px solid var(--trait); }
+      footer .large { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px 24px; padding-top: 28px; padding-bottom: 40px; color: var(--texte-doux); }
 
-      /* ---------- Encadré du jeu ---------- */
-      .encadre {
-        background: var(--texte);
-        color: white;
-        border-radius: 28px;
-        padding: 48px;
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-        gap: 24px;
+      @media (max-width: 760px) {
+        header, .methode .large, .colonnes { grid-template-columns: minmax(0, 1fr); }
+        .projets { grid-template-columns: minmax(0, 1fr); gap: 36px; }
       }
-      .encadre h2 {
-        margin: 0 0 8px;
-      }
-      .encadre p {
-        margin: 0;
-        color: #b5b5ba;
-      }
-
-      footer {
-        padding: 40px 0 56px;
-        color: var(--texte-doux);
-        font-size: 0.9rem;
-        text-align: center;
-      }
-
-      /* Sur téléphone : on cache le menu et on réduit les marges */
-      @media (max-width: 640px) {
-        nav ul {
-          display: none;
-        }
-        .accueil {
-          padding: 40px 0 56px;
-        }
-        .encadre {
-          padding: 32px 24px;
-        }
+      @media (prefers-reduced-motion: reduce) {
+        html { scroll-behavior: auto; }
+        .projet img { transition: none; }
       }
     </style>
   </head>
 
   <body>
-    <div class="conteneur">
+    <div class="large">
       <nav>
-        <div class="logo">Bac à sable<span>.</span></div>
-        <ul>
-          <li><a href="#interets">Centres d'intérêt</a></li>
-          <li><a href="#parcours">Parcours</a></li>
-          <li><a href="#jeu">Mon jeu</a></li>
-          <li><a href="courses.html">Courses de Noël</a></li>
-          <li><a href="gta6.html">Secrets GTA 6</a></li>
-          <li><a href="towerdefense.html">Tower defense</a></li>
-          <li><a href="sniper.html">Opération Flocon</a></li>
-        </ul>
+        <a class="logo" href="index.html">Bac à sable</a>
+        <div>
+          <a href="#jeux">Jeux</a>
+          <a href="#outils">Outils</a>
+          <a href="#parcours">Parcours</a>
+        </div>
       </nav>
 
-      <!-- ===== ACCUEIL ===== -->
-      <header class="accueil">
-        <span class="badge"><span class="point"></span> En train d'apprendre</span>
-        <h1>Bienvenue dans mon <em>bac à sable</em>.</h1>
-        <p class="intro">
-          J'explore ce qu'on peut construire avec l'intelligence artificielle.
-          Ce site est mon terrain de jeu : chaque page est une nouvelle expérience.
-        </p>
-        <div class="boutons">
-          <a class="bouton bouton-plein" href="#parcours">Voir mon parcours</a>
-          <a class="bouton bouton-vide" href="jeu.html">Jouer à mon jeu</a>
-        </div>
+      <header>
+        <h1>Des jeux, des outils et un agent, construits avec l'IA</h1>
+        <p>Ce site rassemble mes essais. Chaque projet m'a servi à apprendre une chose nouvelle, et tous fonctionnent directement dans le navigateur.</p>
       </header>
+      <a class="une" href="sniper.html">
+        <img src="images/vallee.webp" alt="La vallée enneigée du jeu Opération Flocon, vue depuis la crête" />
+        <span><b>Opération Flocon</b><small>Jeu de tir de précision en 3D</small></span>
+      </a>
+    </div>
 
-      <!-- ===== CENTRES D'INTÉRÊT ===== -->
-      <section id="interets">
-        <div class="etiquette">Centres d'intérêt</div>
-        <h2>Ce qui me passionne</h2>
-        <div class="grille">
-          <!-- Chaque carte = un centre d'intérêt. Copie un bloc <div class="carte"> pour en ajouter. -->
-          <div class="carte">
-            <div class="icone">🤖</div>
-            <h3>L'intelligence artificielle</h3>
-            <p>Apprendre à piloter une IA pour créer plus vite et mieux.</p>
-          </div>
-          <div class="carte">
-            <div class="icone">💻</div>
-            <h3>La technologie</h3>
-            <p>Comprendre comment fonctionnent les outils que j'utilise.</p>
-          </div>
-          <div class="carte">
-            <div class="icone">🚀</div>
-            <h3>Les projets concrets</h3>
-            <p>Passer de l'idée à quelque chose qui marche vraiment.</p>
-          </div>
+    <main>
+      <!-- ===== JEUX ===== -->
+      <section class="large" id="jeux">
+        <h2>Jeux</h2>
+        <div class="projets">
+          <a class="projet" href="sniper.html">
+            <div class="vue"><img loading="lazy" src="images/operation-flocon.webp" alt="Vue à travers la lunette de tir" /></div>
+            <h3>Opération Flocon</h3>
+            <p>Cinq missions de tir de précision en 3D, avec le vent et la chute de la balle à compenser.</p>
+            <p class="support">Ordinateur et téléphone</p>
+          </a>
+          <a class="projet" href="casse.html">
+            <div class="vue"><img loading="lazy" src="images/le-casse.webp" alt="Le manoir vu de dessus, éclairé par le champ de vision du cambrioleur" /></div>
+            <h3>Le Casse du Cœur de Givre</h3>
+            <p>Un cambrioleur sur l'ordinateur, un gardien sur le téléphone, reliés en direct.</p>
+            <p class="support">Deux joueurs, ou seul pour s'entraîner</p>
+          </a>
+          <a class="projet" href="towerdefense.html">
+            <div class="vue"><img loading="lazy" src="images/gardiens-du-sapin.webp" alt="Le chemin enneigé et ses tourelles" /></div>
+            <h3>Les Gardiens du Sapin</h3>
+            <p>Un tower defense : quatre tourelles à placer et à améliorer contre des vagues de Grignous.</p>
+            <p class="support">Ordinateur et téléphone</p>
+          </a>
+          <a class="projet" href="jeu.html">
+            <div class="vue"><img loading="lazy" src="images/devine-le-nombre.webp" alt="Une partie en cours, avec la jauge froid et chaud" /></div>
+            <h3>Devine le nombre</h3>
+            <p>Mon premier jeu : trouver le nombre caché en un minimum d'essais, sur trois niveaux.</p>
+            <p class="support">Ordinateur et téléphone</p>
+          </a>
         </div>
       </section>
+
+      <!-- ===== OUTILS ===== -->
+      <section class="large" id="outils">
+        <h2>Outils et veille</h2>
+        <div class="projets">
+          <a class="projet" href="gta6.html">
+            <div class="vue"><img loading="lazy" src="images/carnet-gta6.webp" alt="La fiche d'un secret, avec ses étapes" /></div>
+            <h3>Le carnet des secrets de GTA 6</h3>
+            <p>Un agent IA cherche chaque semaine de nouveaux secrets et note, pour chacun, les étapes, le lieu et les sources.</p>
+            <p class="support">Vérifié chaque lundi</p>
+          </a>
+          <a class="projet" href="courses.html">
+            <div class="vue"><img loading="lazy" src="images/courses.webp" alt="La liste de courses, rangée par rayon" /></div>
+            <h3>Les courses de Noël</h3>
+            <p>Une liste à cocher rayon par rayon, qui se souvient de tout et passe du PC au téléphone par QR code.</p>
+            <p class="support">Pensé pour le téléphone</p>
+          </a>
+        </div>
+      </section>
+
+      <!-- ===== MÉTHODE ===== -->
+      <div class="methode">
+        <div class="large">
+          <h2>Je décris, l'IA code, je valide</h2>
+          <div>
+            <p>Je n'écris pas le code moi-même : j'explique ce que je veux obtenir, je teste le résultat et je demande des corrections jusqu'à ce qu'il me convienne.</p>
+            <p>Chaque changement passe par une proposition sur GitHub. Rien n'arrive sur ce site sans que je l'aie accepté.</p>
+          </div>
+        </div>
+      </div>
 
       <!-- ===== PARCOURS ===== -->
-      <section id="parcours">
-        <div class="etiquette">Parcours</div>
-        <h2>Mon bac à sable, étape par étape</h2>
-        <!-- Barre de progression : mets à jour les chiffres et la largeur (en %) quand une étape avance -->
-        <div class="progression">
-          <div class="progression-texte">
-            <span><strong>Parcours de base terminé : 7 étapes sur 7</strong></span>
-            <span>Bonus : 6 étapes sur 6</span>
-          </div>
-          <div class="jauge"><span style="width: 100%"></span></div>
+      <section class="large" id="parcours">
+        <div class="parcours-titre">
+          <h2>Parcours</h2>
+          <p>13 étapes terminées</p>
         </div>
-        <!-- Pour marquer une étape comme terminée : class="fait" et « Terminé » -->
-        <ol class="etapes">
-          <li class="fait"><span class="numero">1</span> Créer mon dépôt GitHub <span class="etat">Terminé</span></li>
-          <li class="fait"><span class="numero">2</span> Faire ma page web <span class="etat">Terminé</span></li>
-          <li class="fait"><span class="numero">3</span> La mettre en ligne avec GitHub Pages <span class="etat">Terminé</span></li>
-          <li class="fait"><span class="numero">4</span> Créer un mini-jeu <span class="etat">Terminé</span></li>
-          <li class="fait"><span class="numero">5</span> Travailler avec des branches et des pull requests <span class="etat">Terminé</span></li>
-          <li class="fait"><span class="numero">6</span> <span>Construire un petit outil utile : <a href="courses.html">ma liste de courses de Noël</a></span> <span class="etat">Terminé</span></li>
-          <li class="fait"><span class="numero">7</span> <span>Monter un agent de veille : <a href="gta6.html">le carnet des secrets de GTA 6</a></span> <span class="etat">Terminé</span></li>
-        </ol>
-
-        <h3 class="sous-titre-parcours">Bonus : pour aller plus loin <small>(étapes ajoutées en chemin)</small></h3>
-        <!-- Étape en cours : class="en-cours" et « En cours » -->
-        <ol class="etapes" start="8">
-          <li class="fait"><span class="numero">8</span> <span>Créer un vrai jeu complet : <a href="towerdefense.html">Les Gardiens du Sapin</a><span class="detail">Un tower defense avec 4 tourelles, des vagues de Grignous et un record.</span></span> <span class="etat">Terminé</span></li>
-          <li class="fait"><span class="numero">9</span> <span>Passer du PC au téléphone avec un QR code<span class="detail">Ma liste de courses, mon carnet GTA 6 et mon record suivent sur le téléphone.</span></span> <span class="etat">Terminé</span></li>
-          <li class="fait"><span class="numero">10</span> <span>Faire composer une musique à l'IA<span class="detail">Une musique de Noël originale, jouée directement par le navigateur dans le tower defense.</span></span> <span class="etat">Terminé</span></li>
-          <li class="fait"><span class="numero">11</span> <span>Rendre mon agent de veille autonome<span class="detail">Chaque lundi matin, il cherche de nouveaux secrets GTA 6 et me propose la mise à jour.</span></span> <span class="etat">Terminé</span></li>
-          <li class="fait"><span class="numero">12</span> <span>Passer à la 3D : <a href="sniper.html">Opération Flocon</a><span class="detail">Un jeu de tir de précision en 3D dans une vallée enneigée, avec 5 missions.</span></span> <span class="etat">Terminé</span></li>
-          <li class="fait"><span class="numero">13</span> <span>Relier deux appareils en direct : <a href="casse.html">Le Casse du Cœur de Givre</a><span class="detail">Un jeu à deux : le cambrioleur sur l'ordinateur, le gardien sur le téléphone, reliés par WebRTC.</span></span> <span class="etat">Terminé</span></li>
-        </ol>
-      </section>
-
-      <!-- ===== JEU ===== -->
-      <section id="jeu">
-        <div class="encadre">
+        <div class="colonnes">
           <div>
-            <h2>Mon premier jeu 🎯</h2>
-            <p>« Devine le nombre » : sauras-tu le trouver en moins de coups que moi ?</p>
+            <h3>Les bases</h3>
+            <ol>
+              <li><b>1</b><span>Créer un dépôt GitHub</span></li>
+              <li><b>2</b><span>Faire une page web</span></li>
+              <li><b>3</b><span>La mettre en ligne avec GitHub Pages</span></li>
+              <li><b>4</b><span>Créer un mini-jeu : <a href="jeu.html">Devine le nombre</a></span></li>
+              <li><b>5</b><span>Travailler avec des branches et des pull requests</span></li>
+              <li><b>6</b><span>Construire un outil utile : <a href="courses.html">les courses de Noël</a></span></li>
+              <li><b>7</b><span>Monter un agent de veille : <a href="gta6.html">le carnet GTA 6</a></span></li>
+            </ol>
           </div>
-          <a class="bouton bouton-plein" href="jeu.html">Jouer maintenant</a>
+          <div>
+            <h3>Pour aller plus loin</h3>
+            <ol>
+              <li><b>8</b><span>Créer un jeu complet : <a href="towerdefense.html">Les Gardiens du Sapin</a></span></li>
+              <li><b>9</b><span>Passer du PC au téléphone avec un QR code</span></li>
+              <li><b>10</b><span>Faire composer une musique à l'IA</span></li>
+              <li><b>11</b><span>Rendre l'agent de veille autonome</span></li>
+              <li><b>12</b><span>Passer à la 3D : <a href="sniper.html">Opération Flocon</a></span></li>
+              <li><b>13</b><span>Relier deux appareils en direct : <a href="casse.html">Le Casse</a></span></li>
+            </ol>
+          </div>
         </div>
       </section>
+    </main>
 
-      <!-- ===== TOWER DEFENSE ===== -->
-      <section id="tower-defense">
-        <div class="etiquette">Nouveau jeu</div>
-        <h2>Les Gardiens du Sapin 🎄</h2>
-        <a class="carte carte-lien" href="towerdefense.html">
-          <div class="icone">🏰</div>
-          <h3>Un tower defense, à la souris ou au doigt</h3>
-          <p>Pose et améliore 4 tourelles pour empêcher les Grignous de voler les cadeaux. Jusqu'où tiendras-tu ?</p>
-        </a>
-      </section>
-
-      <!-- ===== SNIPER 3D ===== -->
-      <section id="sniper">
-        <div class="etiquette">Jeu 3D</div>
-        <h2>Opération Flocon ❄️</h2>
-        <a class="carte carte-lien" href="sniper.html">
-          <div class="icone">🔭</div>
-          <h3>Un jeu de tir de précision en vraie 3D</h3>
-          <p>Depuis la crête, arrête les robots voleurs de cadeaux. Lunette, vent, chute de la balle et caméra balle au ralenti.</p>
-        </a>
-      </section>
-
-      <!-- ===== LE CASSE (deux appareils) ===== -->
-      <section id="casse">
-        <div class="etiquette">Jeu à deux</div>
-        <h2>Le Casse du Cœur de Givre 💎</h2>
-        <a class="carte carte-lien" href="casse.html">
-          <div class="icone">🦝</div>
-          <h3>Un ordinateur contre un téléphone</h3>
-          <p>Le Raton Masqué cambriole le manoir au clavier. Le Gardien le traque depuis son téléphone : caméras, Veilleurs, portes et pièges.</p>
-        </a>
-      </section>
-
-      <!-- ===== OUTIL ===== -->
-      <section id="outil">
-        <div class="etiquette">Petit outil</div>
-        <h2>Ma liste de courses de Noël 🎄</h2>
-        <a class="carte carte-lien" href="courses.html">
-          <div class="icone">🛒</div>
-          <h3>Liste à cocher, rayon par rayon</h3>
-          <p>Pensée pour le téléphone : je coche dans le magasin, la page s'en souvient.</p>
-        </a>
-      </section>
-
-      <!-- ===== AGENT DE VEILLE ===== -->
-      <section id="veille">
-        <div class="etiquette">Agent de veille</div>
-        <h2>Le carnet des secrets de GTA 6 🌴</h2>
-        <a class="carte carte-lien" href="gta6.html">
-          <div class="icone">🗺️</div>
-          <h3>Quêtes cachées, codes et easter eggs</h3>
-          <p>Un agent IA collecte les secrets sur le web, avec le pas-à-pas, les lieux et les sources. Je coche ce que j'ai trouvé.</p>
-        </a>
-      </section>
-
-      <footer>Fait avec curiosité (et un peu d'IA) · 2026</footer>
-    </div>
+    <footer><div class="large"><span>Bac à sable</span><span>2026</span></div></footer>
   </body>
 </html>
