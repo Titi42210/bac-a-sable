@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<!--
+  MINI-JEU : DEVINE LE NOMBRE
+
+  L'ordinateur choisit un nombre au hasard, et tu dois le trouver.
+  À chaque essai, il te dit si c'est « plus grand » ou « plus petit ».
+
+  Ce fichier contient les 3 langages du web :
+    - HTML (la structure : titres, champ de saisie, bouton)
+    - CSS  (l'apparence : couleurs, tailles), dans la balise <style>
+    - JavaScript (le comportement : le jeu lui-même), dans la balise <script>
+-->
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Devine le nombre</title>
+
+    <style>
+      /* Les mêmes couleurs que la page d'accueil, pour garder un style commun */
+      :root {
+        --couleur-principale: #2563eb; /* bleu */
+        --couleur-fond: #f1f5f9;       /* gris très clair */
+        --couleur-texte: #1e293b;      /* gris foncé */
+        --couleur-gagne: #16a34a;      /* vert, quand on trouve le nombre */
+      }
+
+      body {
+        font-family: system-ui, Arial, sans-serif;
+        background-color: var(--couleur-fond);
+        color: var(--couleur-texte);
+        margin: 0;
+        line-height: 1.6;
+      }
+
+      header {
+        background-color: var(--couleur-principale);
+        color: white;
+        text-align: center;
+        padding: 30px 20px;
+      }
+
+      main {
+        max-width: 500px;
+        margin: 30px auto;
+        padding: 0 20px;
+      }
+
+      /* La carte blanche qui contient le jeu */
+      section {
+        background-color: white;
+        border-radius: 12px;
+        padding: 25px;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+        text-align: center;
+      }
+
+      /* Le champ où on tape son nombre */
+      input {
+        font-size: 1.4em;
+        width: 120px;
+        padding: 8px;
+        text-align: center;
+        border: 2px solid var(--couleur-principale);
+        border-radius: 8px;
+      }
+
+      /* Les boutons */
+      button {
+        font-size: 1.1em;
+        padding: 10px 20px;
+        margin: 10px 5px;
+        border: none;
+        border-radius: 8px;
+        background-color: var(--couleur-principale);
+        color: white;
+        cursor: pointer; /* la souris devient une petite main */
+      }
+
+      /* Un bouton désactivé devient gris */
+      button:disabled {
+        background-color: #94a3b8;
+        cursor: not-allowed;
+      }
+
+      /* La zone où le jeu te répond */
+      #message {
+        font-size: 1.3em;
+        font-weight: bold;
+        min-height: 1.6em;
+      }
+
+      /* Cette classe est ajoutée par le JavaScript quand on gagne */
+      .gagne {
+        color: var(--couleur-gagne);
+      }
+
+      a {
+        color: var(--couleur-principale);
+      }
+
+      footer {
+        text-align: center;
+        padding: 20px;
+      }
+    </style>
+  </head>
+
+  <body>
+    <header>
+      <h1>🎯 Devine le nombre</h1>
+      <!-- Les <span> avec un id seront remplis par le JavaScript avec les bons nombres -->
+      <p>J'ai choisi un nombre entre <span id="min"></span> et <span id="max"></span>. À toi de le trouver !</p>
+    </header>
+
+    <main>
+      <section>
+        <!-- type="number" : le champ n'accepte que des nombres -->
+        <input type="number" id="proposition" placeholder="?" />
+        <br />
+        <button id="bouton-essayer">Essayer</button>
+        <button id="bouton-rejouer">Rejouer</button>
+
+        <!-- Ici s'affichera « C'est plus ! », « C'est moins ! » ou « Bravo ! » -->
+        <p id="message"></p>
+        <p>Nombre d'essais : <span id="essais">0</span></p>
+      </section>
+    </main>
+
+    <footer>
+      <a href="index.html">← Retour à l'accueil</a>
+    </footer>
+
+    <script>
+      // ====== JAVASCRIPT : le cerveau du jeu ======
+      // Une ligne qui commence par deux barres // est un commentaire JavaScript.
+
+      // --- RÉGLAGES : change ces deux nombres pour rendre le jeu plus facile ou plus dur ---
+      const MINIMUM = 1;
+      const MAXIMUM = 100;
+
+      // --- VARIABLES : des « boîtes » qui retiennent des informations pendant la partie ---
+      let nombreSecret;   // le nombre à deviner
+      let nombreEssais;   // combien de fois le joueur a essayé
+
+      // --- On récupère les éléments de la page dont on a besoin, grâce à leur id ---
+      const champ = document.getElementById("proposition");
+      const boutonEssayer = document.getElementById("bouton-essayer");
+      const boutonRejouer = document.getElementById("bouton-rejouer");
+      const message = document.getElementById("message");
+      const compteur = document.getElementById("essais");
+
+      // On écrit la plage de nombres dans le titre
+      document.getElementById("min").textContent = MINIMUM;
+      document.getElementById("max").textContent = MAXIMUM;
+
+      // --- FONCTION : un bloc de code qu'on peut lancer quand on veut, par son nom ---
+      // Celle-ci démarre (ou redémarre) une partie.
+      function nouvellePartie() {
+        // Math.random() donne un nombre à virgule entre 0 et 1.
+        // On le transforme en nombre entier entre MINIMUM et MAXIMUM.
+        nombreSecret = Math.floor(Math.random() * (MAXIMUM - MINIMUM + 1)) + MINIMUM;
+        nombreEssais = 0;
+
+        compteur.textContent = nombreEssais;
+        message.textContent = "";
+        message.classList.remove("gagne");
+        champ.value = "";
+        champ.disabled = false;
+        boutonEssayer.disabled = false;
+        champ.focus(); // place le curseur dans le champ
+      }
+
+      // Celle-ci est lancée à chaque essai du joueur.
+      function essayer() {
+        // On lit ce que le joueur a tapé et on le transforme en nombre
+        const proposition = Number(champ.value);
+
+        // Si ce n'est pas un nombre entier valable, on prévient et on s'arrête là (« return »)
+        if (!Number.isInteger(proposition) || champ.value === "" || proposition < MINIMUM || proposition > MAXIMUM) {
+          message.textContent = "Tape un nombre entre " + MINIMUM + " et " + MAXIMUM + ".";
+          return;
+        }
+
+        nombreEssais = nombreEssais + 1;
+        compteur.textContent = nombreEssais;
+
+        // --- CONDITIONS : « si... sinon si... sinon... » ---
+        if (proposition < nombreSecret) {
+          message.textContent = proposition + " ? C'est plus ! ⬆️";
+        } else if (proposition > nombreSecret) {
+          message.textContent = proposition + " ? C'est moins ! ⬇️";
+        } else {
+          message.textContent = "🎉 Bravo ! C'était " + nombreSecret + ", trouvé en " + nombreEssais + " essais.";
+          message.classList.add("gagne");
+          // La partie est finie : on bloque le champ et le bouton « Essayer »
+          champ.disabled = true;
+          boutonEssayer.disabled = true;
+        }
+
+        champ.value = "";
+        champ.focus();
+      }
+
+      // --- ÉVÉNEMENTS : on dit au navigateur quoi faire quand le joueur agit ---
+      boutonEssayer.addEventListener("click", essayer);
+      boutonRejouer.addEventListener("click", nouvellePartie);
+
+      // Appuyer sur la touche Entrée dans le champ fait comme cliquer sur « Essayer »
+      champ.addEventListener("keydown", function (evenement) {
+        if (evenement.key === "Enter") {
+          essayer();
+        }
+      });
+
+      // Au chargement de la page, on lance une première partie
+      nouvellePartie();
+    </script>
+  </body>
+</html>
