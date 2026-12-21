@@ -12,7 +12,7 @@
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Mon bac à sable</title>
+    <title>Bac à sable</title>
 
     <!-- Police d'écriture « Inter », chargée depuis Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -211,11 +211,12 @@
         border-radius: 14px;
         margin-bottom: 18px;
       }
-      .carte-lien {
-        display: block;
+      a.carte {
         color: inherit;
         text-decoration: none;
-        max-width: 420px;
+      }
+      .grille-jeux {
+        margin-bottom: 20px;
       }
       .carte h3 {
         margin: 0 0 6px;
@@ -404,13 +405,9 @@
       <nav>
         <div class="logo">Bac à sable<span>.</span></div>
         <ul>
-          <li><a href="#interets">Centres d'intérêt</a></li>
           <li><a href="#parcours">Parcours</a></li>
-          <li><a href="#jeu">Mon jeu</a></li>
-          <li><a href="courses.html">Courses de Noël</a></li>
-          <li><a href="gta6.html">Secrets GTA 6</a></li>
-          <li><a href="towerdefense.html">Tower defense</a></li>
-          <li><a href="sniper.html">Opération Flocon</a></li>
+          <li><a href="#jeux">Jeux</a></li>
+          <li><a href="#outils">Outils</a></li>
         </ul>
       </nav>
 
@@ -424,30 +421,26 @@
         </p>
         <div class="boutons">
           <a class="bouton bouton-plein" href="#parcours">Voir mon parcours</a>
-          <a class="bouton bouton-vide" href="jeu.html">Jouer à mon jeu</a>
+          <a class="bouton bouton-vide" href="#jeux">Voir les jeux</a>
         </div>
       </header>
 
-      <!-- ===== CENTRES D'INTÉRÊT ===== -->
-      <section id="interets">
-        <div class="etiquette">Centres d'intérêt</div>
-        <h2>Ce qui me passionne</h2>
+      <!-- ===== MÉTHODE ===== -->
+      <section id="methode">
+        <div class="etiquette">Méthode</div>
+        <h2>Comment je construis ce site</h2>
         <div class="grille">
-          <!-- Chaque carte = un centre d'intérêt. Copie un bloc <div class="carte"> pour en ajouter. -->
           <div class="carte">
-            <div class="icone">🤖</div>
-            <h3>L'intelligence artificielle</h3>
-            <p>Apprendre à piloter une IA pour créer plus vite et mieux.</p>
+            <h3>Je décris</h3>
+            <p>J'explique à l'IA ce que je veux obtenir, avec mes mots. C'est elle qui écrit le code.</p>
           </div>
           <div class="carte">
-            <div class="icone">💻</div>
-            <h3>La technologie</h3>
-            <p>Comprendre comment fonctionnent les outils que j'utilise.</p>
+            <h3>Je teste</h3>
+            <p>J'essaie le résultat, puis je demande des corrections jusqu'à ce qu'il me plaise.</p>
           </div>
           <div class="carte">
-            <div class="icone">🚀</div>
-            <h3>Les projets concrets</h3>
-            <p>Passer de l'idée à quelque chose qui marche vraiment.</p>
+            <h3>Je valide</h3>
+            <p>Chaque changement passe par GitHub. Rien n'arrive en ligne sans mon accord.</p>
           </div>
         </div>
       </section>
@@ -487,70 +480,68 @@
         </ol>
       </section>
 
-      <!-- ===== JEU ===== -->
-      <section id="jeu">
+      <!-- ===== JEUX ===== -->
+      <!-- Pour ajouter un jeu : copie un bloc <a class="carte"> et change le lien et les textes. -->
+      <section id="jeux">
+        <div class="etiquette">Jeux</div>
+        <h2>À jouer dans le navigateur</h2>
+        <div class="grille grille-jeux">
+          <a class="carte" href="sniper.html">
+            <div class="icone">🔭</div>
+            <h3>Opération Flocon</h3>
+            <p>Un jeu de tir de précision en 3D : lunette, vent, chute de la balle et caméra au ralenti.</p>
+          </a>
+          <a class="carte" href="casse.html">
+            <div class="icone">🦝</div>
+            <h3>Le Casse du Cœur de Givre</h3>
+            <p>Un jeu à deux : le cambrioleur sur l'ordinateur, le gardien sur le téléphone.</p>
+          </a>
+          <a class="carte" href="towerdefense.html">
+            <div class="icone">🏰</div>
+            <h3>Les Gardiens du Sapin</h3>
+            <p>Un tower defense : quatre tourelles pour empêcher les Grignous de voler les cadeaux.</p>
+          </a>
+          <a class="carte" href="bipo.html">
+            <div class="icone">🤖</div>
+            <h3>Bipo</h3>
+            <p>Un petit robot file dans un labyrinthe néon, poursuivi par quatre bugs.</p>
+          </a>
+          <a class="carte" href="noisette.html">
+            <div class="icone">🦔</div>
+            <h3>Noisette au jardin</h3>
+            <p>Une hérissonne ramasse des baies en évitant une oie, une grenouille, un chat et une taupe.</p>
+          </a>
+          <a class="carte" href="noisette-arcade.html">
+            <div class="icone">🕹️</div>
+            <h3>Noisette Arcade</h3>
+            <p>La même hérissonne en pixels, plus rapide, avec un tableau des meilleurs scores.</p>
+          </a>
+        </div>
         <div class="encadre">
           <div>
-            <h2>Mon premier jeu 🎯</h2>
+            <h2>Mon premier jeu</h2>
             <p>« Devine le nombre » : sauras-tu le trouver en moins de coups que moi ?</p>
           </div>
           <a class="bouton bouton-plein" href="jeu.html">Jouer maintenant</a>
         </div>
       </section>
 
-      <!-- ===== TOWER DEFENSE ===== -->
-      <section id="tower-defense">
-        <div class="etiquette">Nouveau jeu</div>
-        <h2>Les Gardiens du Sapin 🎄</h2>
-        <a class="carte carte-lien" href="towerdefense.html">
-          <div class="icone">🏰</div>
-          <h3>Un tower defense, à la souris ou au doigt</h3>
-          <p>Pose et améliore 4 tourelles pour empêcher les Grignous de voler les cadeaux. Jusqu'où tiendras-tu ?</p>
-        </a>
-      </section>
-
-      <!-- ===== SNIPER 3D ===== -->
-      <section id="sniper">
-        <div class="etiquette">Jeu 3D</div>
-        <h2>Opération Flocon ❄️</h2>
-        <a class="carte carte-lien" href="sniper.html">
-          <div class="icone">🔭</div>
-          <h3>Un jeu de tir de précision en vraie 3D</h3>
-          <p>Depuis la crête, arrête les robots voleurs de cadeaux. Lunette, vent, chute de la balle et caméra balle au ralenti.</p>
-        </a>
-      </section>
-
-      <!-- ===== LE CASSE (deux appareils) ===== -->
-      <section id="casse">
-        <div class="etiquette">Jeu à deux</div>
-        <h2>Le Casse du Cœur de Givre 💎</h2>
-        <a class="carte carte-lien" href="casse.html">
-          <div class="icone">🦝</div>
-          <h3>Un ordinateur contre un téléphone</h3>
-          <p>Le Raton Masqué cambriole le manoir au clavier. Le Gardien le traque depuis son téléphone : caméras, Veilleurs, portes et pièges.</p>
-        </a>
-      </section>
-
-      <!-- ===== OUTIL ===== -->
-      <section id="outil">
-        <div class="etiquette">Petit outil</div>
-        <h2>Ma liste de courses de Noël 🎄</h2>
-        <a class="carte carte-lien" href="courses.html">
-          <div class="icone">🛒</div>
-          <h3>Liste à cocher, rayon par rayon</h3>
-          <p>Pensée pour le téléphone : je coche dans le magasin, la page s'en souvient.</p>
-        </a>
-      </section>
-
-      <!-- ===== AGENT DE VEILLE ===== -->
-      <section id="veille">
-        <div class="etiquette">Agent de veille</div>
-        <h2>Le carnet des secrets de GTA 6 🌴</h2>
-        <a class="carte carte-lien" href="gta6.html">
-          <div class="icone">🗺️</div>
-          <h3>Quêtes cachées, codes et easter eggs</h3>
-          <p>Un agent IA collecte les secrets sur le web, avec le pas-à-pas, les lieux et les sources. Je coche ce que j'ai trouvé.</p>
-        </a>
+      <!-- ===== OUTILS ===== -->
+      <section id="outils">
+        <div class="etiquette">Outils</div>
+        <h2>Utiles au quotidien</h2>
+        <div class="grille">
+          <a class="carte" href="gta6.html">
+            <div class="icone">🗺️</div>
+            <h3>Le carnet des secrets de GTA 6</h3>
+            <p>Un agent IA collecte les secrets sur le web, avec le pas-à-pas, les lieux et les sources.</p>
+          </a>
+          <a class="carte" href="courses.html">
+            <div class="icone">🛒</div>
+            <h3>Ma liste de courses de Noël</h3>
+            <p>Je coche rayon par rayon dans le magasin, et la page s'en souvient.</p>
+          </a>
+        </div>
       </section>
 
       <footer>Fait avec curiosité (et un peu d'IA) · 2026</footer>
