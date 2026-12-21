@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<!--
+  Ceci est un COMMENTAIRE HTML : tout ce qui est entre <!- - et - -> est ignoré
+  par le navigateur. Il sert juste à expliquer le code aux humains.
+
+  Pour voir cette page : double-clique sur index.html, elle s'ouvre dans ton navigateur.
+  Pour la modifier : ouvre-la avec un éditeur de texte (Bloc-notes, ou mieux VS Code),
+  change un texte, enregistre, puis actualise le navigateur (touche F5).
+-->
+<html lang="fr">
+  <head>
+    <!-- La partie <head> contient des réglages invisibles : encodage, titre de l'onglet, styles. -->
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+    <!-- Le texte affiché dans l'onglet du navigateur -->
+    <title>À propos de moi</title>
+
+    <style>
+      /*
+        Ici, c'est du CSS : il décide de l'APPARENCE (couleurs, tailles, espacements).
+        Les commentaires CSS s'écrivent entre /* et */.
+      */
+
+      /* ====== TES COULEURS : change-les ici, tout le site suivra ====== */
+      :root {
+        --couleur-principale: #2563eb; /* bleu. Essaie #16a34a (vert) ou #dc2626 (rouge) */
+        --couleur-fond: #f1f5f9;       /* gris très clair pour le fond de la page */
+        --couleur-texte: #1e293b;      /* gris foncé pour le texte */
+      }
+
+      /* Le "body", c'est toute la page */
+      body {
+        font-family: system-ui, Arial, sans-serif;
+        background-color: var(--couleur-fond);
+        color: var(--couleur-texte);
+        margin: 0;
+        line-height: 1.6;
+      }
+
+      /* La bande colorée en haut */
+      header {
+        background-color: var(--couleur-principale);
+        color: white;
+        text-align: center;
+        padding: 40px 20px;
+      }
+
+      /* Le contenu au centre, pas trop large pour rester lisible */
+      main {
+        max-width: 700px;
+        margin: 30px auto;
+        padding: 0 20px;
+      }
+
+      /* Chaque bloc blanc ("carte") */
+      section {
+        background-color: white;
+        border-radius: 12px;
+        padding: 20px 25px;
+        margin-bottom: 20px;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+      }
+
+      /* Les titres de section prennent la couleur principale */
+      h2 {
+        color: var(--couleur-principale);
+        margin-top: 0;
+      }
+
+      footer {
+        text-align: center;
+        font-size: 0.9em;
+        color: gray;
+        padding: 20px;
+      }
+    </style>
+  </head>
+
+  <body>
+    <!-- La partie <body> contient tout ce qu'on VOIT sur la page. -->
+
+    <header>
+      <!-- <h1> = le plus gros titre de la page -->
+      <h1>Bonjour, je suis Tristan 👋</h1>
+      <!-- <p> = un paragraphe de texte -->
+      <p>Bienvenue sur ma toute première page web.</p>
+    </header>
+
+    <main>
+      <section>
+        <!-- <h2> = un titre de section, un peu plus petit que <h1> -->
+        <h2>Qui je suis</h2>
+        <p>
+          Texte d'exemple : j'apprends à utiliser GitHub et l'intelligence artificielle,
+          et cette page est mon premier projet. Remplace cette phrase par ta présentation !
+        </p>
+      </section>
+
+      <section>
+        <h2>Mes centres d'intérêt</h2>
+        <!-- <ul> = une liste à puces, chaque <li> est une ligne de la liste -->
+        <ul>
+          <li>Exemple 1 : la technologie</li>
+          <li>Exemple 2 : la musique</li>
+          <li>Exemple 3 : le sport</li>
+          <!-- Pour ajouter un centre d'intérêt, copie une ligne <li>...</li> juste au-dessus -->
+        </ul>
+      </section>
+
+      <section>
+        <h2>Ce que j'apprends en ce moment</h2>
+        <p>GitHub, le HTML et le CSS, étape par étape.</p>
+      </section>
+    </main>
+
+    <footer>
+      <p>Page créée en 2026 dans mon bac à sable GitHub.</p>
+    </footer>
+  </body>
+</html>
