@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<!--
+  LISTE DE COURSES DE NOËL
+
+  Une liste avec cases à cocher, pensée pour être utilisée sur téléphone en magasin.
+    - les cases cochées sont retenues par le navigateur (même si tu fermes la page)
+    - un compteur indique combien d'articles il reste à prendre
+    - un bouton permet de tout décocher, un autre de masquer ce qui est déjà pris
+
+  Pour modifier la liste : tout est dans la partie <script>, tout en bas,
+  dans les blocs « RAYONS » et « SUGGESTIONS ». Une ligne = un article.
+-->
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- Demande au navigateur de toujours recharger la dernière version de la page -->
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+    <meta http-equiv="Pragma" content="no-cache" />
+    <meta http-equiv="Expires" content="0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#fbf8f6" />
+    <title>Bac à sable · Courses de Noël</title>
+
+    <!-- Même police que la page d'accueil -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&display=swap"
+      rel="stylesheet"
+    />
+
+    <style>
+      /* ====== LES COULEURS : les mêmes que sur la page d'accueil ====== */
+      :root {
+        --accent: #e63946;        /* ton rouge */
+        --accent-doux: #fde8ea;   /* rouge très clair, pour les fonds */
+        --fond: #fbf8f6;          /* blanc cassé chaud */
+        --carte: #ffffff;
+        --texte: #1d1d1f;
+        --texte-doux: #6b6b70;
+        --bordure: #ece7e3;
+        --vert: #16a34a;          /* rayon terminé */
+        --vert-doux: #dcfce7;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+        background: var(--fond);
+        color: var(--texte);
+        line-height: 1.5;
+        -webkit-font-smoothing: antialiased;
+        -webkit-tap-highlight-color: transparent;
+        overflow-x: clip;
+      }
+
+      .conteneur {
+        max-width: 720px;
+        margin: 0 auto;
+        padding: 0 20px;
+      }
+
+      /* ---------- Barre du haut (comme l'accueil) ---------- */
+      nav {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 24px 0;
+      }
+      .logo {
+        font-weight: 800;
+        font-size: 1.1rem;
+        letter-spacing: -0.02em;
+        color: var(--texte);
+        text-decoration: none;
+      }
+      .logo span {
+        color: var(--accent);
+      }
+      nav a.retour {
+        color: var(--texte-doux);
+        text-decoration: none;
+        font-weight: 500;
+        font-size: 0.95rem;
+      }
+      nav a.retour:hover {
+        color: var(--accent);
+      }
+
+      /* ---------- Titre ---------- */
+      .etiquette {
+        color: var(--accent);
+        font-weight: 600;
+        font-size: 0.85rem;
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+      }
+      h1 {
+        font-size: clamp(2rem, 7vw, 3rem);
+        line-height: 1.05;
+        letter-spacing: -0.04em;
+        font-weight: 800;
+        margin: 8px 0 12px;
+      }
+      h1 em {
+        font-style: normal;
+        color: var(--accent);
+      }
+      .intro {
+        color: var(--texte-doux);
+        margin: 0 0 24px;
+      }
+
+      /* ---------- Bandeau de progression, qui reste collé en haut ---------- */
+      .progression {
+        position: sticky;
+        top: 0;
+        z-index: 10;
+        margin: 0 -20px 24px;
+        padding: 14px 20px;
+        background: rgba(251, 248, 246, 0.92);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        border-bottom: 1px solid var(--bordure);
+      }
+      .progression-haut {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 10px;
+      }
+      .reste {
+        font-weight: 800;
+        font-size: 1.25rem;
+        letter-spacing: -0.02em;
+      }
+      .reste strong {
+        color: var(--accent);
+      }
+      .total {
+        color: var(--texte-doux);
+        font-size: 0.9rem;
+        white-space: nowrap;
+      }
+      .barre {
+        height: 8px;
+        background: var(--bordure);
+        border-radius: 999px;
+        overflow: hidden;
+      }
+      .barre-remplie {
+        height: 100%;
+        width: 0;
+        background: var(--accent);
+        border-radius: 999px;
+        transition: width 0.3s ease, background 0.3s;
+      }
+      .progression.fini .barre-remplie {
+        background: var(--vert);
+      }
+      .progression.fini .reste strong {
+        color: var(--vert);
+      }
+      .actions {
+        display: flex;
+        gap: 8px;
+        margin-top: 12px;
+      }
+      .petit-bouton {
+        flex: 1;
+        font: inherit;
+        font-size: 0.9rem;
+        font-weight: 600;
+        padding: 10px 12px;
+        border-radius: 10px;
+        border: 1px solid var(--bordure);
+        background: var(--carte);
+        color: var(--texte);
+        cursor: pointer;
+        transition: background 0.15s, color 0.15s, border-color 0.15s;
+      }
+      .petit-bouton:hover {
+        border-color: var(--accent);
+      }
+      .petit-bouton[aria-pressed="true"] {
+        background: var(--texte);
+        color: white;
+        border-color: var(--texte);
+      }
+      /* Le bouton « Tout décocher » demande une confirmation : il devient rouge */
+      .petit-bouton.confirmer {
+        background: var(--accent);
+        color: white;
+        border-color: var(--accent);
+      }
+
+      /* ---------- Un rayon = une carte ---------- */
+      .rayon {
+        background: var(--carte);
+        border: 1px solid var(--bordure);
+        border-radius: 20px;
+        padding: 8px 0;
+        margin-bottom: 16px;
+        transition: border-color 0.3s;
+      }
+      .rayon-titre {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 20px 8px;
+      }
+      .rayon-icone {
+        flex-shrink: 0;
+        width: 40px;
+        height: 40px;
+        display: grid;
+        place-items: center;
+        font-size: 1.25rem;
+        background: var(--accent-doux);
+        border-radius: 12px;
+        transition: background 0.3s;
+      }
+      .rayon h2 {
+        flex: 1;
+        margin: 0;
+        font-size: 1rem;
+        letter-spacing: -0.01em;
+      }
+      .rayon-compte {
+        flex-shrink: 0;
+        font-size: 0.85rem;
+        font-weight: 600;
+        color: var(--texte-doux);
+        background: var(--fond);
+        border-radius: 999px;
+        padding: 3px 10px;
+      }
+      /* Rayon entièrement pris : petite touche verte */
+      .rayon.complet {
+        border-color: var(--vert-doux);
+      }
+      .rayon.complet .rayon-icone {
+        background: var(--vert-doux);
+      }
+      .rayon.complet .rayon-compte {
+        background: var(--vert-doux);
+        color: var(--vert);
+      }
+
+      /* ---------- Un article ---------- */
+      .articles {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+      .article label {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding: 12px 20px;
+        min-height: 52px; /* zone assez grande pour le doigt */
+        cursor: pointer;
+        user-select: none;
+        border-top: 1px solid var(--bordure);
+      }
+      .article:first-child label {
+        border-top: none;
+      }
+      .article label:hover {
+        background: #fdfbfa;
+      }
+      /* La vraie case est cachée, on dessine la nôtre */
+      .article input {
+        position: absolute;
+        opacity: 0;
+        pointer-events: none;
+      }
+      .case {
+        flex-shrink: 0;
+        width: 26px;
+        height: 26px;
+        border-radius: 8px;
+        border: 2px solid #d6d0cb;
+        display: grid;
+        place-items: center;
+        transition: background 0.15s, border-color 0.15s, transform 0.15s;
+      }
+      .case svg {
+        width: 16px;
+        height: 16px;
+        stroke: white;
+        stroke-width: 3;
+        fill: none;
+        stroke-dasharray: 20;
+        stroke-dashoffset: 20;
+        transition: stroke-dashoffset 0.2s ease;
+      }
+      .article input:checked + .case {
+        background: var(--accent);
+        border-color: var(--accent);
+        transform: scale(1.05);
+      }
+      .article input:checked + .case svg {
+        stroke-dashoffset: 0;
+      }
+      .article input:focus-visible + .case {
+        outline: 3px solid var(--accent-doux);
+        outline-offset: 2px;
+      }
+      .texte {
+        flex: 1;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        column-gap: 10px;
+        transition: opacity 0.2s;
+      }
+      .nom {
+        font-weight: 500;
+      }
+      .quantite {
+        color: var(--texte-doux);
+        font-size: 0.9rem;
+      }
+      .facultatif {
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: var(--texte-doux);
+        background: var(--fond);
+        border: 1px solid var(--bordure);
+        border-radius: 999px;
+        padding: 1px 8px;
+      }
+      .article input:checked ~ .texte {
+        opacity: 0.4;
+      }
+      .article input:checked ~ .texte .nom {
+        text-decoration: line-through;
+      }
+
+      /* Mode « masquer ce qui est pris » */
+      body.masquer .article.pris {
+        display: none;
+      }
+      body.masquer .rayon.complet {
+        display: none;
+      }
+
+      /* ---------- Suggestions « À ne pas oublier » ---------- */
+      .suggestions {
+        border: 2px dashed #f3b8be;
+        background: #fffafa;
+        margin-top: 32px;
+      }
+      .suggestions .rayon-icone {
+        background: white;
+      }
+      .note-suggestion {
+        margin: 0;
+        padding: 0 20px 8px 72px;
+        font-size: 0.85rem;
+        color: var(--texte-doux);
+      }
+
+      /* Message quand tout est pris et masqué */
+      .bravo {
+        display: none;
+        text-align: center;
+        padding: 40px 20px;
+        background: var(--carte);
+        border: 1px solid var(--vert-doux);
+        border-radius: 20px;
+        margin-bottom: 16px;
+      }
+      .bravo div {
+        font-size: 2.5rem;
+      }
+      .bravo p {
+        margin: 8px 0 0;
+        font-weight: 600;
+      }
+      body.masquer.tout-pris .bravo {
+        display: block;
+      }
+
+      footer {
+        padding: 32px 0 48px;
+        color: var(--texte-doux);
+        font-size: 0.9rem;
+        text-align: center;
+      }
+
+      @media (max-width: 480px) {
+        .conteneur {
+          padding: 0 14px;
+        }
+        .progression {
+          margin: 0 -14px 20px;
+          padding: 12px 14px;
+        }
+        .rayon-titre,
+        .article label {
+          padding-left: 16px;
+          padding-right: 16px;
+        }
+        .note-suggestion {
+          padding-left: 16px;
+        }
+        .reste {
+          font-size: 1.1rem;
+        }
+        .actions {
+          margin-top: 10px;
+        }
+        .petit-bouton {
+          padding: 8px 10px;
+        }
+      }
+    </style>
+  </head>
+
+  <body>
+    <div class="conteneur">
+      <nav>
+        <a class="logo" href="index.html">Bac à sable<span>.</span></a>
+        <a class="retour" href="index.html">← Accueil</a>
+      </nav>
+
+      <div class="etiquette">Petit outil</div>
+      <h1>Courses de <em>Noël</em> 🎄</h1>
+      <p class="intro">Coche au fur et à mesure dans le magasin : la page s'en souvient, même si tu la fermes.</p>
+
+      <!-- Compteur et boutons, qui restent visibles quand on fait défiler -->
+      <div class="progression" id="progression">
+        <div class="progression-haut">
+          <div class="reste" id="reste">…</div>
+          <div class="total" id="total"></div>
+        </div>
+        <div class="barre"><div class="barre-remplie" id="barre"></div></div>
+        <div class="actions">
+          <button class="petit-bouton" id="bouton-masquer" type="button" aria-pressed="false">Masquer les pris</button>
+          <button class="petit-bouton" id="bouton-decocher" type="button">Tout décocher</button>
+        </div>
+      </div>
+
+      <div class="bravo" id="bravo">
+        <div>🎉</div>
+        <p>Tout est dans le caddie. Joyeux Noël !</p>
+      </div>
+
+      <!-- Les rayons sont ajoutés ici automatiquement par le script plus bas -->
+      <div id="liste"></div>
+
+      <footer>Fait avec curiosité (et un peu d'IA) · 2026</footer>
+    </div>
+
+    <script>
+      // ====== LA LISTE : une ligne = un article ======
+      // Format : ["Nom", "Quantité"]. Laisse "" s'il n'y a pas de quantité.
+      // Ajoute "facultatif" en troisième position pour afficher la petite étiquette.
+      const RAYONS = [
+        {
+          titre: "Boucherie et poissonnerie",
+          icone: "🐟",
+          articles: [
+            ["Saumon fumé", "500 g"],
+            ["Huîtres n°3", "24 pièces"],
+            ["Ailes ou carcasses de volaille", "1 kg"],
+            ["Filet de volaille pour la farce", "200 g (si tes parures sont insuffisantes)"],
+            ["Jambon cru", "100 g"],
+          ],
+        },
+        {
+          titre: "Crèmerie et fromages",
+          icone: "🧀",
+          articles: [
+            ["Œufs", "15"],
+            ["Beurre doux", "500 g"],
+            ["Crème liquide entière 30 à 35 %", "2 litres"],
+            ["Lait entier", "1 litre"],
+            ["Comté", "350 g (apéritif et plateau)"],
+            ["Parmesan", "100 g"],
+            ["Saint-Nectaire", "150 g"],
+            ["Fourme de Montbrison", "150 g"],
+          ],
+        },
+        {
+          titre: "Fruits, légumes et aromates",
+          icone: "🥕",
+          articles: [
+            ["Pommes de terre à chair ferme", "2,5 kg"],
+            ["Poires", "600 g"],
+            ["Pommes Granny Smith", "2"],
+            ["Citrons", "3"],
+            ["Échalotes", "6"],
+            ["Oignons", "2"],
+            ["Carottes", "2"],
+            ["Ail", "1 tête"],
+            ["Thym", ""],
+            ["Laurier", ""],
+            ["Aneth", ""],
+          ],
+        },
+        {
+          titre: "Épicerie salée",
+          icone: "🧂",
+          articles: [
+            ["Marrons cuits", "250 à 300 g"],
+            ["Pâtes feuilletées", "2"],
+            ["Cerneaux de noix", "50 g"],
+            ["Fond de volaille peu salé", "pour 1,5 litre"],
+            ["Vinaigre de vin rouge", ""],
+            ["Huile neutre", ""],
+            ["Sel, poivre et fleur de sel", ""],
+            ["Vin blanc sec de cuisine", "15 cl"],
+            ["Cognac ou madère", "", "facultatif"],
+          ],
+        },
+        {
+          titre: "Pâtisserie",
+          icone: "🍫",
+          articles: [
+            ["Chocolat au lait de couverture", "600 g"],
+            ["Gousses de vanille", "2"],
+            ["Poudre d'amandes", "150 g"],
+            ["Farine", "500 g"],
+            ["Sucre en poudre", "500 g"],
+            ["Cacao non sucré", "50 g"],
+            ["Gélatine alimentaire", "20 g"],
+            ["Chocolat blanc", "100 g"],
+            ["Praliné amande", "100 g"],
+            ["Crêpes dentelle", "1 paquet"],
+            ["Décoration de bûche", "", "facultatif"],
+          ],
+        },
+        {
+          titre: "Boulangerie",
+          icone: "🥖",
+          articles: [
+            ["Pain spécial foie gras ou pain brioché", "1"],
+            ["Pain de seigle ou pain de campagne", "1"],
+            ["Baguettes tradition", "2"],
+          ],
+        },
+        {
+          titre: "Matériel et consommables",
+          icone: "🧻",
+          articles: [
+            ["Ficelle alimentaire", ""],
+            ["Papier cuisson", ""],
+            ["Film alimentaire", ""],
+            ["Poches à douille", ""],
+            ["Feuille de rhodoïd alimentaire", "si moule inox"],
+          ],
+        },
+      ];
+
+      // ====== SUGGESTIONS : idées en plus, non comptées dans le total ======
+      const SUGGESTIONS = [
+        ["Salade verte (frisée, mâche…)", "pour le plateau de fromages"],
+        ["Vin rouge et vin blanc", "pour le repas"],
+        ["Champagne", "pour l'apéritif ou le dessert"],
+        ["Eau plate et gazeuse", ""],
+      ];
+
+      // ====== À partir d'ici : le fonctionnement de la page ======
+      const CLE = "courses-noel-2026"; // nom sous lequel le navigateur retient les cases
+      let coches = {};
+      try {
+        coches = JSON.parse(localStorage.getItem(CLE)) || {};
+      } catch (e) {
+        coches = {};
+      }
+
+      const COCHE_SVG = '<svg viewBox="0 0 16 16"><path d="M3 8.5l3.2 3L13 4.5" /></svg>';
+
+      // Fabrique la carte d'un rayon
+      function creerRayon(titre, icone, articles, prefixe, estSuggestion) {
+        const carte = document.createElement("section");
+        carte.className = "rayon" + (estSuggestion ? " suggestions" : "");
+
+        const entete = document.createElement("div");
+        entete.className = "rayon-titre";
+        entete.innerHTML = '<div class="rayon-icone"></div><h2></h2><span class="rayon-compte"></span>';
+        entete.querySelector(".rayon-icone").textContent = icone;
+        entete.querySelector("h2").textContent = titre;
+        carte.appendChild(entete);
+
+        if (estSuggestion) {
+          const note = document.createElement("p");
+          note.className = "note-suggestion";
+          note.textContent = "Suggestion de Claude, absente de ta liste. Non comptée dans le total.";
+          carte.appendChild(note);
+        }
+
+        const liste = document.createElement("ul");
+        liste.className = "articles";
+        articles.forEach(function (a) {
+          const id = prefixe + a[0]; // le nom sert d'identifiant
+          const li = document.createElement("li");
+          li.className = "article";
+          li.dataset.id = id;
+          li.innerHTML =
+            '<label><input type="checkbox" /><span class="case">' + COCHE_SVG +
+            '</span><span class="texte"><span class="nom"></span><span class="quantite"></span></span></label>';
+          li.querySelector(".nom").textContent = a[0];
+          li.querySelector(".quantite").textContent = a[1];
+          if (a[2] === "facultatif") {
+            const tag = document.createElement("span");
+            tag.className = "facultatif";
+            tag.textContent = "facultatif";
+            li.querySelector(".texte").appendChild(tag);
+          }
+          const caseACocher = li.querySelector("input");
+          caseACocher.checked = !!coches[id];
+          caseACocher.addEventListener("change", function () {
+            if (caseACocher.checked) coches[id] = true;
+            else delete coches[id];
+            sauver();
+            mettreAJour();
+          });
+          liste.appendChild(li);
+        });
+        carte.appendChild(liste);
+        return carte;
+      }
+
+      const zone = document.getElementById("liste");
+      RAYONS.forEach(function (r) {
+        zone.appendChild(creerRayon(r.titre, r.icone, r.articles, "", false));
+      });
+      zone.appendChild(creerRayon("À ne pas oublier", "💡", SUGGESTIONS, "suggestion:", true));
+
+      function sauver() {
+        try {
+          localStorage.setItem(CLE, JSON.stringify(coches));
+        } catch (e) {
+          // navigation privée : on ne peut rien retenir, tant pis
+        }
+      }
+
+      // Recalcule le compteur, la barre et l'état de chaque rayon
+      function mettreAJour() {
+        let total = 0;
+        let pris = 0;
+        document.querySelectorAll(".rayon").forEach(function (carte) {
+          const articles = carte.querySelectorAll(".article");
+          let prisIci = 0;
+          articles.forEach(function (li) {
+            const estPris = li.querySelector("input").checked;
+            li.classList.toggle("pris", estPris);
+            if (estPris) prisIci++;
+          });
+          carte.querySelector(".rayon-compte").textContent = prisIci + " / " + articles.length;
+          carte.classList.toggle("complet", prisIci === articles.length);
+          if (!carte.classList.contains("suggestions")) {
+            total += articles.length;
+            pris += prisIci;
+          }
+        });
+
+        const reste = total - pris;
+        const resteTexte = document.getElementById("reste");
+        if (reste === 0) {
+          resteTexte.innerHTML = "<strong>Tout est pris</strong> 🎉";
+        } else {
+          resteTexte.innerHTML =
+            "<strong>" + reste + "</strong> article" + (reste > 1 ? "s" : "") + " à prendre";
+        }
+        document.getElementById("total").textContent = pris + " / " + total + " pris";
+        document.getElementById("barre").style.width = (total ? (pris / total) * 100 : 0) + "%";
+        document.getElementById("progression").classList.toggle("fini", reste === 0);
+        document.body.classList.toggle("tout-pris", reste === 0);
+      }
+
+      // Bouton « Masquer les pris » (le choix est retenu aussi)
+      const boutonMasquer = document.getElementById("bouton-masquer");
+      function appliquerMasquer(actif) {
+        document.body.classList.toggle("masquer", actif);
+        boutonMasquer.setAttribute("aria-pressed", actif ? "true" : "false");
+        boutonMasquer.textContent = actif ? "Tout afficher" : "Masquer les pris";
+      }
+      appliquerMasquer(localStorage.getItem(CLE + "-masquer") === "oui");
+      boutonMasquer.addEventListener("click", function () {
+        const actif = !document.body.classList.contains("masquer");
+        appliquerMasquer(actif);
+        try {
+          localStorage.setItem(CLE + "-masquer", actif ? "oui" : "non");
+        } catch (e) {}
+      });
+
+      // Bouton « Tout décocher » : il faut appuyer deux fois, pour éviter les accidents
+      const boutonDecocher = document.getElementById("bouton-decocher");
+      let minuterie = null;
+      boutonDecocher.addEventListener("click", function () {
+        if (!boutonDecocher.classList.contains("confirmer")) {
+          boutonDecocher.classList.add("confirmer");
+          boutonDecocher.textContent = "Sûr ? Appuie encore";
+          minuterie = setTimeout(remettreBouton, 3000);
+          return;
+        }
+        clearTimeout(minuterie);
+        coches = {};
+        sauver();
+        document.querySelectorAll(".article input").forEach(function (c) {
+          c.checked = false;
+        });
+        mettreAJour();
+        remettreBouton();
+      });
+      function remettreBouton() {
+        boutonDecocher.classList.remove("confirmer");
+        boutonDecocher.textContent = "Tout décocher";
+      }
+
+      mettreAJour();
+    </script>
+  </body>
+</html>
