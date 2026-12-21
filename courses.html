@@ -6,6 +6,8 @@
     - les cases cochées sont retenues par le navigateur (même si tu fermes la page)
     - un compteur indique combien d'articles il reste à prendre
     - un bouton permet de tout décocher, un autre de masquer ce qui est déjà pris
+    - « Envoyer mes coches sur un autre appareil » crée un lien et un QR code :
+      en l'ouvrant sur le téléphone, on retrouve les mêmes cases cochées
 
   Pour modifier la liste : tout est dans la partie <script>, tout en bas,
   dans les blocs « RAYONS » et « SUGGESTIONS ». Une ligne = un article.
@@ -397,6 +399,155 @@
         display: block;
       }
 
+      /* ---------- Bouton « Envoyer sur un autre appareil » ---------- */
+      .bouton-partage {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        width: 100%;
+        margin: 0 0 24px;
+        padding: 14px 18px;
+        font: inherit;
+        text-align: left;
+        color: var(--texte);
+        background: var(--carte);
+        border: 1px solid var(--bordure);
+        border-radius: 16px;
+        cursor: pointer;
+        transition: border-color 0.15s, transform 0.15s;
+      }
+      .bouton-partage:hover {
+        border-color: var(--accent);
+        transform: translateY(-1px);
+      }
+      .bouton-partage .rayon-icone {
+        width: 36px;
+        height: 36px;
+        font-size: 1.1rem;
+      }
+      .bouton-partage strong {
+        display: block;
+        font-size: 0.95rem;
+      }
+      .bouton-partage small {
+        display: block;
+        color: var(--texte-doux);
+        font-size: 0.85rem;
+      }
+      .bouton-partage .fleche {
+        margin-left: auto;
+        color: var(--accent);
+        font-weight: 600;
+      }
+
+      /* ---------- Fenêtre par-dessus la page (partage et import) ---------- */
+      .voile {
+        position: fixed;
+        inset: 0;
+        z-index: 50;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+        background: rgba(29, 29, 31, 0.45);
+        backdrop-filter: blur(4px);
+        -webkit-backdrop-filter: blur(4px);
+      }
+      .voile.ouvert {
+        display: flex;
+      }
+      .fenetre {
+        width: 100%;
+        max-width: 400px;
+        max-height: calc(100vh - 40px);
+        overflow-y: auto;
+        background: var(--carte);
+        border-radius: 24px;
+        padding: 28px 24px 24px;
+        text-align: center;
+        box-shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.4);
+        animation: apparition 0.2s ease;
+      }
+      @keyframes apparition {
+        from {
+          opacity: 0;
+          transform: translateY(12px) scale(0.98);
+        }
+      }
+      .fenetre h2 {
+        margin: 0 0 6px;
+        font-size: 1.3rem;
+        letter-spacing: -0.02em;
+      }
+      .fenetre p {
+        margin: 0 0 18px;
+        color: var(--texte-doux);
+        font-size: 0.95rem;
+      }
+      .qr {
+        display: grid;
+        place-items: center;
+        width: 220px;
+        height: 220px;
+        margin: 0 auto 18px;
+        padding: 10px;
+        background: white;
+        border: 1px solid var(--bordure);
+        border-radius: 16px;
+        color: var(--texte-doux);
+        font-size: 0.85rem;
+      }
+      .qr svg,
+      .qr img {
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+      .lien-partage {
+        width: 100%;
+        margin-bottom: 12px;
+        padding: 10px 12px;
+        font: inherit;
+        font-size: 0.8rem;
+        color: var(--texte-doux);
+        background: var(--fond);
+        border: 1px solid var(--bordure);
+        border-radius: 10px;
+      }
+      .boutons-fenetre {
+        display: grid;
+        gap: 8px;
+      }
+      .gros-bouton {
+        font: inherit;
+        font-weight: 600;
+        padding: 13px 16px;
+        border-radius: 12px;
+        border: 1px solid var(--bordure);
+        background: var(--carte);
+        color: var(--texte);
+        cursor: pointer;
+      }
+      .gros-bouton.plein {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: white;
+        box-shadow: 0 8px 24px -10px var(--accent);
+      }
+      .gros-bouton.discret {
+        border-color: transparent;
+        color: var(--texte-doux);
+      }
+      .chiffre-import {
+        display: inline-block;
+        margin-bottom: 4px;
+        font-size: 2.8rem;
+        line-height: 1;
+        font-weight: 800;
+        letter-spacing: -0.03em;
+        color: var(--accent);
+      }
+
       footer {
         padding: 32px 0 48px;
         color: var(--texte-doux);
@@ -445,6 +596,16 @@
       <p class="intro">Réveillon du 24 décembre · 13 convives, dont 4 enfants. Coche au fur et à mesure dans le magasin : la page s'en souvient, même si tu la fermes.</p>
       <p class="deja">✓ Déjà réglé : suprêmes de chapon et foie gras. Le pain et les vins sont apportés par les invités.</p>
 
+      <!-- Pour passer ses coches du PC au téléphone (ou l'inverse) -->
+      <button class="bouton-partage" id="bouton-partage" type="button">
+        <span class="rayon-icone">📲</span>
+        <span>
+          <strong>Envoyer mes coches sur un autre appareil</strong>
+          <small>Un QR code à scanner avec ton téléphone</small>
+        </span>
+        <span class="fleche">→</span>
+      </button>
+
       <!-- Compteur et boutons, qui restent visibles quand on fait défiler -->
       <div class="progression" id="progression">
         <div class="progression-haut">
@@ -468,6 +629,37 @@
 
       <footer>Fait avec curiosité (et un peu d'IA) · 2026</footer>
     </div>
+
+    <!-- Fenêtre « Partager » : QR code + lien -->
+    <div class="voile" id="voile-partage">
+      <div class="fenetre" role="dialog" aria-modal="true" aria-labelledby="titre-partage">
+        <h2 id="titre-partage">Scanne avec ton téléphone</h2>
+        <p id="texte-partage"></p>
+        <div class="qr" id="qr">Création du QR code…</div>
+        <input class="lien-partage" id="lien-partage" type="text" readonly />
+        <div class="boutons-fenetre">
+          <button class="gros-bouton plein" id="bouton-copier" type="button">Copier le lien</button>
+          <button class="gros-bouton discret" data-fermer type="button">Fermer</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Fenêtre « Importer » : s'ouvre quand on arrive par un lien partagé -->
+    <div class="voile" id="voile-import">
+      <div class="fenetre" role="dialog" aria-modal="true" aria-labelledby="titre-import">
+        <div class="chiffre-import" id="chiffre-import"></div>
+        <h2 id="titre-import">Coches reçues</h2>
+        <p id="texte-import"></p>
+        <div class="boutons-fenetre" id="boutons-import">
+          <button class="gros-bouton plein" id="bouton-remplacer" type="button">Remplacer mes coches</button>
+          <button class="gros-bouton" id="bouton-fusionner" type="button">Ajouter aux miennes</button>
+          <button class="gros-bouton discret" data-fermer type="button">Ignorer</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Petite bibliothèque qui dessine les QR codes (qrcode-generator 1.4.4, licence MIT) -->
+    <script src="js/qrcode.js"></script>
 
     <script>
       // ====== LA LISTE : une ligne = un article ======
@@ -722,6 +914,163 @@
       }
 
       mettreAJour();
+
+      // ====== PARTAGE : passer ses coches d'un appareil à l'autre ======
+      // Les coches ne quittent jamais l'appareil autrement que par ce lien :
+      // chaque article est un « 1 » (coché) ou un « 0 », le tout est compacté
+      // et placé après le # de l'adresse, par exemple courses.html#coches=54.AbCd…
+      // Le nombre avant le point sert à vérifier que la liste n'a pas changé.
+
+      function tousLesIds() {
+        return Array.from(document.querySelectorAll(".article")).map(function (li) {
+          return li.dataset.id;
+        });
+      }
+
+      function encoderCoches() {
+        const ids = tousLesIds();
+        const octets = new Uint8Array(Math.ceil(ids.length / 8));
+        ids.forEach(function (id, i) {
+          if (coches[id]) octets[i >> 3] |= 1 << (i & 7);
+        });
+        let binaire = "";
+        octets.forEach(function (o) {
+          binaire += String.fromCharCode(o);
+        });
+        const base64 = btoa(binaire).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+        return ids.length + "." + base64;
+      }
+
+      function decoderCoches(texte) {
+        const morceaux = texte.split(".");
+        const ids = tousLesIds();
+        if (morceaux.length !== 2 || Number(morceaux[0]) !== ids.length) return null;
+        try {
+          const binaire = atob(morceaux[1].replace(/-/g, "+").replace(/_/g, "/"));
+          const recues = {};
+          ids.forEach(function (id, i) {
+            const octet = binaire.charCodeAt(i >> 3) || 0;
+            if (octet & (1 << (i & 7))) recues[id] = true;
+          });
+          return recues;
+        } catch (e) {
+          return null;
+        }
+      }
+
+      function ouvrir(voile) {
+        voile.classList.add("ouvert");
+      }
+      function fermer(voile) {
+        voile.classList.remove("ouvert");
+      }
+      document.querySelectorAll(".voile").forEach(function (voile) {
+        voile.addEventListener("click", function (e) {
+          if (e.target === voile || e.target.hasAttribute("data-fermer")) fermer(voile);
+        });
+      });
+      document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape") document.querySelectorAll(".voile.ouvert").forEach(fermer);
+      });
+
+      // --- Côté PC : afficher le QR code ---
+      const voilePartage = document.getElementById("voile-partage");
+      const champLien = document.getElementById("lien-partage");
+      const boutonCopier = document.getElementById("bouton-copier");
+
+      document.getElementById("bouton-partage").addEventListener("click", function () {
+        const lien = location.href.split("#")[0] + "#coches=" + encoderCoches();
+        const nb = Object.keys(coches).length;
+        document.getElementById("texte-partage").textContent =
+          nb === 0
+            ? "Aucune case cochée pour l'instant : le lien ouvrira une liste vide."
+            : nb + " case" + (nb > 1 ? "s cochées" : " cochée") + " à retrouver sur l'autre appareil.";
+        champLien.value = lien;
+        const zoneQr = document.getElementById("qr");
+        if (typeof qrcode === "function") {
+          const qr = qrcode(0, "M");
+          qr.addData(lien);
+          qr.make();
+          zoneQr.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
+        } else {
+          zoneQr.textContent = "QR code indisponible. Copie le lien à la place.";
+        }
+        boutonCopier.textContent = "Copier le lien";
+        ouvrir(voilePartage);
+      });
+
+      boutonCopier.addEventListener("click", function () {
+        function ok() {
+          boutonCopier.textContent = "Lien copié ✓";
+        }
+        if (navigator.clipboard && window.isSecureContext) {
+          navigator.clipboard.writeText(champLien.value).then(ok, function () {
+            champLien.select();
+          });
+        } else {
+          champLien.select();
+          try {
+            document.execCommand("copy");
+            ok();
+          } catch (e) {}
+        }
+      });
+
+      // --- Côté téléphone : on arrive par le lien ---
+      const voileImport = document.getElementById("voile-import");
+      let cochesRecues = null;
+
+      function oublierLien() {
+        // retire le #coches=… de l'adresse, pour ne pas reproposer l'import
+        history.replaceState(null, "", location.pathname + location.search);
+      }
+
+      function appliquer(nouvelles) {
+        coches = nouvelles;
+        sauver();
+        document.querySelectorAll(".article").forEach(function (li) {
+          li.querySelector("input").checked = !!coches[li.dataset.id];
+        });
+        mettreAJour();
+        fermer(voileImport);
+      }
+
+      function verifierLien() {
+        const trouve = location.hash.match(/coches=([0-9]+\.[A-Za-z0-9_-]*)/);
+        if (!trouve) return;
+        oublierLien();
+        cochesRecues = decoderCoches(trouve[1]);
+        const chiffre = document.getElementById("chiffre-import");
+        const texte = document.getElementById("texte-import");
+        if (!cochesRecues) {
+          chiffre.textContent = "😕";
+          document.getElementById("titre-import").textContent = "Lien trop ancien";
+          texte.textContent =
+            "Ce lien vient d'une ancienne version de la liste, qui a changé depuis. Renvoie un nouveau QR code depuis l'autre appareil.";
+          document.getElementById("bouton-remplacer").hidden = true;
+          document.getElementById("bouton-fusionner").hidden = true;
+        } else {
+          document.getElementById("bouton-remplacer").hidden = false;
+          document.getElementById("bouton-fusionner").hidden = false;
+          const nb = Object.keys(cochesRecues).length;
+          chiffre.textContent = nb;
+          document.getElementById("titre-import").textContent =
+            "case" + (nb > 1 ? "s cochées reçues" : " cochée reçue");
+          texte.textContent =
+            "«\u00a0Remplacer\u00a0» reprend exactement l'état de l'autre appareil. «\u00a0Ajouter\u00a0» garde aussi ce que tu as coché ici.";
+        }
+        ouvrir(voileImport);
+      }
+
+      document.getElementById("bouton-remplacer").addEventListener("click", function () {
+        appliquer(Object.assign({}, cochesRecues));
+      });
+      document.getElementById("bouton-fusionner").addEventListener("click", function () {
+        appliquer(Object.assign({}, coches, cochesRecues));
+      });
+
+      verifierLien();
+      window.addEventListener("hashchange", verifierLien);
     </script>
   </body>
 </html>
