@@ -1,127 +1,390 @@
 <!DOCTYPE html>
 <!--
-  Ceci est un COMMENTAIRE HTML : tout ce qui est entre <!- - et - -> est ignoré
-  par le navigateur. Il sert juste à expliquer le code aux humains.
-
-  Pour voir cette page : double-clique sur index.html, elle s'ouvre dans ton navigateur.
-  Pour la modifier : ouvre-la avec un éditeur de texte (Bloc-notes, ou mieux VS Code),
-  change un texte, enregistre, puis actualise le navigateur (touche F5).
+  Page « À propos de moi » de Tristan.
+  Les réglages faciles à changer (couleurs) sont tout en haut du bloc <style>.
+  Les textes sont dans la partie <body>, plus bas.
 -->
 <html lang="fr">
   <head>
-    <!-- La partie <head> contient des réglages invisibles : encodage, titre de l'onglet, styles. -->
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Tristan · À propos de moi</title>
 
-    <!-- Le texte affiché dans l'onglet du navigateur -->
-    <title>À propos de moi</title>
+    <!-- Police d'écriture « Inter », chargée depuis Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&display=swap"
+      rel="stylesheet"
+    />
 
     <style>
-      /*
-        Ici, c'est du CSS : il décide de l'APPARENCE (couleurs, tailles, espacements).
-        Un commentaire CSS commence par une barre suivie d'une étoile, et finit par une étoile suivie d'une barre.
-      */
-
       /* ====== TES COULEURS : change-les ici, tout le site suivra ====== */
       :root {
-        --couleur-principale: #2563eb; /* bleu. Essaie #16a34a (vert) ou #dc2626 (rouge) */
-        --couleur-fond: #f1f5f9;       /* gris très clair pour le fond de la page */
-        --couleur-texte: #e63946;      /* gris foncé pour le texte */
+        --accent: #e63946;        /* ton rouge : boutons, titres, détails */
+        --accent-doux: #fde8ea;   /* version très claire du rouge, pour les fonds */
+        --fond: #fbf8f6;          /* fond de la page, blanc cassé chaud */
+        --carte: #ffffff;         /* fond des cartes */
+        --texte: #1d1d1f;         /* texte principal, presque noir */
+        --texte-doux: #6b6b70;    /* texte secondaire, gris */
+        --bordure: #ece7e3;       /* fines bordures */
       }
 
-      /* Le "body", c'est toute la page */
+      * {
+        box-sizing: border-box;
+      }
+
       body {
-        font-family: system-ui, Arial, sans-serif;
-        background-color: var(--couleur-fond);
-        color: var(--couleur-texte);
         margin: 0;
+        font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+        background: var(--fond);
+        color: var(--texte);
         line-height: 1.6;
+        -webkit-font-smoothing: antialiased;
+        overflow-x: clip; /* évite que la tache rouge crée un défilement horizontal */
       }
 
-      /* La bande colorée en haut */
-      header {
-        background-color: var(--couleur-principale);
-        color: white;
-        text-align: center;
-        padding: 40px 20px;
+      .conteneur {
+        max-width: 960px;
+        margin: 0 auto;
+        padding: 0 24px;
       }
 
-      /* Le contenu au centre, pas trop large pour rester lisible */
-      main {
-        max-width: 700px;
-        margin: 30px auto;
-        padding: 0 20px;
+      /* ---------- Barre du haut ---------- */
+      nav {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 24px 0;
+      }
+      .logo {
+        font-weight: 800;
+        font-size: 1.1rem;
+        letter-spacing: -0.02em;
+      }
+      .logo span {
+        color: var(--accent);
+      }
+      nav ul {
+        display: flex;
+        gap: 28px;
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+      nav a {
+        color: var(--texte-doux);
+        text-decoration: none;
+        font-weight: 500;
+        font-size: 0.95rem;
+      }
+      nav a:hover {
+        color: var(--accent);
       }
 
-      /* Chaque bloc blanc ("carte") */
-      section {
-        background-color: white;
+      /* ---------- Grand bandeau d'accueil ---------- */
+      .accueil {
+        position: relative;
+        padding: 72px 0 96px;
+        isolation: isolate;
+      }
+      /* La tache de couleur floue derrière le titre */
+      .accueil::before {
+        content: "";
+        position: absolute;
+        width: min(520px, 100vw);
+        height: 520px;
+        /* dépasse un peu à droite, sans jamais sortir de l'écran */
+        right: max(-160px, calc((100% - 100vw) / 2));
+        top: -100px;
+        background: radial-gradient(circle, var(--accent-doux) 0%, transparent 70%);
+        z-index: -1;
+      }
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        background: var(--carte);
+        border: 1px solid var(--bordure);
+        border-radius: 999px;
+        padding: 6px 14px;
+        font-size: 0.85rem;
+        color: var(--texte-doux);
+      }
+      .badge .point {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #22c55e;
+      }
+      h1 {
+        font-size: clamp(2.4rem, 6vw, 4rem);
+        line-height: 1.05;
+        letter-spacing: -0.04em;
+        font-weight: 800;
+        margin: 24px 0 20px;
+        max-width: 14ch;
+      }
+      h1 em {
+        font-style: normal;
+        color: var(--accent);
+      }
+      .intro {
+        font-size: 1.15rem;
+        color: var(--texte-doux);
+        max-width: 52ch;
+        margin: 0 0 36px;
+      }
+      .boutons {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+      }
+      .bouton {
+        display: inline-block;
+        padding: 14px 24px;
         border-radius: 12px;
-        padding: 20px 25px;
-        margin-bottom: 20px;
-        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+        font-weight: 600;
+        text-decoration: none;
+        transition: transform 0.15s, box-shadow 0.15s;
+      }
+      .bouton:hover {
+        transform: translateY(-2px);
+      }
+      .bouton-plein {
+        background: var(--accent);
+        color: white;
+        box-shadow: 0 8px 24px -8px var(--accent);
+      }
+      .bouton-vide {
+        background: var(--carte);
+        color: var(--texte);
+        border: 1px solid var(--bordure);
       }
 
-      /* Les titres de section prennent la couleur principale */
+      /* ---------- Sections ---------- */
+      section {
+        padding: 56px 0;
+      }
+      .etiquette {
+        color: var(--accent);
+        font-weight: 600;
+        font-size: 0.85rem;
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+      }
       h2 {
-        color: var(--couleur-principale);
-        margin-top: 0;
+        font-size: clamp(1.7rem, 3.5vw, 2.3rem);
+        letter-spacing: -0.03em;
+        line-height: 1.15;
+        margin: 8px 0 32px;
+      }
+
+      /* Grille de cartes : 3 colonnes sur ordinateur, 1 sur téléphone */
+      .grille {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+        gap: 20px;
+      }
+      .carte {
+        background: var(--carte);
+        border: 1px solid var(--bordure);
+        border-radius: 20px;
+        padding: 28px;
+        transition: transform 0.2s, box-shadow 0.2s;
+      }
+      .carte:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 16px 40px -20px rgba(0, 0, 0, 0.25);
+      }
+      .icone {
+        width: 48px;
+        height: 48px;
+        display: grid;
+        place-items: center;
+        font-size: 1.5rem;
+        background: var(--accent-doux);
+        border-radius: 14px;
+        margin-bottom: 18px;
+      }
+      .carte h3 {
+        margin: 0 0 6px;
+        font-size: 1.15rem;
+      }
+      .carte p {
+        margin: 0;
+        color: var(--texte-doux);
+      }
+
+      /* ---------- Parcours (liste d'étapes) ---------- */
+      .etapes {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: grid;
+        gap: 12px;
+      }
+      .etapes li {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        background: var(--carte);
+        border: 1px solid var(--bordure);
+        border-radius: 16px;
+        padding: 16px 20px;
+      }
+      .numero {
+        flex-shrink: 0;
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        font-weight: 600;
+        font-size: 0.9rem;
+        background: var(--fond);
+        color: var(--texte-doux);
+        border: 1px solid var(--bordure);
+      }
+      /* Une étape terminée : ajoute class="fait" sur le <li> */
+      .etapes li.fait .numero {
+        background: var(--accent);
+        color: white;
+        border-color: var(--accent);
+      }
+      .etapes li.fait {
+        border-color: var(--accent-doux);
+      }
+      .etat {
+        margin-left: auto;
+        flex-shrink: 0;
+        font-size: 0.85rem;
+        color: var(--texte-doux);
+      }
+      .etapes li.fait .etat {
+        color: var(--accent);
+        font-weight: 600;
+      }
+
+      /* ---------- Encadré du jeu ---------- */
+      .encadre {
+        background: var(--texte);
+        color: white;
+        border-radius: 28px;
+        padding: 48px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 24px;
+      }
+      .encadre h2 {
+        margin: 0 0 8px;
+      }
+      .encadre p {
+        margin: 0;
+        color: #b5b5ba;
       }
 
       footer {
+        padding: 40px 0 56px;
+        color: var(--texte-doux);
+        font-size: 0.9rem;
         text-align: center;
-        font-size: 0.9em;
-        color: gray;
-        padding: 20px;
+      }
+
+      /* Sur téléphone : on cache le menu et on réduit les marges */
+      @media (max-width: 640px) {
+        nav ul {
+          display: none;
+        }
+        .accueil {
+          padding: 40px 0 56px;
+        }
+        .encadre {
+          padding: 32px 24px;
+        }
       }
     </style>
   </head>
 
   <body>
-    <!-- La partie <body> contient tout ce qu'on VOIT sur la page. -->
-
-    <header>
-      <!-- <h1> = le plus gros titre de la page -->
-      <h1>Bonjour, je suis un débutant qui apprend 👋</h1>
-      <!-- <p> = un paragraphe de texte -->
-      <p>Bienvenue sur ma toute première page web.</p>
-    </header>
-
-    <main>
-      <section>
-        <!-- <h2> = un titre de section, un peu plus petit que <h1> -->
-        <h2>Qui je suis</h2>
-        <p>
-          Texte d'exemple : j'apprends à utiliser GitHub et l'intelligence artificielle,
-          et cette page est mon premier projet. Remplace cette phrase par ta présentation !
-        </p>
-      </section>
-
-      <section>
-        <h2>Mes centres d'intérêt</h2>
-        <!-- <ul> = une liste à puces, chaque <li> est une ligne de la liste -->
+    <div class="conteneur">
+      <nav>
+        <div class="logo">Tristan<span>.</span></div>
         <ul>
-          <li>Exemple 1 : la technologie</li>
-          <li>Exemple 2 : la musique</li>
-          <li>Exemple 3 : le sport</li>
-          <!-- Pour ajouter un centre d'intérêt, copie une ligne <li>...</li> juste au-dessus -->
+          <li><a href="#interets">Centres d'intérêt</a></li>
+          <li><a href="#parcours">Parcours</a></li>
+          <li><a href="#jeu">Mon jeu</a></li>
         </ul>
+      </nav>
+
+      <!-- ===== ACCUEIL ===== -->
+      <header class="accueil">
+        <span class="badge"><span class="point"></span> En train d'apprendre</span>
+        <h1>Bonjour, je suis <em>Tristan</em>.</h1>
+        <p class="intro">
+          J'explore ce qu'on peut construire avec l'intelligence artificielle.
+          Ce site est mon terrain de jeu : chaque page est une nouvelle expérience.
+        </p>
+        <div class="boutons">
+          <a class="bouton bouton-plein" href="#parcours">Voir mon parcours</a>
+          <a class="bouton bouton-vide" href="jeu.html">Jouer à mon jeu</a>
+        </div>
+      </header>
+
+      <!-- ===== CENTRES D'INTÉRÊT ===== -->
+      <section id="interets">
+        <div class="etiquette">Centres d'intérêt</div>
+        <h2>Ce qui me passionne</h2>
+        <div class="grille">
+          <!-- Chaque carte = un centre d'intérêt. Copie un bloc <div class="carte"> pour en ajouter. -->
+          <div class="carte">
+            <div class="icone">🤖</div>
+            <h3>L'intelligence artificielle</h3>
+            <p>Apprendre à piloter une IA pour créer plus vite et mieux.</p>
+          </div>
+          <div class="carte">
+            <div class="icone">💻</div>
+            <h3>La technologie</h3>
+            <p>Comprendre comment fonctionnent les outils que j'utilise.</p>
+          </div>
+          <div class="carte">
+            <div class="icone">🚀</div>
+            <h3>Les projets concrets</h3>
+            <p>Passer de l'idée à quelque chose qui marche vraiment.</p>
+          </div>
+        </div>
       </section>
 
-      <section>
-        <h2>Ce que j'apprends en ce moment</h2>
-        <p>GitHub, le HTML et le CSS, étape par étape.</p>
+      <!-- ===== PARCOURS ===== -->
+      <section id="parcours">
+        <div class="etiquette">Parcours</div>
+        <h2>Mon bac à sable, étape par étape</h2>
+        <!-- Pour marquer une étape comme terminée : class="fait" et « Terminé » -->
+        <ol class="etapes">
+          <li class="fait"><span class="numero">1</span> Créer mon dépôt GitHub <span class="etat">Terminé</span></li>
+          <li class="fait"><span class="numero">2</span> Faire ma page web <span class="etat">Terminé</span></li>
+          <li class="fait"><span class="numero">3</span> La mettre en ligne avec GitHub Pages <span class="etat">Terminé</span></li>
+          <li><span class="numero">4</span> Créer un mini-jeu <span class="etat">En cours</span></li>
+          <li><span class="numero">5</span> Travailler avec des branches et des pull requests <span class="etat">À venir</span></li>
+          <li><span class="numero">6</span> Construire un petit outil utile <span class="etat">À venir</span></li>
+          <li><span class="numero">7</span> Monter un agent de veille <span class="etat">À venir</span></li>
+        </ol>
       </section>
 
-      <section>
-        <h2>Mon premier jeu</h2>
-        <!-- <a href="..."> = un lien. Ici il mène vers le fichier jeu.html, dans le même dossier -->
-        <p><a href="jeu.html">🎯 Jouer à « Devine le nombre »</a></p>
+      <!-- ===== JEU ===== -->
+      <section id="jeu">
+        <div class="encadre">
+          <div>
+            <h2>Mon premier jeu 🎯</h2>
+            <p>« Devine le nombre » : sauras-tu le trouver en moins de coups que moi ?</p>
+          </div>
+          <a class="bouton bouton-plein" href="jeu.html">Jouer maintenant</a>
+        </div>
       </section>
-    </main>
 
-    <footer>
-      <p>Page créée en 2026 dans mon bac à sable GitHub.</p>
-    </footer>
+      <footer>Fait avec curiosité (et un peu d'IA) · 2026</footer>
+    </div>
   </body>
 </html>
