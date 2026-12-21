@@ -530,6 +530,131 @@
         font-weight: 600;
         cursor: pointer;
       }
+      /* ---------- Partage de la progression ---------- */
+      .bouton-partage {
+        margin-top: 18px;
+        font: inherit;
+        font-weight: 600;
+        font-size: 0.95rem;
+        padding: 11px 18px;
+        border-radius: 12px;
+        border: none;
+        background: white;
+        color: var(--accent);
+        cursor: pointer;
+        position: relative;
+        z-index: 1;
+        box-shadow: 0 8px 24px -10px rgba(0, 0, 0, 0.35);
+        transition: transform 0.15s;
+      }
+      .bouton-partage:hover {
+        transform: translateY(-2px);
+      }
+      .voile {
+        position: fixed;
+        inset: 0;
+        background: rgba(29, 29, 31, 0.55);
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+        z-index: 20;
+      }
+      .voile.ouvert {
+        display: flex;
+      }
+      .fenetre {
+        background: var(--carte);
+        border-radius: 24px;
+        padding: 26px;
+        width: min(400px, 100%);
+        max-height: 100%;
+        overflow-y: auto;
+        text-align: center;
+        box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.5);
+      }
+      .fenetre h3 {
+        margin: 0 0 6px;
+        font-size: 1.2rem;
+      }
+      .fenetre p {
+        margin: 0 0 16px;
+        color: var(--texte-doux);
+        font-size: 0.9rem;
+      }
+      .qr {
+        display: grid;
+        place-items: center;
+        padding: 14px;
+        border: 1px solid var(--bordure);
+        border-radius: 18px;
+        margin-bottom: 14px;
+      }
+      .qr img {
+        width: 100%;
+        max-width: 260px;
+        height: auto;
+        image-rendering: pixelated;
+      }
+      .lien-partage {
+        width: 100%;
+        font: inherit;
+        font-size: 0.8rem;
+        padding: 10px 12px;
+        border-radius: 10px;
+        border: 1px solid var(--bordure);
+        background: var(--fond);
+        color: var(--texte-doux);
+        margin-bottom: 12px;
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        justify-content: center;
+      }
+      .actions button {
+        flex: 1;
+        min-width: 110px;
+        font: inherit;
+        font-weight: 600;
+        font-size: 0.9rem;
+        padding: 11px 14px;
+        border-radius: 12px;
+        border: 1px solid var(--bordure);
+        background: var(--carte);
+        color: var(--texte);
+        cursor: pointer;
+      }
+      .actions button.principal {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: white;
+      }
+      .import {
+        display: none;
+        background: var(--carte);
+        border: 2px solid var(--accent);
+        border-radius: 18px;
+        padding: 18px 20px;
+        margin-top: 16px;
+      }
+      .import.visible {
+        display: block;
+      }
+      .import strong {
+        display: block;
+        margin-bottom: 4px;
+      }
+      .import p {
+        margin: 0 0 12px;
+        color: var(--texte-doux);
+        font-size: 0.9rem;
+      }
+      .import .actions {
+        justify-content: flex-start;
+      }
+
       footer {
         padding: 24px 0 48px;
         color: var(--texte-doux);
@@ -598,7 +723,19 @@
         </div>
         <div class="jauge"><div id="jauge"></div></div>
         <div class="maj" id="maj"></div>
+        <button class="bouton-partage" id="partager" type="button">📲 Partager ma progression</button>
       </header>
+
+      <!-- Bandeau affiché quand on ouvre un lien de progression partagée -->
+      <div class="import" id="import">
+        <strong>📥 Progression reçue</strong>
+        <p id="import-texte"></p>
+        <div class="actions">
+          <button type="button" class="principal" id="import-fusionner">Ajouter à la mienne</button>
+          <button type="button" id="import-remplacer">Remplacer la mienne</button>
+          <button type="button" id="import-ignorer">Ignorer</button>
+        </div>
+      </div>
 
       <div class="outils">
         <input
@@ -643,6 +780,7 @@
           <h3>Ma progression</h3>
           <ul>
             <li>Elle est enregistrée dans ce navigateur uniquement.</li>
+            <li>Pour la retrouver sur ton téléphone : <button class="lien-texte" id="partager-2">partage-la avec un QR code</button>.</li>
             <li><button class="lien-texte" id="tout-effacer">Tout remettre à zéro</button></li>
           </ul>
         </div>
@@ -652,6 +790,23 @@
     </div>
 
     <div class="toast" id="toast"></div>
+
+    <!-- Fenêtre de partage : QR code + lien -->
+    <div class="voile" id="voile">
+      <div class="fenetre" role="dialog" aria-modal="true" aria-labelledby="titre-partage">
+        <h3 id="titre-partage">Partager ma progression</h3>
+        <p id="partage-resume"></p>
+        <div class="qr" id="qr"></div>
+        <input class="lien-partage" id="lien-partage" readonly />
+        <div class="actions">
+          <button type="button" class="principal" id="copier-lien">Copier le lien</button>
+          <button type="button" id="fermer-partage">Fermer</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Petite bibliothèque pour dessiner le QR code (qrcode-generator, licence MIT) -->
+    <script src="js/qrcode.js"></script>
 
     <script>
       // ====== Mémoire du navigateur ======
@@ -941,6 +1096,136 @@
           });
       }
 
+      // ====== Partage de la progression (lien + QR code) ======
+      // La progression tient dans le lien : gta6.html#etat=... (rien n'est envoyé sur Internet)
+      function encoderEtat() {
+        const paquet = { v: 1, t: Object.keys(trouves), e: etapesFaites };
+        return btoa(unescape(encodeURIComponent(JSON.stringify(paquet))))
+          .replace(/\+/g, "-")
+          .replace(/\//g, "_")
+          .replace(/=+$/, "");
+      }
+
+      function decoderEtat(texte) {
+        try {
+          let b64 = texte.replace(/-/g, "+").replace(/_/g, "/");
+          while (b64.length % 4) b64 += "=";
+          const p = JSON.parse(decodeURIComponent(escape(atob(b64))));
+          const ids = new Set(donnees.elements.map((s) => s.id));
+          const t = (Array.isArray(p.t) ? p.t : []).filter((id) => ids.has(id));
+          const e = {};
+          Object.entries(p.e && typeof p.e === "object" ? p.e : {}).forEach(([id, liste]) => {
+            if (!ids.has(id) || !Array.isArray(liste)) return;
+            const propres = liste.filter((i) => Number.isInteger(i) && i >= 0 && i < 100);
+            if (propres.length) e[id] = propres;
+          });
+          return { t, e };
+        } catch (err) {
+          return null;
+        }
+      }
+
+      function nbEtapes(e) {
+        return Object.values(e).reduce((n, l) => n + l.length, 0);
+      }
+
+      function ouvrirPartage() {
+        const lien = location.href.split("#")[0] + "#etat=" + encoderEtat();
+        const nbT = Object.keys(trouves).length;
+        document.getElementById("partage-resume").textContent =
+          nbT + " secret" + (nbT > 1 ? "s" : "") + " trouvé" + (nbT > 1 ? "s" : "") + " et " +
+          nbEtapes(etapesFaites) + " étape(s) cochée(s). Scanne ce code avec ton téléphone pour les y retrouver.";
+        document.getElementById("lien-partage").value = lien;
+        const zone = document.getElementById("qr");
+        zone.replaceChildren();
+        if (typeof qrcode === "function") {
+          const qr = qrcode(0, "L");
+          qr.addData(lien);
+          qr.make();
+          const img = new Image();
+          img.src = qr.createDataURL(8, 2);
+          img.alt = "QR code du lien de partage";
+          zone.append(img);
+        } else {
+          zone.append(el("p", "", "QR code indisponible : copie le lien à la place."));
+        }
+        document.getElementById("voile").classList.add("ouvert");
+      }
+
+      function fermerPartage() {
+        document.getElementById("voile").classList.remove("ouvert");
+      }
+
+      function brancherPartage() {
+        document.getElementById("partager").addEventListener("click", ouvrirPartage);
+        document.getElementById("partager-2").addEventListener("click", ouvrirPartage);
+        document.getElementById("fermer-partage").addEventListener("click", fermerPartage);
+        document.getElementById("voile").addEventListener("click", (ev) => {
+          if (ev.target.id === "voile") fermerPartage();
+        });
+        document.addEventListener("keydown", (ev) => {
+          if (ev.key === "Escape") fermerPartage();
+        });
+        document.getElementById("copier-lien").addEventListener("click", () => {
+          const champ = document.getElementById("lien-partage");
+          const fini = () => toast("Lien copié");
+          if (navigator.clipboard) {
+            navigator.clipboard.writeText(champ.value).then(fini, () => {
+              champ.select();
+              document.execCommand("copy");
+              fini();
+            });
+          } else {
+            champ.select();
+            document.execCommand("copy");
+            fini();
+          }
+        });
+      }
+
+      // À l'ouverture d'un lien partagé : on propose d'importer
+      function verifierImport() {
+        const m = location.hash.match(/etat=([A-Za-z0-9_-]+)/);
+        if (!m) return;
+        const recu = decoderEtat(m[1]);
+        const enlever = () => history.replaceState(null, "", location.pathname + location.search);
+        if (!recu) {
+          enlever();
+          return toast("Lien de partage illisible");
+        }
+        const bandeau = document.getElementById("import");
+        document.getElementById("import-texte").textContent =
+          "Ce lien contient " + recu.t.length + " secret(s) trouvé(s) et " + nbEtapes(recu.e) +
+          " étape(s) cochée(s). Tu as actuellement " + Object.keys(trouves).length + " secret(s) trouvé(s) ici.";
+        bandeau.classList.add("visible");
+        bandeau.scrollIntoView({ block: "center" });
+        const terminer = (message) => {
+          sauver();
+          bandeau.classList.remove("visible");
+          enlever();
+          majChiffres();
+          afficher();
+          toast(message);
+        };
+        document.getElementById("import-fusionner").onclick = () => {
+          recu.t.forEach((id) => (trouves[id] = true));
+          Object.entries(recu.e).forEach(([id, liste]) => {
+            etapesFaites[id] = [...new Set([...(etapesFaites[id] || []), ...liste])];
+          });
+          terminer("Progression ajoutée ✓");
+        };
+        document.getElementById("import-remplacer").onclick = () => {
+          trouves = {};
+          recu.t.forEach((id) => (trouves[id] = true));
+          etapesFaites = recu.e;
+          terminer("Progression remplacée ✓");
+        };
+        document.getElementById("import-ignorer").onclick = () => {
+          bandeau.classList.remove("visible");
+          enlever();
+        };
+      }
+
       // ====== Démarrage : on charge le fichier de données ======
       fetch("data/gta6-secrets.json", { cache: "no-store" })
         .then((r) => {
@@ -951,8 +1236,10 @@
           donnees = json;
           remplirEnTete();
           construireFiltres();
+          brancherPartage();
           majChiffres();
           afficher();
+          verifierImport();
         })
         .catch(() => {
           document.getElementById("liste").replaceChildren(
