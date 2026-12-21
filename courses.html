@@ -112,7 +112,16 @@
       }
       .intro {
         color: var(--texte-doux);
+        margin: 0 0 12px;
+      }
+      .deja {
+        display: inline-block;
         margin: 0 0 24px;
+        padding: 8px 14px;
+        font-size: 0.9rem;
+        color: var(--vert);
+        background: var(--vert-doux);
+        border-radius: 12px;
       }
 
       /* ---------- Bandeau de progression, qui reste collé en haut ---------- */
@@ -433,7 +442,8 @@
 
       <div class="etiquette">Petit outil</div>
       <h1>Courses de <em>Noël</em> 🎄</h1>
-      <p class="intro">Coche au fur et à mesure dans le magasin : la page s'en souvient, même si tu la fermes.</p>
+      <p class="intro">Réveillon du 24 décembre · 13 convives, dont 4 enfants. Coche au fur et à mesure dans le magasin : la page s'en souvient, même si tu la fermes.</p>
+      <p class="deja">✓ Déjà réglé : suprêmes de chapon et foie gras. Le pain et les vins sont apportés par les invités.</p>
 
       <!-- Compteur et boutons, qui restent visibles quand on fait défiler -->
       <div class="progression" id="progression">
@@ -480,9 +490,9 @@
           icone: "🧀",
           articles: [
             ["Œufs", "15"],
-            ["Beurre doux", "500 g"],
-            ["Crème liquide entière 30 à 35 %", "2 litres"],
-            ["Lait entier", "1 litre"],
+            ["Beurre doux", "750 g"],
+            ["Crème liquide entière 30 à 35 %", "2,5 litres (dont 50 cl pour le gratin)"],
+            ["Lait entier", "1,5 litre (dont 1,25 l pour le gratin)"],
             ["Comté", "350 g (apéritif et plateau)"],
             ["Parmesan", "100 g"],
             ["Saint-Nectaire", "150 g"],
@@ -493,13 +503,16 @@
           titre: "Fruits, légumes et aromates",
           icone: "🥕",
           articles: [
-            ["Pommes de terre à chair ferme", "2,5 kg"],
+            ["Pommes de terre pour gratin (Monalisa, Bintje…)", "2,5 kg"],
             ["Poires", "600 g"],
             ["Pommes Granny Smith", "2"],
             ["Citrons", "3"],
             ["Échalotes", "6"],
             ["Oignons", "2"],
-            ["Carottes", "2"],
+            ["Carottes", "1,5 kg (glacées + 2 pour le jus)"],
+            ["Haricots verts extra-fins", "1 kg (frais ou surgelés)"],
+            ["Champignons de Paris ou mélange forestier", "800 g (poêlée)"],
+            ["Persil plat", "1 botte"],
             ["Ail", "1 tête"],
             ["Thym", ""],
             ["Laurier", ""],
@@ -517,6 +530,7 @@
             ["Vinaigre de vin rouge", ""],
             ["Huile neutre", ""],
             ["Sel, poivre et fleur de sel", ""],
+            ["Noix de muscade", "pour le gratin"],
             ["Vin blanc sec de cuisine", "15 cl"],
             ["Cognac ou madère", "", "facultatif"],
           ],
@@ -539,15 +553,6 @@
           ],
         },
         {
-          titre: "Boulangerie",
-          icone: "🥖",
-          articles: [
-            ["Pain spécial foie gras ou pain brioché", "1"],
-            ["Pain de seigle ou pain de campagne", "1"],
-            ["Baguettes tradition", "2"],
-          ],
-        },
-        {
           titre: "Matériel et consommables",
           icone: "🧻",
           articles: [
@@ -555,7 +560,7 @@
             ["Papier cuisson", ""],
             ["Film alimentaire", ""],
             ["Poches à douille", ""],
-            ["Feuille de rhodoïd alimentaire", "si moule inox"],
+            ["Feuille de rhodoïd alimentaire", "pour ton moule inox"],
           ],
         },
       ];
@@ -563,9 +568,6 @@
       // ====== SUGGESTIONS : idées en plus, non comptées dans le total ======
       const SUGGESTIONS = [
         ["Salade verte (frisée, mâche…)", "pour le plateau de fromages"],
-        ["Vin rouge et vin blanc", "pour le repas"],
-        ["Champagne", "pour l'apéritif ou le dessert"],
-        ["Eau plate et gazeuse", ""],
       ];
 
       // ====== À partir d'ici : le fonctionnement de la page ======
