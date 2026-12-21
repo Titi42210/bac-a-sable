@@ -1,13 +1,19 @@
 <!DOCTYPE html>
 <!--
-  MINI-JEU : DEVINE LE NOMBRE
+  MINI-JEU : DEVINE LE NOMBRE (version 2)
 
   L'ordinateur choisit un nombre au hasard, et tu dois le trouver.
-  À chaque essai, il te dit si c'est « plus grand » ou « plus petit ».
+  À chaque essai, il te dit si c'est « plus » ou « moins », et si tu chauffes.
+
+  Nouveautés de la version 2 :
+    - 3 niveaux de difficulté (Facile, Normal, Difficile)
+    - un meilleur score par niveau, retenu par le navigateur
+    - une jauge « froid / chaud » et l'historique de tes essais
+    - le même design que la page d'accueil, avec de petites animations
 
   Ce fichier contient les 3 langages du web :
-    - HTML (la structure : titres, champ de saisie, bouton)
-    - CSS  (l'apparence : couleurs, tailles), dans la balise <style>
+    - HTML (la structure), dans la partie <body>
+    - CSS (l'apparence), dans la balise <style>
     - JavaScript (le comportement : le jeu lui-même), dans la balise <script>
 -->
 <html lang="fr">
@@ -18,203 +24,581 @@
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Devine le nombre</title>
+    <title>Tristan · Devine le nombre</title>
+
+    <!-- Même police que la page d'accueil -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&display=swap"
+      rel="stylesheet"
+    />
 
     <style>
-      /* Les mêmes couleurs que la page d'accueil, pour garder un style commun */
+      /* ====== LES COULEURS : les mêmes que sur la page d'accueil ====== */
       :root {
-        --couleur-principale: #2563eb; /* bleu */
-        --couleur-fond: #f1f5f9;       /* gris très clair */
-        --couleur-texte: #1e293b;      /* gris foncé */
-        --couleur-gagne: #16a34a;      /* vert, quand on trouve le nombre */
+        --accent: #e63946;        /* ton rouge */
+        --accent-doux: #fde8ea;   /* rouge très clair, pour les fonds */
+        --fond: #fbf8f6;          /* blanc cassé chaud */
+        --carte: #ffffff;
+        --texte: #1d1d1f;
+        --texte-doux: #6b6b70;
+        --bordure: #ece7e3;
+        --froid: #3b82f6;         /* bleu de la jauge quand on est loin */
+        --gagne: #16a34a;         /* vert de la victoire */
+      }
+
+      * {
+        box-sizing: border-box;
       }
 
       body {
-        font-family: system-ui, Arial, sans-serif;
-        background-color: var(--couleur-fond);
-        color: var(--couleur-texte);
         margin: 0;
+        font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+        background: var(--fond);
+        color: var(--texte);
         line-height: 1.6;
+        -webkit-font-smoothing: antialiased;
+        overflow-x: clip;
       }
 
-      header {
-        background-color: var(--couleur-principale);
-        color: white;
-        text-align: center;
-        padding: 30px 20px;
+      .conteneur {
+        max-width: 640px;
+        margin: 0 auto;
+        padding: 0 24px;
       }
 
-      main {
-        max-width: 500px;
-        margin: 30px auto;
-        padding: 0 20px;
+      /* ---------- Barre du haut (comme l'accueil) ---------- */
+      nav {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 24px 0;
+      }
+      .logo {
+        font-weight: 800;
+        font-size: 1.1rem;
+        letter-spacing: -0.02em;
+        color: var(--texte);
+        text-decoration: none;
+      }
+      .logo span {
+        color: var(--accent);
+      }
+      nav a.retour {
+        color: var(--texte-doux);
+        text-decoration: none;
+        font-weight: 500;
+        font-size: 0.95rem;
+      }
+      nav a.retour:hover {
+        color: var(--accent);
       }
 
-      /* La carte blanche qui contient le jeu */
-      section {
-        background-color: white;
-        border-radius: 12px;
-        padding: 25px;
-        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
-        text-align: center;
+      /* ---------- Titre ---------- */
+      .etiquette {
+        color: var(--accent);
+        font-weight: 600;
+        font-size: 0.85rem;
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        margin-top: 24px;
+      }
+      h1 {
+        font-size: clamp(2.2rem, 7vw, 3.2rem);
+        line-height: 1.05;
+        letter-spacing: -0.04em;
+        font-weight: 800;
+        margin: 8px 0 12px;
+      }
+      h1 em {
+        font-style: normal;
+        color: var(--accent);
+      }
+      .intro {
+        color: var(--texte-doux);
+        margin: 0 0 28px;
       }
 
-      /* Le champ où on tape son nombre */
-      input {
-        font-size: 1.4em;
-        width: 120px;
-        padding: 8px;
-        text-align: center;
-        border: 2px solid var(--couleur-principale);
-        border-radius: 8px;
+      /* ---------- Choix du niveau : 3 boutons collés ---------- */
+      .niveaux {
+        display: flex;
+        gap: 6px;
+        background: var(--carte);
+        border: 1px solid var(--bordure);
+        border-radius: 14px;
+        padding: 6px;
+        margin-bottom: 20px;
       }
-
-      /* Les boutons */
-      button {
-        font-size: 1.1em;
-        padding: 10px 20px;
-        margin: 10px 5px;
+      .niveaux button {
+        flex: 1;
         border: none;
-        border-radius: 8px;
-        background-color: var(--couleur-principale);
+        background: transparent;
+        font: inherit;
+        font-weight: 600;
+        color: var(--texte-doux);
+        padding: 10px 8px;
+        border-radius: 10px;
+        cursor: pointer;
+        transition: background 0.2s, color 0.2s;
+      }
+      .niveaux button small {
+        display: block;
+        font-weight: 400;
+        font-size: 0.75rem;
+      }
+      /* Le niveau choisi est en rouge (classe ajoutée par le JavaScript) */
+      .niveaux button.actif {
+        background: var(--accent);
         color: white;
-        cursor: pointer; /* la souris devient une petite main */
       }
 
-      /* Un bouton désactivé devient gris */
-      button:disabled {
-        background-color: #94a3b8;
+      /* ---------- La carte du jeu ---------- */
+      .carte {
+        background: var(--carte);
+        border: 1px solid var(--bordure);
+        border-radius: 24px;
+        padding: 32px;
+        text-align: center;
+        transition: border-color 0.3s;
+      }
+      .carte.gagne {
+        border-color: var(--gagne);
+      }
+
+      /* Les 3 petits chiffres en haut de la carte */
+      .stats {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 12px;
+        margin-bottom: 28px;
+      }
+      .stat {
+        background: var(--fond);
+        border-radius: 14px;
+        padding: 12px 8px;
+      }
+      .stat strong {
+        display: block;
+        font-size: 1.5rem;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+      }
+      .stat span {
+        font-size: 0.8rem;
+        color: var(--texte-doux);
+      }
+
+      /* Le champ + le bouton « Essayer » sur une ligne */
+      .saisie {
+        display: flex;
+        gap: 10px;
+        justify-content: center;
+      }
+      input {
+        font: inherit;
+        font-size: 1.6rem;
+        font-weight: 800;
+        width: 140px;
+        padding: 10px;
+        text-align: center;
+        border: 2px solid var(--bordure);
+        border-radius: 14px;
+        outline: none;
+        transition: border-color 0.2s;
+      }
+      input:focus {
+        border-color: var(--accent);
+      }
+
+      .bouton {
+        font: inherit;
+        font-weight: 600;
+        padding: 14px 24px;
+        border-radius: 14px;
+        border: none;
+        cursor: pointer;
+        transition: transform 0.15s, opacity 0.15s;
+      }
+      .bouton:hover {
+        transform: translateY(-2px);
+      }
+      .bouton:disabled {
+        opacity: 0.4;
         cursor: not-allowed;
+        transform: none;
+      }
+      .bouton-plein {
+        background: var(--accent);
+        color: white;
+        box-shadow: 0 8px 24px -8px var(--accent);
+      }
+      .bouton-vide {
+        background: var(--carte);
+        color: var(--texte);
+        border: 1px solid var(--bordure);
+        margin-top: 20px;
       }
 
-      /* La zone où le jeu te répond */
+      /* La réponse du jeu */
       #message {
-        font-size: 1.3em;
-        font-weight: bold;
-        min-height: 1.6em;
+        font-size: 1.25rem;
+        font-weight: 600;
+        min-height: 2em;
+        margin: 24px 0 8px;
+      }
+      #message.gagne {
+        color: var(--gagne);
+      }
+      .indice {
+        color: var(--texte-doux);
+        font-size: 0.95rem;
+        margin: 0 0 16px;
       }
 
-      /* Cette classe est ajoutée par le JavaScript quand on gagne */
-      .gagne {
-        color: var(--couleur-gagne);
+      /* La jauge froid / chaud */
+      .jauge {
+        height: 10px;
+        background: var(--fond);
+        border-radius: 999px;
+        overflow: hidden;
+      }
+      .jauge div {
+        height: 100%;
+        width: 0%;
+        border-radius: 999px;
+        background: var(--froid);
+        transition: width 0.4s, background 0.4s;
+      }
+      .jauge-legende {
+        display: flex;
+        justify-content: space-between;
+        font-size: 0.75rem;
+        color: var(--texte-doux);
+        margin-top: 4px;
       }
 
-      a {
-        color: var(--couleur-principale);
+      /* L'historique des essais : de petites pastilles */
+      .historique {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        justify-content: center;
+        margin-top: 20px;
+        min-height: 32px;
+      }
+      .pastille {
+        padding: 4px 12px;
+        border-radius: 999px;
+        font-size: 0.9rem;
+        font-weight: 600;
+        background: var(--fond);
+        border: 1px solid var(--bordure);
+        animation: apparait 0.3s ease-out;
+      }
+      .pastille.trouve {
+        background: var(--gagne);
+        border-color: var(--gagne);
+        color: white;
       }
 
       footer {
+        padding: 40px 0 56px;
+        color: var(--texte-doux);
+        font-size: 0.9rem;
         text-align: center;
-        padding: 20px;
+      }
+
+      /* ---------- ANIMATIONS ---------- */
+      /* « secoue » : la carte tremble quand on se trompe */
+      @keyframes secoue {
+        0%, 100% { transform: translateX(0); }
+        25% { transform: translateX(-8px); }
+        75% { transform: translateX(8px); }
+      }
+      .secoue {
+        animation: secoue 0.3s;
+      }
+
+      /* « apparait » : une pastille arrive en grossissant */
+      @keyframes apparait {
+        from { transform: scale(0.5); opacity: 0; }
+        to { transform: scale(1); opacity: 1; }
+      }
+
+      /* « saute » : le message de victoire rebondit */
+      @keyframes saute {
+        0% { transform: scale(0.8); }
+        50% { transform: scale(1.15); }
+        100% { transform: scale(1); }
+      }
+      .saute {
+        animation: saute 0.5s;
+      }
+
+      /* Les confettis de la victoire (créés par le JavaScript) */
+      .confetti {
+        position: fixed;
+        top: -20px;
+        width: 10px;
+        height: 14px;
+        border-radius: 3px;
+        pointer-events: none;
+        animation: tombe linear forwards;
+      }
+      @keyframes tombe {
+        to { transform: translateY(110vh) rotate(720deg); }
+      }
+
+      @media (max-width: 480px) {
+        .carte {
+          padding: 24px 18px;
+        }
+        .saisie {
+          flex-direction: column;
+          align-items: center;
+        }
       }
     </style>
   </head>
 
   <body>
-    <header>
-      <h1>🎯 Devine le nombre</h1>
-      <!-- Les <span> avec un id seront remplis par le JavaScript avec les bons nombres -->
-      <p>J'ai choisi un nombre entre <span id="min"></span> et <span id="max"></span>. À toi de le trouver !</p>
-    </header>
+    <div class="conteneur">
+      <nav>
+        <a class="logo" href="index.html">Tristan<span>.</span></a>
+        <a class="retour" href="index.html">← Accueil</a>
+      </nav>
 
-    <main>
-      <section>
-        <!-- type="number" : le champ n'accepte que des nombres -->
-        <input type="number" id="proposition" placeholder="?" />
-        <br />
-        <button id="bouton-essayer">Essayer</button>
-        <button id="bouton-rejouer">Rejouer</button>
+      <div class="etiquette">Mini-jeu</div>
+      <h1>Devine le <em>nombre</em> 🎯</h1>
+      <p class="intro">
+        J'ai choisi un nombre entre <strong id="min"></strong> et <strong id="max"></strong>.
+        Trouve-le en un minimum d'essais !
+      </p>
 
-        <!-- Ici s'affichera « C'est plus ! », « C'est moins ! » ou « Bravo ! » -->
+      <!-- Les 3 niveaux. « data-niveau » est une étiquette que le JavaScript sait lire. -->
+      <div class="niveaux">
+        <button data-niveau="facile">Facile <small>1 à 50</small></button>
+        <button data-niveau="normal">Normal <small>1 à 100</small></button>
+        <button data-niveau="difficile">Difficile <small>1 à 1000</small></button>
+      </div>
+
+      <main class="carte" id="carte">
+        <div class="stats">
+          <div class="stat"><strong id="essais">0</strong><span>essais</span></div>
+          <div class="stat"><strong id="record">–</strong><span>meilleur score</span></div>
+          <div class="stat"><strong id="victoires">0</strong><span>victoires</span></div>
+        </div>
+
+        <div class="saisie">
+          <input type="number" id="proposition" placeholder="?" />
+          <button class="bouton bouton-plein" id="bouton-essayer">Essayer</button>
+        </div>
+
         <p id="message"></p>
-        <p>Nombre d'essais : <span id="essais">0</span></p>
-      </section>
-    </main>
+        <!-- L'indice rappelle entre quels nombres se trouve la réponse -->
+        <p class="indice" id="indice"></p>
 
-    <footer>
-      <a href="index.html">← Retour à l'accueil</a>
-    </footer>
+        <div class="jauge"><div id="jauge"></div></div>
+        <div class="jauge-legende"><span>🥶 froid</span><span>brûlant 🔥</span></div>
+
+        <!-- Ici s'ajoutent tes essais, sous forme de pastilles -->
+        <div class="historique" id="historique"></div>
+
+        <button class="bouton bouton-vide" id="bouton-rejouer">↻ Nouvelle partie</button>
+      </main>
+
+      <footer>Fait avec curiosité (et un peu d'IA) · 2026</footer>
+    </div>
 
     <script>
       // ====== JAVASCRIPT : le cerveau du jeu ======
-      // Une ligne qui commence par deux barres // est un commentaire JavaScript.
+      // Une ligne qui commence par deux barres // est un commentaire.
 
-      // --- RÉGLAGES : change ces deux nombres pour rendre le jeu plus facile ou plus dur ---
-      const MINIMUM = 1;
-      const MAXIMUM = 100;
+      // --- RÉGLAGES : les niveaux. Tu peux en changer les nombres, ou en ajouter un. ---
+      const NIVEAUX = {
+        facile: { min: 1, max: 50 },
+        normal: { min: 1, max: 100 },
+        difficile: { min: 1, max: 1000 },
+      };
 
-      // --- VARIABLES : des « boîtes » qui retiennent des informations pendant la partie ---
-      let nombreSecret;   // le nombre à deviner
-      let nombreEssais;   // combien de fois le joueur a essayé
+      // --- VARIABLES : des « boîtes » qui retiennent l'état de la partie ---
+      let niveau = localStorage.getItem("niveau") || "normal"; // le dernier niveau joué
+      if (!NIVEAUX[niveau]) niveau = "normal";
+      let nombreSecret;
+      let nombreEssais;
+      let bas;   // le plus petit nombre encore possible
+      let haut;  // le plus grand nombre encore possible
 
-      // --- On récupère les éléments de la page dont on a besoin, grâce à leur id ---
+      // --- On récupère les éléments de la page grâce à leur id ---
+      const carte = document.getElementById("carte");
       const champ = document.getElementById("proposition");
       const boutonEssayer = document.getElementById("bouton-essayer");
       const boutonRejouer = document.getElementById("bouton-rejouer");
       const message = document.getElementById("message");
-      const compteur = document.getElementById("essais");
+      const indice = document.getElementById("indice");
+      const jauge = document.getElementById("jauge");
+      const historique = document.getElementById("historique");
+      const boutonsNiveau = document.querySelectorAll(".niveaux button");
 
-      // On écrit la plage de nombres dans le titre
-      document.getElementById("min").textContent = MINIMUM;
-      document.getElementById("max").textContent = MAXIMUM;
+      // --- MÉMOIRE DU NAVIGATEUR ---
+      // « localStorage » garde des informations même après avoir fermé la page.
+      // On s'en sert pour le meilleur score de chaque niveau et le nombre de victoires.
+      function lireRecord() {
+        return Number(localStorage.getItem("record-" + niveau)) || null;
+      }
+      function afficherScores() {
+        document.getElementById("record").textContent = lireRecord() || "–";
+        document.getElementById("victoires").textContent = Number(localStorage.getItem("victoires")) || 0;
+      }
 
-      // --- FONCTION : un bloc de code qu'on peut lancer quand on veut, par son nom ---
-      // Celle-ci démarre (ou redémarre) une partie.
+      // --- Démarre (ou redémarre) une partie ---
       function nouvellePartie() {
-        // Math.random() donne un nombre à virgule entre 0 et 1.
-        // On le transforme en nombre entier entre MINIMUM et MAXIMUM.
-        nombreSecret = Math.floor(Math.random() * (MAXIMUM - MINIMUM + 1)) + MINIMUM;
+        const reglage = NIVEAUX[niveau];
+        nombreSecret = Math.floor(Math.random() * (reglage.max - reglage.min + 1)) + reglage.min;
         nombreEssais = 0;
+        bas = reglage.min;
+        haut = reglage.max;
 
-        compteur.textContent = nombreEssais;
-        message.textContent = "";
-        message.classList.remove("gagne");
+        // On remet l'affichage à zéro
+        document.getElementById("min").textContent = reglage.min;
+        document.getElementById("max").textContent = reglage.max;
+        document.getElementById("essais").textContent = 0;
+        message.textContent = "À toi de jouer !";
+        message.classList.remove("gagne", "saute");
+        indice.textContent = "";
+        jauge.style.width = "0%";
+        historique.innerHTML = "";
+        carte.classList.remove("gagne");
         champ.value = "";
         champ.disabled = false;
         boutonEssayer.disabled = false;
-        champ.focus(); // place le curseur dans le champ
+
+        // Le bouton du niveau choisi devient rouge, les autres non
+        boutonsNiveau.forEach(function (bouton) {
+          bouton.classList.toggle("actif", bouton.dataset.niveau === niveau);
+        });
+
+        afficherScores();
+        champ.focus();
       }
 
-      // Celle-ci est lancée à chaque essai du joueur.
+      // --- La jauge : plus on est près du nombre secret, plus elle est remplie et rouge ---
+      function mettreAJourJauge(proposition) {
+        const reglage = NIVEAUX[niveau];
+        const ecart = Math.abs(proposition - nombreSecret);
+        // proximite vaut 1 si on est pile dessus, 0 si on est le plus loin possible
+        const proximite = 1 - ecart / (reglage.max - reglage.min);
+        jauge.style.width = Math.round(proximite * 100) + "%";
+        jauge.style.background = proximite > 0.9 ? "var(--accent)" : proximite > 0.7 ? "#f59e0b" : "var(--froid)";
+      }
+
+      // --- Ajoute une pastille dans l'historique ---
+      function ajouterPastille(proposition, texte, trouve) {
+        const pastille = document.createElement("span");
+        pastille.className = "pastille" + (trouve ? " trouve" : "");
+        pastille.textContent = proposition + " " + texte;
+        historique.appendChild(pastille);
+      }
+
+      // --- Fait tomber des confettis ---
+      function confettis() {
+        const couleurs = ["#e63946", "#f59e0b", "#16a34a", "#3b82f6", "#a855f7"];
+        for (let i = 0; i < 60; i++) {
+          const morceau = document.createElement("div");
+          morceau.className = "confetti";
+          morceau.style.left = Math.random() * 100 + "vw";
+          morceau.style.background = couleurs[i % couleurs.length];
+          morceau.style.animationDuration = 1.5 + Math.random() * 1.5 + "s";
+          morceau.style.animationDelay = Math.random() * 0.4 + "s";
+          document.body.appendChild(morceau);
+          // On enlève le confetti au bout de 3,5 secondes pour ne pas encombrer la page
+          setTimeout(function () { morceau.remove(); }, 3500);
+        }
+      }
+
+      // --- Fait trembler la carte ---
+      function secouer() {
+        carte.classList.remove("secoue");
+        void carte.offsetWidth; // petite astuce pour pouvoir relancer l'animation
+        carte.classList.add("secoue");
+      }
+
+      // --- Lancée à chaque essai du joueur ---
       function essayer() {
-        // On lit ce que le joueur a tapé et on le transforme en nombre
+        const reglage = NIVEAUX[niveau];
         const proposition = Number(champ.value);
 
-        // Si ce n'est pas un nombre entier valable, on prévient et on s'arrête là (« return »)
-        if (!Number.isInteger(proposition) || champ.value === "" || proposition < MINIMUM || proposition > MAXIMUM) {
-          message.textContent = "Tape un nombre entre " + MINIMUM + " et " + MAXIMUM + ".";
+        // Si ce n'est pas un nombre entier dans la plage, on prévient et on s'arrête là
+        if (champ.value === "" || !Number.isInteger(proposition) || proposition < reglage.min || proposition > reglage.max) {
+          message.textContent = "Tape un nombre entre " + reglage.min + " et " + reglage.max + ".";
+          secouer();
           return;
         }
 
         nombreEssais = nombreEssais + 1;
-        compteur.textContent = nombreEssais;
+        document.getElementById("essais").textContent = nombreEssais;
+        mettreAJourJauge(proposition);
 
-        // --- CONDITIONS : « si... sinon si... sinon... » ---
         if (proposition < nombreSecret) {
           message.textContent = proposition + " ? C'est plus ! ⬆️";
+          bas = Math.max(bas, proposition + 1);
+          ajouterPastille(proposition, "⬆️", false);
+          secouer();
         } else if (proposition > nombreSecret) {
           message.textContent = proposition + " ? C'est moins ! ⬇️";
+          haut = Math.min(haut, proposition - 1);
+          ajouterPastille(proposition, "⬇️", false);
+          secouer();
         } else {
-          message.textContent = "🎉 Bravo ! C'était " + nombreSecret + ", trouvé en " + nombreEssais + " essais.";
-          message.classList.add("gagne");
-          // La partie est finie : on bloque le champ et le bouton « Essayer »
-          champ.disabled = true;
-          boutonEssayer.disabled = true;
+          gagner(proposition);
+          return;
         }
 
+        indice.textContent = "Le nombre est entre " + bas + " et " + haut + ".";
         champ.value = "";
         champ.focus();
       }
 
-      // --- ÉVÉNEMENTS : on dit au navigateur quoi faire quand le joueur agit ---
+      // --- La victoire ! ---
+      function gagner(proposition) {
+        ajouterPastille(proposition, "✓", true);
+        carte.classList.add("gagne");
+        champ.disabled = true;
+        boutonEssayer.disabled = true;
+        indice.textContent = "";
+
+        // Nouveau record ? (aucun record, ou moins d'essais que le record)
+        const record = lireRecord();
+        let texte = "🎉 Bravo ! C'était " + nombreSecret + ", trouvé en " + nombreEssais + " essai" + (nombreEssais > 1 ? "s" : "") + ".";
+        if (record === null || nombreEssais < record) {
+          localStorage.setItem("record-" + niveau, nombreEssais);
+          texte = texte + " Nouveau record ! 🏆";
+        }
+        localStorage.setItem("victoires", (Number(localStorage.getItem("victoires")) || 0) + 1);
+
+        message.textContent = texte;
+        message.classList.add("gagne", "saute");
+        afficherScores();
+        confettis();
+        boutonRejouer.focus();
+      }
+
+      // --- ÉVÉNEMENTS : ce qui se passe quand le joueur agit ---
       boutonEssayer.addEventListener("click", essayer);
       boutonRejouer.addEventListener("click", nouvellePartie);
-
-      // Appuyer sur la touche Entrée dans le champ fait comme cliquer sur « Essayer »
       champ.addEventListener("keydown", function (evenement) {
         if (evenement.key === "Enter") {
           essayer();
         }
+      });
+      // Cliquer sur un niveau change le niveau et relance une partie
+      boutonsNiveau.forEach(function (bouton) {
+        bouton.addEventListener("click", function () {
+          niveau = bouton.dataset.niveau;
+          localStorage.setItem("niveau", niveau);
+          nouvellePartie();
+        });
       });
 
       // Au chargement de la page, on lance une première partie
