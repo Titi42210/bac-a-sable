@@ -1,0 +1,1598 @@
+<!DOCTYPE html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <title>Le Casse du Cœur de Givre · Bac à sable</title>
+    <meta name="theme-color" content="#0b1020" />
+    <!--
+      Le Casse du Cœur de Givre : un jeu de cambriolage asymétrique à deux appareils.
+      - Le Raton Masqué (cambrioleur) joue sur l'ordinateur, au clavier, en vue de dessus.
+      - Le Gardien joue sur le téléphone : il voit le plan, les caméras, et commande les Veilleurs.
+
+      Comment les deux appareils se parlent :
+      - WebRTC : une liaison directe entre les deux navigateurs (comme un appel vidéo).
+      - PeerJS (js/peerjs.min.js, licence MIT) fait la « mise en relation » via son service gratuit,
+        puis les données passent directement d'un appareil à l'autre.
+      - L'ordinateur est l'arbitre : il fait tourner toute la simulation, et envoie au téléphone
+        un résumé 12 fois par seconde. Le téléphone n'envoie que les ordres du Gardien.
+        Comme ça, pas de désaccord entre les deux écrans malgré la latence.
+      - Mode test : deux onglets du même navigateur se parlent par BroadcastChannel (sans réseau).
+    -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        --accent: #e63946;
+        --accent-sombre: #b42330;
+        --fond: #0b1020;
+        --panneau: rgba(16, 22, 42, 0.92);
+        --texte: #f3f1ee;
+        --texte-doux: #a9adbd;
+        --bordure: rgba(255, 255, 255, 0.1);
+        --givre: #7fe3ff;
+        --or: #f5c451;
+        --vert: #3ddc97;
+      }
+      * { box-sizing: border-box; }
+      html, body {
+        margin: 0; height: 100%; background: var(--fond); color: var(--texte);
+        font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+        overflow: hidden; -webkit-tap-highlight-color: transparent;
+      }
+      button { font: inherit; cursor: pointer; }
+      .cache { display: none !important; }
+
+      /* ---------- Écran d'accueil ---------- */
+      #accueil {
+        position: fixed; inset: 0; overflow-y: auto; z-index: 20;
+        background:
+          radial-gradient(900px 500px at 15% -10%, rgba(230, 57, 70, 0.28), transparent 60%),
+          radial-gradient(800px 500px at 110% 110%, rgba(127, 227, 255, 0.18), transparent 60%),
+          var(--fond);
+        display: flex; align-items: flex-start; justify-content: center; padding: 28px 16px 40px;
+      }
+      .accueil-boite { width: 100%; max-width: 960px; }
+      .retour { color: var(--texte-doux); text-decoration: none; font-size: 14px; }
+      .retour:hover { color: var(--texte); }
+      .titre-jeu { margin: 18px 0 6px; font-size: clamp(30px, 5vw, 54px); font-weight: 800; letter-spacing: -0.02em; line-height: 1.05; }
+      .titre-jeu span { color: var(--givre); text-shadow: 0 0 24px rgba(127, 227, 255, 0.5); }
+      .chapeau { color: var(--texte-doux); font-size: 17px; max-width: 680px; line-height: 1.5; margin: 0 0 24px; }
+      .roles { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+      @media (max-width: 760px) { .roles { grid-template-columns: 1fr; } }
+      .role {
+        background: var(--panneau); border: 1px solid var(--bordure); border-radius: 20px; padding: 22px;
+        display: flex; flex-direction: column; gap: 12px; position: relative; overflow: hidden;
+      }
+      .role.suggere { border-color: rgba(230, 57, 70, 0.6); box-shadow: 0 0 0 3px rgba(230, 57, 70, 0.15); }
+      .role .emoji { font-size: 40px; line-height: 1; }
+      .role h2 { margin: 0; font-size: 22px; }
+      .role h2 small { display: block; font-size: 13px; color: var(--texte-doux); font-weight: 500; margin-top: 4px; }
+      .role ul { margin: 0; padding-left: 18px; color: var(--texte-doux); line-height: 1.55; font-size: 14.5px; }
+      .bouton {
+        border: 0; border-radius: 12px; padding: 13px 18px; font-weight: 700; font-size: 16px;
+        background: var(--accent); color: #fff; transition: transform 0.1s, background 0.2s;
+      }
+      .bouton:hover { background: var(--accent-sombre); }
+      .bouton:active { transform: scale(0.97); }
+      .bouton.second { background: rgba(255, 255, 255, 0.08); color: var(--texte); border: 1px solid var(--bordure); }
+      .bouton.second:hover { background: rgba(255, 255, 255, 0.14); }
+      .ligne { display: flex; gap: 10px; flex-wrap: wrap; }
+      .ligne > * { flex: 1 1 auto; }
+      .champ-code {
+        flex: 1 1 140px; min-width: 0; text-transform: uppercase; letter-spacing: 0.3em; text-align: center;
+        font: 800 22px/1 "Inter", monospace; padding: 12px; border-radius: 12px;
+        border: 1px solid var(--bordure); background: rgba(0, 0, 0, 0.35); color: var(--texte);
+      }
+      .salle-attente { display: grid; grid-template-columns: auto 1fr; gap: 18px; align-items: center; }
+      @media (max-width: 520px) { .salle-attente { grid-template-columns: 1fr; justify-items: center; text-align: center; } }
+      #qr { background: #fff; border-radius: 14px; padding: 8px; width: 176px; height: 176px; display: grid; place-items: center; }
+      #qr img { width: 160px; height: 160px; image-rendering: pixelated; }
+      .code-grand { font-size: 34px; font-weight: 800; letter-spacing: 0.25em; color: var(--givre); }
+      .statut { font-size: 14px; color: var(--texte-doux); display: flex; align-items: center; gap: 8px; }
+      .pastille { width: 10px; height: 10px; border-radius: 50%; background: var(--or); box-shadow: 0 0 10px var(--or); flex: none; }
+      .pastille.ok { background: var(--vert); box-shadow: 0 0 10px var(--vert); }
+      .pastille.ko { background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+      .petit { font-size: 13px; color: var(--texte-doux); line-height: 1.5; }
+      .petit a { color: var(--givre); }
+      .explication {
+        margin-top: 18px; padding: 16px 18px; border-radius: 16px; border: 1px dashed var(--bordure);
+        color: var(--texte-doux); font-size: 14px; line-height: 1.6;
+      }
+      .explication strong { color: var(--texte); }
+
+      /* ---------- Jeu du cambrioleur (PC) ---------- */
+      #ecran-voleur { position: fixed; inset: 0; }
+      #toile-voleur { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+      .hud { position: absolute; pointer-events: none; font-weight: 600; text-shadow: 0 2px 6px rgba(0,0,0,0.6); }
+      #hud-haut { top: 0; left: 0; right: 0; display: flex; justify-content: space-between; align-items: flex-start; padding: 14px 18px; gap: 12px; }
+      .bulle { background: rgba(8, 12, 26, 0.72); border: 1px solid var(--bordure); border-radius: 14px; padding: 10px 14px; backdrop-filter: blur(6px); }
+      #objectif { max-width: 360px; font-size: 15px; }
+      #objectif small { display: block; color: var(--texte-doux); font-weight: 500; font-size: 12.5px; margin-top: 3px; }
+      #chrono { font-size: 30px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
+      #chrono.urgent { color: var(--accent); }
+      #score-voleur { text-align: right; font-size: 14px; }
+      #score-voleur b { font-size: 20px; }
+      #hud-bas { bottom: 0; left: 0; right: 0; display: flex; justify-content: space-between; align-items: flex-end; padding: 14px 18px; }
+      #outils-voleur { display: flex; gap: 10px; align-items: center; font-size: 14px; }
+      .touche { display: inline-block; min-width: 26px; padding: 3px 7px; border-radius: 7px; background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.2); font-size: 12px; text-align: center; margin-right: 4px; }
+      #aide-touches { font-size: 12.5px; color: var(--texte-doux); text-align: right; line-height: 1.9; }
+      #bandeau {
+        position: absolute; left: 50%; top: 96px; transform: translateX(-50%); pointer-events: none;
+        font-size: 26px; font-weight: 800; text-align: center; opacity: 0; transition: opacity 0.3s;
+        background: rgba(8, 12, 26, 0.85); border: 1px solid var(--bordure); border-radius: 18px; padding: 12px 22px;
+        text-shadow: none; white-space: nowrap;
+      }
+      #bandeau.vu { opacity: 1; }
+      #bandeau small { display: block; font-size: 15px; font-weight: 600; color: var(--texte-doux); margin-top: 4px; }
+      #alerte-bord { position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 0 0 rgba(230,57,70,0); transition: box-shadow 0.25s; }
+      #alerte-bord.on { box-shadow: inset 0 0 120px 10px rgba(230,57,70,0.55); }
+
+      /* ---------- Fenêtres superposées (briefing, fin de manche) ---------- */
+      .voile { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(5, 8, 18, 0.72); backdrop-filter: blur(4px); z-index: 10; padding: 16px; }
+      .fenetre { background: var(--panneau); border: 1px solid var(--bordure); border-radius: 22px; padding: 26px; max-width: 560px; width: 100%; text-align: center; box-shadow: 0 30px 80px rgba(0,0,0,0.5); max-height: 100%; overflow-y: auto; }
+      .fenetre h2 { margin: 0 0 8px; font-size: 28px; }
+      .fenetre p { color: var(--texte-doux); line-height: 1.55; margin: 8px 0; }
+      .fenetre .grand { font-size: 64px; font-weight: 800; color: var(--givre); margin: 6px 0; }
+      .manches { display: flex; justify-content: center; gap: 22px; margin: 14px 0 18px; font-weight: 700; }
+      .manches div { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 14px; color: var(--texte-doux); }
+      .manches b { font-size: 34px; color: var(--texte); }
+      .regles { text-align: left; display: grid; gap: 8px; margin: 14px 0 18px; font-size: 14.5px; color: var(--texte-doux); line-height: 1.45; }
+      .regles div { display: grid; grid-template-columns: 30px 1fr; align-items: start; }
+
+      /* ---------- Console du Gardien (téléphone) ---------- */
+      #ecran-gardien { position: fixed; inset: 0; display: flex; flex-direction: column; background: #070d1a; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+      #barre-gardien { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid rgba(127,227,255,0.15); font-size: 13px; }
+      #chrono-g { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
+      #chrono-g.urgent { color: var(--accent); }
+      .energie { flex: 1; display: flex; align-items: center; gap: 8px; min-width: 0; }
+      .energie-jauge { flex: 1; height: 12px; border-radius: 99px; background: rgba(255,255,255,0.08); overflow: hidden; border: 1px solid rgba(127,227,255,0.25); }
+      .energie-jauge span { display: block; height: 100%; width: 50%; background: linear-gradient(90deg, #2aa8ff, var(--givre)); box-shadow: 0 0 12px var(--givre); transition: width 0.15s; }
+      #energie-txt { font-weight: 800; color: var(--givre); min-width: 34px; text-align: right; font-variant-numeric: tabular-nums; }
+      #score-g { font-weight: 700; white-space: nowrap; }
+      #zone-plan { flex: 1; position: relative; min-height: 0; }
+      #toile-gardien { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+      #outils-gardien { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 8px 10px 10px; border-top: 1px solid rgba(127,227,255,0.15); }
+      .outil {
+        border: 1px solid rgba(127,227,255,0.25); background: rgba(127,227,255,0.06); color: var(--texte);
+        border-radius: 14px; padding: 9px 6px; display: flex; flex-direction: column; align-items: center; gap: 2px; font-weight: 700; font-size: 14px;
+      }
+      .outil .ic { font-size: 22px; line-height: 1.1; }
+      .outil small { color: var(--texte-doux); font-weight: 600; font-size: 11.5px; }
+      .outil.actif { background: var(--accent); border-color: var(--accent); box-shadow: 0 0 18px rgba(230,57,70,0.5); }
+      .outil.actif small { color: #ffe3e5; }
+      .outil.trop-cher { opacity: 0.45; }
+      #toasts { position: absolute; left: 0; right: 0; top: 8px; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; z-index: 5; }
+      .toast { background: rgba(8,12,26,0.9); border: 1px solid var(--bordure); border-radius: 12px; padding: 8px 12px; font-size: 14px; font-weight: 600; animation: arrive 0.25s ease-out; max-width: 92%; text-align: center; }
+      .toast.rouge { border-color: var(--accent); color: #ffd6da; }
+      .toast.bleu { border-color: var(--givre); color: #d8f7ff; }
+      @keyframes arrive { from { transform: translateY(-8px); opacity: 0; } to { transform: none; opacity: 1; } }
+      /* Téléphone à l'horizontale : les outils passent sur le côté pour agrandir le plan */
+      @media (orientation: landscape) and (max-height: 560px) {
+        #ecran-gardien { display: grid; grid-template-columns: 1fr 112px; grid-template-rows: auto 1fr auto; }
+        #barre-gardien { grid-column: 1 / 3; padding: 4px 12px; }
+        #zone-plan { grid-column: 1; grid-row: 2 / 4; }
+        #outils-gardien { grid-column: 2; grid-row: 2; grid-template-columns: 1fr; border-top: 0; border-left: 1px solid rgba(127,227,255,0.15); padding: 6px; align-content: center; }
+        #liaison-ligne { grid-column: 2; grid-row: 3; }
+        #liaison-ligne #liaison { white-space: normal; display: block; font-size: 10.5px; }
+      }
+      #liaison { color: var(--texte-doux); font-size: 11.5px; white-space: nowrap; }
+    </style>
+  </head>
+  <body>
+    <!-- ================= ACCUEIL ================= -->
+    <div id="accueil">
+      <div class="accueil-boite">
+        <a class="retour" href="index.html">← Bac à sable</a>
+        <h1 class="titre-jeu">Le Casse du <span>Cœur de Givre</span></h1>
+        <p class="chapeau">
+          Minuit au manoir Givrebois. Le Raton Masqué veut voler le Cœur de Givre, un diamant qui ne fond jamais,
+          caché dans l'un des trois coffres. Depuis sa console, le Gardien surveille les caméras et commande les Veilleurs.
+          <strong>Un ordinateur, un téléphone, deux jeux différents.</strong>
+        </p>
+
+        <div class="roles">
+          <!-- Rôle cambrioleur -->
+          <div class="role" id="carte-voleur">
+            <div class="emoji">🦝</div>
+            <h2>Le Raton Masqué <small>Sur l'ordinateur, au clavier</small></h2>
+            <ul>
+              <li>Trouve le bon coffre parmi trois, puis file vers la sortie.</li>
+              <li>Tu ne vois que ce qui est dans ton champ de vision.</li>
+              <li>Marche doucement pour ne pas faire de bruit, lance des fumigènes.</li>
+            </ul>
+            <div id="voleur-choix" class="ligne">
+              <button class="bouton" id="btn-creer">Créer la partie</button>
+              <button class="bouton second" id="btn-solo">S'entraîner en solo</button>
+            </div>
+            <div id="voleur-attente" class="cache">
+              <div class="salle-attente">
+                <div id="qr"></div>
+                <div>
+                  <div class="petit">Scanne ce QR code avec le téléphone du Gardien, ou tape ce code :</div>
+                  <div class="code-grand" id="code-affiche">·····</div>
+                  <div class="statut"><span class="pastille" id="pastille-voleur"></span><span id="statut-voleur">Ouverture de la ligne…</span></div>
+                </div>
+              </div>
+              <div class="ligne" style="margin-top: 14px">
+                <button class="bouton" id="btn-lancer" disabled>En attente du Gardien…</button>
+                <button class="bouton second" id="btn-solo-2">Jouer en solo en attendant</button>
+              </div>
+            </div>
+            <p class="petit" style="margin: 0">
+              Pas de téléphone sous la main ? <a href="#" id="lien-test">Ouvre le Gardien dans un deuxième onglet</a> (mode test, sur cet ordinateur).
+            </p>
+          </div>
+
+          <!-- Rôle gardien -->
+          <div class="role" id="carte-gardien">
+            <div class="emoji">📱</div>
+            <h2>Le Gardien <small>Sur le téléphone, au doigt</small></h2>
+            <ul>
+              <li>Tu vois tout le plan, mais pas le voleur : seulement ce que filment les caméras.</li>
+              <li>Envoie les Veilleurs, verrouille les portes, pose des pièges de glu.</li>
+              <li>Attrape-le, ou tiens jusqu'à la fin des 3 minutes.</li>
+            </ul>
+            <div class="ligne">
+              <input class="champ-code" id="champ-code" maxlength="5" placeholder="CODE" autocomplete="off" autocapitalize="characters" />
+              <button class="bouton" id="btn-rejoindre">Rejoindre</button>
+            </div>
+            <div class="statut cache" id="ligne-statut-gardien"><span class="pastille" id="pastille-gardien"></span><span id="statut-gardien"></span></div>
+          </div>
+        </div>
+
+        <div class="explication">
+          <strong>Comment ça marche ?</strong> Les deux appareils se parlent <strong>directement</strong>, grâce à WebRTC,
+          la technologie des appels vidéo. Un petit service gratuit les présente l'un à l'autre, puis il s'efface.
+          L'ordinateur arbitre la partie et envoie au téléphone ce que le Gardien a le droit de voir, 12 fois par seconde.
+          Le plus simple : les deux appareils sur le même wifi. Certains réseaux (entreprise, parfois la 4G) bloquent ce genre de liaison.
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= ÉCRAN DU CAMBRIOLEUR ================= -->
+    <div id="ecran-voleur" class="cache">
+      <canvas id="toile-voleur"></canvas>
+      <div id="alerte-bord"></div>
+      <div class="hud" id="hud-haut">
+        <div class="bulle" id="objectif">Trouve le Cœur de Givre<small>Il est dans l'un des 3 coffres</small></div>
+        <div class="bulle" id="chrono">3:00</div>
+        <div class="bulle" id="score-voleur">Raton <b id="sv-v">0</b> · <b id="sv-g">0</b> Gardien<br /><span class="petit" id="mode-voleur">Solo</span></div>
+      </div>
+      <div class="hud" id="bandeau"></div>
+      <div class="hud" id="hud-bas">
+        <div class="bulle" id="outils-voleur">💨 Fumigènes <b id="nb-fumees">2</b></div>
+        <div class="bulle" id="aide-touches">
+          <span class="touche">Z Q S D</span> ou flèches : bouger · <span class="touche">Maj</span> marcher sans bruit<br />
+          <span class="touche">E</span> (maintenir) crocheter · <span class="touche">Espace</span> fumigène
+        </div>
+      </div>
+      <div class="voile cache" id="voile-voleur"><div class="fenetre" id="fenetre-voleur"></div></div>
+    </div>
+
+    <!-- ================= CONSOLE DU GARDIEN ================= -->
+    <div id="ecran-gardien" class="cache">
+      <div id="barre-gardien">
+        <div id="chrono-g">3:00</div>
+        <div class="energie">⚡<div class="energie-jauge"><span id="jauge-energie"></span></div><span id="energie-txt">6</span></div>
+        <div id="score-g">🦝 0 · 0 🛡️</div>
+      </div>
+      <div id="zone-plan">
+        <canvas id="toile-gardien"></canvas>
+        <div id="toasts"></div>
+        <div class="voile cache" id="voile-gardien"><div class="fenetre" id="fenetre-gardien"></div></div>
+      </div>
+      <div id="outils-gardien">
+        <button class="outil actif" data-outil="veilleur"><span class="ic">🤖</span>Veilleur<small>⚡2 · envoyer</small></button>
+        <button class="outil" data-outil="verrou"><span class="ic">🔒</span>Verrou<small>⚡2 · une porte</small></button>
+        <button class="outil" data-outil="piege"><span class="ic">🟣</span>Glu<small>⚡3 · un piège</small></button>
+      </div>
+      <div id="liaison-ligne" style="text-align:center;padding:0 0 6px"><span id="liaison">Liaison…</span></div>
+    </div>
+
+    <!-- PeerJS (licence MIT) : mise en relation WebRTC. qrcode-generator (licence MIT) : le QR code. -->
+    <script src="js/peerjs.min.js"></script>
+    <script src="js/qrcode.js"></script>
+    <script>
+      "use strict";
+
+      /* =====================================================================
+         1. LE MANOIR : la carte, en texte. 1 caractère = 1 case.
+            #  mur        .  sol        o  meuble (bloque le passage et la vue)
+            D  porte      V  coffre     E  sortie
+         ===================================================================== */
+      const mur = (portes) => Array.from({ length: 40 }, (_, i) => (portes.includes(i) ? "D" : "#")).join("");
+      const salle3 = (a, b, c, p1 = "#", p2 = "#") => "#" + a + p1 + b + p2 + c + "#";
+      const couloir = "#" + ".".repeat(38) + "#";
+      const PLAN = [
+        mur([]),
+        salle3("...........", "..............", "..........."),
+        salle3(".V.........", "......V.......", ".........V."),
+        salle3("...........", "..o......o....", "..........."),
+        salle3("...oo......", "..............", ".....oo....", "D", "D"),
+        salle3("...oo......", "..o......o....", ".....oo...."),
+        salle3("...........", "..............", "..........."),
+        salle3("...........", "..............", "..........."),
+        mur([6, 19, 33]),
+        couloir,
+        couloir,
+        mur([6, 17, 22, 33]),
+        salle3("...........", "..............", "..........."),
+        salle3(".oo.....oo.", "..oo......oo..", "..........."),
+        salle3("...........", "..............", "...oooo....", "D", "D"),
+        salle3(".oo.....oo.", "......oo......", "..........."),
+        salle3("...........", "..............", "...oooo...."),
+        salle3("...........", "..oo......oo..", "..........."),
+        salle3("...........", "..............", "..........."),
+        mur([6, 19, 20, 33]),
+        couloir,
+        couloir,
+        mur([8, 19, 20, 31]),
+        "#" + ".".repeat(14) + "#" + ".".repeat(8) + "#" + ".".repeat(14) + "#",
+        "#" + "..oo......oo.." + "#" + "........" + "#" + "..oo......oo.." + "#",
+        "#".repeat(19) + "EE" + "#".repeat(19),
+      ];
+      const LARG = 40, HAUT = 26;
+      const grille = PLAN.map((l) => l.split(""));
+
+      const SALLES = [
+        { nom: "Bibliothèque", x: 6.5, y: 6.6 }, { nom: "Galerie des Glaces", x: 20, y: 6.6 }, { nom: "Salon bleu", x: 33.5, y: 6.6 },
+        { nom: "Serre", x: 6.5, y: 17.6 }, { nom: "Grand Hall", x: 20, y: 13.4 }, { nom: "Cuisines", x: 33.5, y: 17.6 },
+        { nom: "Vestiaire", x: 8, y: 23.6 }, { nom: "Entrée", x: 20, y: 23.6 }, { nom: "Office", x: 32, y: 23.6 },
+      ];
+
+      const portes = [];
+      const coffres = [];
+      for (let y = 0; y < HAUT; y++)
+        for (let x = 0; x < LARG; x++) {
+          if (grille[y][x] === "D") portes.push({ x, y, verrou: 0 });
+          if (grille[y][x] === "V") coffres.push({ x, y });
+        }
+      const porteEn = (x, y) => portes.findIndex((p) => p.x === x && p.y === y);
+
+      const tuile = (x, y) => (x < 0 || y < 0 || x >= LARG || y >= HAUT ? "#" : grille[y][x]);
+      // Le voleur ne passe pas une porte verrouillée ; les Veilleurs, si (ils ont la clé).
+      function bloqueMarche(x, y, voleur) {
+        const c = tuile(x, y);
+        if (c === "#" || c === "o" || c === "V") return true;
+        if (c === "D" && voleur) { const p = portes[porteEn(x, y)]; return p.verrou > 0; }
+        return false;
+      }
+      function bloqueVue(x, y) {
+        const c = tuile(x, y);
+        if (c === "#" || c === "o" || c === "V") return true;
+        if (c === "D") return portes[porteEn(x, y)].verrou > 0;
+        return false;
+      }
+
+      // Caméras de surveillance : position, angle de base, amplitude du balayage
+      const CAMERAS = [
+        { x: 1.3, y: 9.3, a0: 0.25, amp: 0.5, per: 7 },
+        { x: 38.7, y: 21.7, a0: Math.PI + 0.25, amp: 0.5, per: 8 },
+        { x: 26.6, y: 1.4, a0: (3 * Math.PI) / 4, amp: 0.6, per: 6.5 },
+        { x: 13.4, y: 12.4, a0: Math.PI / 4, amp: 0.6, per: 7.5 },
+        { x: 1.4, y: 1.4, a0: Math.PI / 4, amp: 0.55, per: 6 },
+        { x: 38.6, y: 1.4, a0: (3 * Math.PI) / 4, amp: 0.55, per: 6.8 },
+      ];
+      const CAM_PORTEE = 6, CAM_ANGLE = 0.95;
+
+      // Les Veilleurs : robots-lanternes, avec leur ronde (cases)
+      const RONDES = [
+        [[2, 9], [37, 10]],
+        [[37, 20], [2, 21]],
+        [[14, 13], [25, 13], [25, 17], [14, 17]],
+        [[6, 6], [19, 6], [33, 6]],
+      ];
+      const ROBOT_PORTEE = 5, ROBOT_ANGLE = 1.25;
+
+      const DUREE = 180, ENERGIE_MAX = 10;
+      const COUT = { veilleur: 2, verrou: 2, piege: 3 };
+      const DEPART = { x: 20, y: 24.4 };
+
+      /* ---------- Outils de géométrie ---------- */
+      const dist = (ax, ay, bx, by) => Math.hypot(bx - ax, by - ay);
+      const ecartAngle = (a, b) => { let d = (b - a) % (2 * Math.PI); if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; return d; };
+      function distSegment(px, py, ax, ay, bx, by) {
+        const vx = bx - ax, vy = by - ay, l2 = vx * vx + vy * vy || 1;
+        const t = Math.max(0, Math.min(1, ((px - ax) * vx + (py - ay) * vy) / l2));
+        return dist(px, py, ax + vx * t, ay + vy * t);
+      }
+      // Rayon (algorithme DDA) : distance jusqu'au premier obstacle
+      function rayon(ox, oy, ang, max) {
+        const dx = Math.cos(ang), dy = Math.sin(ang);
+        let mx = Math.floor(ox), my = Math.floor(oy);
+        const sx = dx > 0 ? 1 : -1, sy = dy > 0 ? 1 : -1;
+        const ddx = Math.abs(1 / dx), ddy = Math.abs(1 / dy);
+        let tx = dx > 0 ? (mx + 1 - ox) * ddx : (ox - mx) * ddx;
+        let ty = dy > 0 ? (my + 1 - oy) * ddy : (oy - my) * ddy;
+        let d = 0;
+        while (d < max) {
+          if (tx < ty) { d = tx; tx += ddx; mx += sx; } else { d = ty; ty += ddy; my += sy; }
+          if (bloqueVue(mx, my)) return Math.min(d, max);
+        }
+        return max;
+      }
+      function vueLibre(ax, ay, bx, by, fumees) {
+        const d = dist(ax, ay, bx, by), n = Math.ceil(d / 0.2);
+        for (let i = 1; i < n; i++) {
+          const t = i / n;
+          if (bloqueVue(Math.floor(ax + (bx - ax) * t), Math.floor(ay + (by - ay) * t))) return false;
+        }
+        if (fumees) for (const f of fumees) if (distSegment(f.x, f.y, ax, ay, bx, by) < f.r) return false;
+        return true;
+      }
+      // Chemin le plus court sur la grille (parcours en largeur), pour les Veilleurs
+      function chemin(sx, sy, cx, cy) {
+        if (bloqueMarche(cx, cy, false)) return [];
+        const vu = new Int16Array(LARG * HAUT).fill(-1);
+        const file = [sy * LARG + sx];
+        vu[sy * LARG + sx] = sy * LARG + sx;
+        const but = cy * LARG + cx;
+        while (file.length) {
+          const k = file.shift();
+          if (k === but) break;
+          const x = k % LARG, y = (k / LARG) | 0;
+          for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            const nx = x + dx, ny = y + dy, nk = ny * LARG + nx;
+            if (nx < 0 || ny < 0 || nx >= LARG || ny >= HAUT || vu[nk] !== -1 || bloqueMarche(nx, ny, false)) continue;
+            vu[nk] = k; file.push(nk);
+          }
+        }
+        if (vu[but] === -1) return [];
+        const res = [];
+        for (let k = but; k !== sy * LARG + sx; k = vu[k]) res.push([(k % LARG) + 0.5, ((k / LARG) | 0) + 0.5]);
+        return res.reverse();
+      }
+
+      /* ---------- Sons (Web Audio, rien à télécharger) ---------- */
+      let audio = null;
+      function son(f, d = 0.12, type = "sine", vol = 0.12, glisse = 0) {
+        try {
+          audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+          if (audio.state === "suspended") audio.resume();
+          const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime;
+          o.type = type; o.frequency.setValueAtTime(f, t);
+          if (glisse) o.frequency.exponentialRampToValueAtTime(glisse, t + d);
+          g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0008, t + d);
+          o.connect(g).connect(audio.destination); o.start(t); o.stop(t + d + 0.02);
+        } catch (e) { /* pas de son, tant pis */ }
+      }
+      const melodie = (notes, pas = 0.11, type = "triangle") => notes.forEach((f, i) => setTimeout(() => son(f, 0.18, type, 0.1), i * pas * 1000));
+      const vibrer = (m) => { if (navigator.vibrate) navigator.vibrate(m); };
+
+      /* =====================================================================
+         2. LA LIAISON ENTRE LES DEUX APPAREILS
+         ===================================================================== */
+      const PREFIXE = "bacasable-casse-v1-";
+      const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      const nouveauCode = () => Array.from({ length: 5 }, () => ALPHABET[(Math.random() * ALPHABET.length) | 0]).join("");
+      const el = (id) => document.getElementById(id);
+
+      const lien = {
+        mode: "solo", // "peer" (WebRTC), "test" (2 onglets), "solo"
+        conn: null, peer: null, canal: null, ouvert: false,
+        recevoir: () => {}, changement: () => {},
+        envoyer(m) {
+          if (this.mode === "peer" && this.conn && this.conn.open) this.conn.send(m);
+          else if (this.mode === "test" && this.canal) this.canal.postMessage(m);
+        },
+        fermer() {
+          try { this.conn && this.conn.close(); } catch (e) {}
+          try { this.peer && this.peer.destroy(); } catch (e) {}
+          try { this.canal && this.canal.close(); } catch (e) {}
+          this.conn = this.peer = this.canal = null; this.ouvert = false;
+        },
+      };
+
+      // Côté ordinateur : on ouvre une « ligne » avec un code
+      function ouvrirLigne(code, modeTest) {
+        lien.fermer();
+        if (modeTest || typeof Peer === "undefined") {
+          lien.mode = "test";
+          lien.canal = new BroadcastChannel("casse-" + code);
+          lien.canal.onmessage = (e) => lien.recevoir(e.data);
+          lien.changement("attente");
+          return;
+        }
+        lien.mode = "peer";
+        const peer = new Peer(PREFIXE + code, Object.assign({ debug: 0 }, window.CASSE_PEER_OPTIONS));
+        lien.peer = peer;
+        peer.on("open", () => lien.changement("attente"));
+        peer.on("connection", (conn) => {
+          if (lien.conn && lien.conn.open) { conn.on("open", () => { conn.send({ type: "plein" }); setTimeout(() => conn.close(), 400); }); return; }
+          lien.conn = conn;
+          conn.on("open", () => { lien.ouvert = true; });
+          conn.on("data", (d) => lien.recevoir(d));
+          conn.on("close", () => { lien.ouvert = false; lien.conn = null; lien.changement("perdu"); });
+        });
+        peer.on("disconnected", () => { try { peer.reconnect(); } catch (e) {} });
+        peer.on("error", (e) => {
+          if (e.type === "unavailable-id") { codePartie = nouveauCode(); afficherCode(); ouvrirLigne(codePartie, false); }
+          else if (e.type === "network" || e.type === "server-error" || e.type === "socket-error") lien.changement("erreur");
+        });
+      }
+
+      // Côté téléphone : on rejoint la ligne
+      function rejoindreLigne(code, modeTest) {
+        lien.fermer();
+        if (modeTest) {
+          lien.mode = "test";
+          lien.canal = new BroadcastChannel("casse-" + code);
+          lien.canal.onmessage = (e) => lien.recevoir(e.data);
+          lien.ouvert = true;
+          lien.envoyer({ type: "bonjour" });
+          return;
+        }
+        if (typeof Peer === "undefined") { lien.changement("erreur"); return; }
+        lien.mode = "peer";
+        const peer = new Peer(Object.assign({ debug: 0 }, window.CASSE_PEER_OPTIONS));
+        lien.peer = peer;
+        const delai = setTimeout(() => { if (!lien.ouvert) lien.changement("bloque"); }, 15000);
+        peer.on("open", () => {
+          const conn = peer.connect(PREFIXE + code, { reliable: true, serialization: "json" });
+          lien.conn = conn;
+          conn.on("open", () => { clearTimeout(delai); lien.ouvert = true; conn.send({ type: "bonjour" }); });
+          conn.on("data", (d) => lien.recevoir(d));
+          conn.on("close", () => { lien.ouvert = false; lien.changement("perdu"); });
+        });
+        peer.on("error", (e) => {
+          clearTimeout(delai);
+          lien.changement(e.type === "peer-unavailable" ? "introuvable" : "erreur");
+        });
+      }
+
+      /* =====================================================================
+         3. L'ARBITRE : la simulation complète, qui tourne sur l'ordinateur
+         ===================================================================== */
+      let S = null; // état de la partie
+      let codePartie = "";
+      let gardienPresent = false;
+
+      function nouveauRobot(i) {
+        const r = RONDES[i];
+        return { x: r[0][0] + 0.5, y: r[0][1] + 0.5, ang: 0, mode: "ronde", ronde: r, iw: 0, chemin: [], ip: 0, alerte: 0, fouille: 0, vuX: 0, vuY: 0, vit: 2, recalc: 0, voit: false };
+      }
+
+      function nouvelleManche(garderScore) {
+        const score = garderScore && S ? S.score : { v: 0, g: 0 };
+        const manche = garderScore && S ? S.manche + (S.phase === "fin" ? 1 : 0) : 1;
+        portes.forEach((p) => (p.verrou = 0));
+        S = {
+          phase: "briefing", decompte: 3, manche, score, temps: DUREE, horloge: 0,
+          voleur: { x: DEPART.x, y: DEPART.y, ang: -Math.PI / 2, englue: 0, fumees: 2, coeur: false, lingots: 0, bruit: 0, action: null, progres: 0, bouge: false, pas: 0 },
+          robots: RONDES.map((_, i) => nouveauRobot(i)),
+          cams: CAMERAS.map(() => ({ ang: 0, voit: false })),
+          coffres: coffres.map(() => ({ ouvert: false })),
+          vrai: (Math.random() * coffres.length) | 0,
+          pieges: [], fumees: [], energie: 6, regen: 0,
+          vuGardien: false, derniereVue: null, pulsation: 0, resultat: null,
+          iaDelai: 0, iaRecharge: 0, envoi: 0, evenements: [],
+        };
+        S.robots.forEach((r) => (r.chemin = chemin(Math.floor(r.x), Math.floor(r.y), r.ronde[1][0], r.ronde[1][1]), (r.iw = 1)));
+      }
+
+      const evt = (e) => { S.evenements.push(e); lien.envoyer({ type: "evt", e }); };
+
+      function envoyerRobot(r, x, y, mode = "enquete") {
+        const c = chemin(Math.floor(r.x), Math.floor(r.y), Math.floor(x), Math.floor(y));
+        if (!c.length && dist(r.x, r.y, x, y) > 1) return false;
+        r.chemin = c; r.ip = 0; r.mode = mode; r.vit = mode === "ronde" ? 2 : 2.9; r.fouille = 0;
+        return true;
+      }
+      function robotLePlusProche(x, y) {
+        let meilleur = null, dm = 1e9;
+        for (const r of S.robots) {
+          if (r.mode === "chasse") continue;
+          const d = dist(r.x, r.y, x, y);
+          if (d < dm) { dm = d; meilleur = r; }
+        }
+        return meilleur;
+      }
+
+      // Les ordres du Gardien, vérifiés par l'arbitre
+      function ordreGardien(o) {
+        if (!S || S.phase !== "jeu") return;
+        const refus = (m) => lien.envoyer({ type: "evt", e: { k: "refus", m } });
+        const cout = COUT[o.outil];
+        if (cout === undefined) return;
+        if (S.energie < cout) return refus("Pas assez d'énergie ⚡");
+        const tx = Math.floor(o.x), ty = Math.floor(o.y), v = S.voleur;
+        if (o.outil === "veilleur") {
+          if (bloqueMarche(tx, ty, false)) return refus("Touche un endroit du sol");
+          const r = robotLePlusProche(o.x, o.y);
+          if (!r || !envoyerRobot(r, o.x, o.y)) return refus("Aucun Veilleur disponible");
+          S.energie -= cout;
+          lien.envoyer({ type: "evt", e: { k: "ok", m: "🤖 Veilleur en route", x: tx + 0.5, y: ty + 0.5 } });
+        } else if (o.outil === "verrou") {
+          let ip = -1, dm = 1.8;
+          portes.forEach((p, i) => { const d = dist(p.x + 0.5, p.y + 0.5, o.x, o.y); if (d < dm) { dm = d; ip = i; } });
+          if (ip < 0) return refus("Touche une porte");
+          const p = portes[ip];
+          if (p.verrou > 0) return refus("Déjà verrouillée");
+          if (Math.floor(v.x) === p.x && Math.floor(v.y) === p.y) return refus("Quelque chose bloque la porte…");
+          p.verrou = 10; S.energie -= cout;
+          lien.envoyer({ type: "evt", e: { k: "ok", m: "🔒 Porte verrouillée 10 s" } });
+          evt({ k: "clac", x: p.x + 0.5, y: p.y + 0.5 });
+        } else if (o.outil === "piege") {
+          if (tuile(tx, ty) !== ".") return refus("Pose la glu sur le sol");
+          if (S.pieges.length >= 4) return refus("4 pièges maximum");
+          if (S.pieges.some((p) => p.x === tx + 0.5 && p.y === ty + 0.5)) return refus("Il y a déjà un piège ici");
+          if (dist(v.x, v.y, tx + 0.5, ty + 0.5) < 1.1) return refus("Trop près de l'intrus !");
+          S.pieges.push({ x: tx + 0.5, y: ty + 0.5 }); S.energie -= cout;
+          lien.envoyer({ type: "evt", e: { k: "ok", m: "🟣 Piège posé" } });
+        }
+      }
+
+      // Le Gardien automatique du mode solo
+      function iaGardien(dt) {
+        S.iaRecharge -= dt;
+        if (S.iaDelai > 0) {
+          S.iaDelai -= dt;
+          if (S.iaDelai <= 0 && S.derniereVue) {
+            const r = robotLePlusProche(S.derniereVue.x, S.derniereVue.y);
+            if (r) envoyerRobot(r, S.derniereVue.x, S.derniereVue.y);
+          }
+        }
+      }
+      function iaSignal(x, y, force) {
+        if (gardienPresent || S.iaRecharge > 0) return;
+        if (!force && Math.random() > 0.3) return;
+        S.derniereVue = { x, y, t: S.horloge }; S.iaDelai = 0.9; S.iaRecharge = 5;
+      }
+
+      const touches = new Set();
+
+      function finManche(gagnant, raison) {
+        if (S.phase !== "jeu") return;
+        S.phase = "fin";
+        S.score[gagnant]++;
+        S.resultat = { gagnant, raison, partieFinie: S.score[gagnant] >= 2 };
+        if (gagnant === "v") melodie([523, 659, 784, 1047, 1319]); else melodie([392, 330, 262, 196], 0.16, "sawtooth");
+        envoyerEtat(true);
+        afficherFinVoleur();
+      }
+
+      function majArbitre(dt) {
+        if (S.phase === "decompte") {
+          const avant = Math.ceil(S.decompte);
+          S.decompte -= dt;
+          if (Math.ceil(S.decompte) !== avant && S.decompte > 0) son(660, 0.1, "square", 0.06);
+          if (S.decompte <= 0) { S.phase = "jeu"; son(990, 0.2, "square", 0.07); masquerVoile(); }
+          return;
+        }
+        if (S.phase !== "jeu") return;
+        S.horloge += dt;
+        S.temps -= dt;
+        if (S.temps <= 0) { S.temps = 0; return finManche("g", "Le temps est écoulé : le jour se lève sur le manoir."); }
+
+        const v = S.voleur;
+        // --- Énergie du Gardien
+        S.regen += dt;
+        if (S.regen >= 1.2) { S.regen -= 1.2; S.energie = Math.min(ENERGIE_MAX, S.energie + 1); }
+        // --- Portes, fumées
+        portes.forEach((p) => (p.verrou = Math.max(0, p.verrou - dt)));
+        S.fumees.forEach((f) => { f.vie -= dt; f.r = Math.min(2.3, f.r + dt * 3); });
+        S.fumees = S.fumees.filter((f) => f.vie > 0);
+
+        // --- Déplacement du voleur
+        let dx = 0, dy = 0;
+        if (touches.has("KeyW") || touches.has("ArrowUp")) dy -= 1;
+        if (touches.has("KeyS") || touches.has("ArrowDown")) dy += 1;
+        if (touches.has("KeyA") || touches.has("ArrowLeft")) dx -= 1;
+        if (touches.has("KeyD") || touches.has("ArrowRight")) dx += 1;
+        const discret = touches.has("ShiftLeft") || touches.has("ShiftRight");
+        v.englue = Math.max(0, v.englue - dt);
+        v.bouge = false;
+        if ((dx || dy) && v.englue <= 0 && !touches.has("KeyE")) {
+          const n = Math.hypot(dx, dy), vit = discret ? 1.7 : 3.4;
+          bouger(v, (dx / n) * vit * dt, (dy / n) * vit * dt);
+          v.ang = Math.atan2(dy, dx); v.bouge = true; v.pas += dt * (discret ? 6 : 11);
+        }
+        // Bruit : courir s'entend
+        v.bruit -= dt;
+        if (v.bouge && !discret && v.bruit <= 0) {
+          v.bruit = 0.55;
+          const bx = v.x + (Math.random() - 0.5) * 2.4, by = v.y + (Math.random() - 0.5) * 2.4;
+          evt({ k: "bruit", x: bx, y: by });
+          for (const r of S.robots) if (r.mode !== "chasse" && dist(r.x, r.y, v.x, v.y) < 3.2) envoyerRobot(r, v.x, v.y);
+          iaSignal(bx, by, false);
+        }
+        // Pièges de glu
+        for (let i = S.pieges.length - 1; i >= 0; i--) {
+          const p = S.pieges[i];
+          if (dist(p.x, p.y, v.x, v.y) < 0.5) {
+            S.pieges.splice(i, 1); v.englue = 2.5;
+            bandeau("Englué !", "Un piège du Gardien", 1600); son(140, 0.5, "sawtooth", 0.12, 60);
+            S.derniereVue = { x: v.x, y: v.y, t: S.horloge };
+            evt({ k: "glu", x: v.x, y: v.y });
+            iaSignal(v.x, v.y, true);
+          }
+        }
+        // Interaction : crocheter un coffre ou une porte verrouillée
+        const cible = cibleProche();
+        if (touches.has("KeyE") && cible) {
+          if (!v.action || v.action.k !== cible.k || v.action.i !== cible.i) { v.action = cible; v.progres = 0; }
+          v.progres += dt / cible.duree;
+          if (Math.random() < dt * 6) son(1800 + Math.random() * 600, 0.03, "square", 0.025);
+          if (v.progres >= 1) { terminerAction(cible); v.action = null; v.progres = 0; }
+        } else { v.action = null; v.progres = 0; }
+
+        // Le Cœur de Givre pulse : le Gardien sent sa présence
+        if (v.coeur) {
+          S.pulsation -= dt;
+          if (S.pulsation <= 0) { S.pulsation = 5; evt({ k: "pulse", x: v.x + (Math.random() - 0.5) * 3, y: v.y + (Math.random() - 0.5) * 3 }); }
+          if (Math.floor(v.y) === 25) return finManche("v", "Le Raton Masqué s'échappe avec le Cœur de Givre !");
+        }
+
+        // --- Caméras
+        let vuParCamera = -1;
+        S.cams.forEach((c, i) => {
+          const def = CAMERAS[i];
+          c.ang = def.a0 + def.amp * Math.sin((S.horloge * 2 * Math.PI) / def.per + i);
+          const d = dist(def.x, def.y, v.x, v.y);
+          const voit = d < CAM_PORTEE && Math.abs(ecartAngle(c.ang, Math.atan2(v.y - def.y, v.x - def.x))) < CAM_ANGLE / 2 && vueLibre(def.x, def.y, v.x, v.y, S.fumees);
+          if (voit && !c.voit) { evt({ k: "camera", i, x: v.x, y: v.y }); son(880, 0.15, "square", 0.06); iaSignal(v.x, v.y, true); }
+          c.voit = voit;
+          if (voit) vuParCamera = i;
+        });
+
+        // --- Les Veilleurs
+        let vuParRobot = false;
+        for (const r of S.robots) {
+          majRobot(r, dt);
+          if (r.voit) vuParRobot = true;
+          if (dist(r.x, r.y, v.x, v.y) < 0.55) return finManche("g", "Un Veilleur a attrapé le Raton Masqué !");
+        }
+
+        const vu = vuParCamera >= 0 || vuParRobot;
+        if (vu) S.derniereVue = { x: v.x, y: v.y, t: S.horloge };
+        if (vu && !S.vuGardien) { el("alerte-bord").classList.add("on"); if (vuParCamera >= 0) bandeau("Caméra !", gardienPresent ? "Le Gardien te voit" : "Les Veilleurs sont prévenus", 1200); }
+        if (!vu && S.vuGardien) el("alerte-bord").classList.remove("on");
+        S.vuGardien = vu;
+        iaGardien(dt);
+      }
+
+      function bouger(e, dx, dy) {
+        const R = 0.3;
+        const touche = (x, y) => {
+          for (let ty = Math.floor(y - R); ty <= Math.floor(y + R); ty++)
+            for (let tx = Math.floor(x - R); tx <= Math.floor(x + R); tx++) {
+              if (!bloqueMarche(tx, ty, true)) continue;
+              const px = Math.max(tx, Math.min(x, tx + 1)), py = Math.max(ty, Math.min(y, ty + 1));
+              if (dist(x, y, px, py) < R) return true;
+            }
+          return false;
+        };
+        if (!touche(e.x + dx, e.y)) e.x += dx;
+        if (!touche(e.x, e.y + dy)) e.y += dy;
+      }
+
+      function cibleProche() {
+        const v = S.voleur;
+        let res = null, dm = 1.45;
+        coffres.forEach((c, i) => {
+          if (S.coffres[i].ouvert) return;
+          const d = dist(c.x + 0.5, c.y + 0.5, v.x, v.y);
+          if (d < dm) { dm = d; res = { k: "coffre", i, duree: 1.6, x: c.x + 0.5, y: c.y + 0.5 }; }
+        });
+        portes.forEach((p, i) => {
+          if (p.verrou <= 0) return;
+          const d = dist(p.x + 0.5, p.y + 0.5, v.x, v.y);
+          if (d < Math.min(dm, 1.35)) { dm = d; res = { k: "porte", i, duree: 1.8, x: p.x + 0.5, y: p.y + 0.5 }; }
+        });
+        return res;
+      }
+
+      function terminerAction(c) {
+        const v = S.voleur;
+        if (c.k === "porte") {
+          portes[c.i].verrou = 0;
+          bandeau("Porte crochetée", "", 900); son(500, 0.12, "square", 0.08, 900);
+          evt({ k: "crochete", x: c.x, y: c.y });
+          return;
+        }
+        S.coffres[c.i].ouvert = true;
+        const vrai = c.i === S.vrai;
+        evt({ k: "coffre", i: c.i, vrai });
+        iaSignal(c.x, c.y, true);
+        if (vrai) {
+          v.coeur = true; S.pulsation = 2;
+          melodie([784, 988, 1175, 1568]);
+          bandeau("Le Cœur de Givre !", "File vers la sortie, en bas du manoir", 2600);
+        } else {
+          v.lingots++;
+          son(330, 0.25, "triangle", 0.1, 220);
+          bandeau("Pas ici…", "Juste un lingot d'or. Le Cœur est dans un autre coffre.", 2200);
+        }
+      }
+
+      function majRobot(r, dt) {
+        const v = S.voleur;
+        // Vision du Veilleur
+        const d = dist(r.x, r.y, v.x, v.y);
+        const dansCone = d < ROBOT_PORTEE && Math.abs(ecartAngle(r.ang, Math.atan2(v.y - r.y, v.x - r.x))) < ROBOT_ANGLE / 2;
+        r.voit = (dansCone || d < 1.1) && vueLibre(r.x, r.y, v.x, v.y, S.fumees);
+        if (r.voit) {
+          r.alerte = Math.min(1.2, r.alerte + dt * (1.4 + (ROBOT_PORTEE - d) * 0.6));
+          r.vuX = v.x; r.vuY = v.y;
+          if (r.alerte >= 1 && r.mode !== "chasse") { r.mode = "chasse"; r.vit = 3.1; son(1200, 0.25, "square", 0.08, 600); evt({ k: "chasse", x: v.x, y: v.y }); iaSignal(v.x, v.y, true); }
+        } else {
+          r.alerte = Math.max(0, r.alerte - dt * (r.mode === "chasse" ? 0.25 : 0.45));
+        }
+
+        // Comportement
+        if (r.mode === "chasse") {
+          r.recalc -= dt;
+          if (r.voit && d < 2.5) { r.chemin = [[v.x, v.y]]; r.ip = 0; }
+          else if (r.recalc <= 0) { r.recalc = 0.3; r.chemin = chemin(Math.floor(r.x), Math.floor(r.y), Math.floor(r.vuX), Math.floor(r.vuY)); r.ip = 0; }
+          if (!r.voit && (!r.chemin.length || r.ip >= r.chemin.length)) { r.mode = "fouille"; r.fouille = 3; r.alerte = 0.4; }
+        }
+        if (r.mode === "fouille") {
+          r.fouille -= dt;
+          r.ang += Math.sin(S.horloge * 2.2) * dt * 2.6;
+          if (r.fouille <= 0) retourRonde(r);
+          return;
+        }
+        if (r.ip >= r.chemin.length) {
+          if (r.mode === "ronde") {
+            r.iw = (r.iw + 1) % r.ronde.length;
+            r.chemin = chemin(Math.floor(r.x), Math.floor(r.y), r.ronde[r.iw][0], r.ronde[r.iw][1]); r.ip = 0;
+          } else if (r.mode === "enquete") { r.mode = "fouille"; r.fouille = 3.2; }
+          return;
+        }
+        const [cx, cy] = r.chemin[r.ip];
+        const dd = dist(r.x, r.y, cx, cy), pas = r.vit * dt;
+        if (dd <= pas) { r.x = cx; r.y = cy; r.ip++; }
+        else {
+          r.x += ((cx - r.x) / dd) * pas; r.y += ((cy - r.y) / dd) * pas;
+          const ac = Math.atan2(cy - r.y, cx - r.x);
+          r.ang += Math.max(-dt * 7, Math.min(dt * 7, ecartAngle(r.ang, ac)));
+        }
+      }
+      function retourRonde(r) {
+        let iw = 0, dm = 1e9;
+        r.ronde.forEach((w, i) => { const d = dist(r.x, r.y, w[0] + 0.5, w[1] + 0.5); if (d < dm) { dm = d; iw = i; } });
+        r.iw = iw; r.mode = "ronde"; r.vit = 2;
+        r.chemin = chemin(Math.floor(r.x), Math.floor(r.y), r.ronde[iw][0], r.ronde[iw][1]); r.ip = 0;
+      }
+
+      // Ce que le téléphone a le droit de voir (le voleur n'y est que s'il est repéré)
+      const arr = (n) => Math.round(n * 100) / 100;
+      function envoyerEtat(force) {
+        if (!lien.ouvert && lien.mode !== "test") return;
+        const v = S.voleur;
+        lien.envoyer({
+          type: "etat",
+          ph: S.phase, dc: arr(S.decompte), t: arr(S.temps), m: S.manche, sc: S.score, en: S.energie, rs: S.resultat,
+          vr: S.vrai, co: S.coffres.map((c) => (c.ouvert ? 1 : 0)), cr: v.coeur ? 1 : 0,
+          r: S.robots.map((r) => [arr(r.x), arr(r.y), arr(r.ang), r.mode[0], arr(r.alerte)]),
+          c: S.cams.map((c) => [arr(c.ang), c.voit ? 1 : 0]),
+          p: portes.map((p) => arr(p.verrou)),
+          pg: S.pieges.map((p) => [p.x, p.y]),
+          f: S.fumees.map((f) => [arr(f.x), arr(f.y), arr(f.r)]),
+          v: S.vuGardien ? [arr(v.x), arr(v.y)] : null,
+          dv: S.derniereVue ? [arr(S.derniereVue.x), arr(S.derniereVue.y), arr(S.horloge - S.derniereVue.t)] : null,
+        });
+      }
+
+      /* =====================================================================
+         4. L'ÉCRAN DU CAMBRIOLEUR (rendu du manoir, champ de vision)
+         ===================================================================== */
+      const PX = 48; // résolution du décor pré-dessiné (pixels par case)
+      function zoneDe(x, y) {
+        if (y < 8) return x < 12 ? "biblio" : x < 27 ? "galerie" : "salon";
+        if (y >= 12 && y < 19) return x < 12 ? "serre" : x < 27 ? "hall" : "cuisine";
+        if (y >= 23) return x >= 16 && x <= 23 ? "entree" : "vestiaire";
+        return "couloir";
+      }
+      const SOLS = {
+        biblio: ["#5b3f2c", "#4f3626"], galerie: ["#a8a39b", "#948e85"], salon: ["#28406a", "#22385d"],
+        serre: ["#3d5a3c", "#344f33"], hall: ["#7a5a3e", "#6c4f36"], cuisine: ["#9d968a", "#857d70"],
+        couloir: ["#6a1e2b", "#5e1a26"], entree: ["#3b3b46", "#33333d"], vestiaire: ["#4a3a2e", "#413227"],
+      };
+
+      function dessinerDecor() {
+        const cv = document.createElement("canvas");
+        cv.width = LARG * PX; cv.height = HAUT * PX;
+        const g = cv.getContext("2d");
+        for (let y = 0; y < HAUT; y++)
+          for (let x = 0; x < LARG; x++) {
+            const c = grille[y][x], X = x * PX, Y = y * PX;
+            if (c === "#") continue;
+            const z = zoneDe(x, y), [a, b] = SOLS[z];
+            // Sol : parquet, carrelage ou tapis selon la pièce
+            if (z === "galerie" || z === "cuisine") {
+              g.fillStyle = (x + y) % 2 ? a : b; g.fillRect(X, Y, PX, PX);
+            } else if (z === "couloir") {
+              g.fillStyle = a; g.fillRect(X, Y, PX, PX);
+              g.fillStyle = "rgba(245,196,81,0.18)";
+              if (tuile(x, y - 1) === "#" || tuile(x, y - 1) === "D") g.fillRect(X, Y + 5, PX, 3);
+              if (tuile(x, y + 1) === "#" || tuile(x, y + 1) === "D") g.fillRect(X, Y + PX - 8, PX, 3);
+            } else {
+              g.fillStyle = a; g.fillRect(X, Y, PX, PX);
+              g.fillStyle = b;
+              for (let k = 0; k < 4; k++) g.fillRect(X + ((k + y) % 2) * 6, Y + k * 12, PX, 1.5);
+              g.fillRect(X + ((x * 7 + y * 3) % 4) * 12, Y, 1.5, PX);
+            }
+            if (c === "E") {
+              g.fillStyle = "#1a1a20"; g.fillRect(X, Y, PX, PX);
+              g.fillStyle = "rgba(127,227,255,0.25)"; g.fillRect(X + 4, Y + 6, PX - 8, PX - 12);
+            }
+            if (c === "o") {
+              if (z === "biblio" || z === "salon") { // bibliothèque / commode
+                g.fillStyle = "#3a2618"; g.fillRect(X + 2, Y + 2, PX - 4, PX - 4);
+                const couleurs = ["#c0392b", "#2e86de", "#f5c451", "#27ae60", "#8e44ad", "#e67e22"];
+                for (let k = 0; k < 7; k++) { g.fillStyle = couleurs[(x * 3 + y + k) % couleurs.length]; g.fillRect(X + 6 + k * 5.4, Y + 8, 4, PX - 16); }
+              } else if (z === "serre") { // plantes
+                g.fillStyle = "#6b4a2b"; g.beginPath(); g.arc(X + PX / 2, Y + PX / 2, 17, 0, 7); g.fill();
+                for (let k = 0; k < 7; k++) { g.fillStyle = k % 2 ? "#2f8f4e" : "#3fb862"; g.beginPath(); g.arc(X + PX / 2 + Math.cos(k) * 10, Y + PX / 2 + Math.sin(k * 1.7) * 10, 10, 0, 7); g.fill(); }
+              } else if (z === "cuisine") { // plan de travail
+                g.fillStyle = "#8d9096"; g.fillRect(X, Y + 3, PX, PX - 6);
+                g.fillStyle = "#b9bcc2"; g.fillRect(X, Y + 3, PX, 8);
+                if ((x + y) % 2) { g.fillStyle = "#2b2d33"; g.beginPath(); g.arc(X + PX / 2, Y + PX / 2 + 4, 9, 0, 7); g.fill(); }
+              } else { // vitrines
+                g.fillStyle = "#7d6a55"; g.fillRect(X + 4, Y + 4, PX - 8, PX - 8);
+                g.fillStyle = "rgba(170,230,255,0.55)"; g.fillRect(X + 8, Y + 8, PX - 16, PX - 16);
+                g.fillStyle = ["#f5c451", "#e63946", "#7fe3ff", "#c084fc"][(x + y) % 4];
+                g.beginPath(); g.arc(X + PX / 2, Y + PX / 2, 6, 0, 7); g.fill();
+                g.fillStyle = "rgba(255,255,255,0.7)"; g.fillRect(X + 10, Y + 10, 10, 3);
+              }
+            }
+          }
+        // Murs en relief (vue de 3/4)
+        for (let y = 0; y < HAUT; y++)
+          for (let x = 0; x < LARG; x++) {
+            if (grille[y][x] !== "#") continue;
+            const X = x * PX, Y = y * PX;
+            g.fillStyle = "#1c2030"; g.fillRect(X, Y, PX, PX);
+            g.fillStyle = "#2a3046"; g.fillRect(X, Y, PX, 6);
+            if (tuile(x, y + 1) !== "#" && y + 1 < HAUT) {
+              g.fillStyle = "#3b4260"; g.fillRect(X, Y + PX * 0.55, PX, PX * 0.45);
+              g.fillStyle = "#4c5578"; g.fillRect(X, Y + PX * 0.55, PX, 3);
+            }
+          }
+        return cv;
+      }
+
+      let decor = null;
+      const tv = el("toile-voleur"), cv = tv.getContext("2d");
+      const brume = document.createElement("canvas"), bctx = brume.getContext("2d");
+      let echelle = 40, camX = 0, camY = 0, dpr = 1;
+
+      function redimVoleur() {
+        dpr = Math.min(2, window.devicePixelRatio || 1);
+        tv.width = innerWidth * dpr; tv.height = innerHeight * dpr;
+        brume.width = tv.width; brume.height = tv.height;
+        echelle = Math.max(28, Math.min(innerWidth / 21, innerHeight / 13)) * dpr;
+      }
+
+      function dessinerVoleur(t) {
+        const v = S.voleur, W = tv.width, H = tv.height;
+        camX += (v.x - camX) * 0.15; camY += (v.y - camY) * 0.15;
+        let ox = W / 2 - camX * echelle, oy = H / 2 - camY * echelle;
+        ox = Math.min(0, Math.max(W - LARG * echelle, ox)); oy = Math.min(0, Math.max(H - HAUT * echelle, oy));
+        if (LARG * echelle < W) ox = (W - LARG * echelle) / 2;
+        cv.setTransform(1, 0, 0, 1, 0, 0);
+        cv.fillStyle = "#05070f"; cv.fillRect(0, 0, W, H);
+        cv.setTransform(echelle, 0, 0, echelle, ox, oy);
+        cv.imageSmoothingEnabled = true;
+        cv.drawImage(decor, 0, 0, LARG, HAUT);
+
+        // Portes
+        portes.forEach((p) => {
+          if (p.verrou > 0) {
+            cv.fillStyle = "#3a1015"; cv.fillRect(p.x, p.y, 1, 1);
+            cv.fillStyle = "#e63946";
+            for (let k = 0; k < 4; k++) cv.fillRect(p.x + 0.12 + k * 0.23, p.y + 0.1, 0.08, 0.8);
+            cv.font = "0.45px Inter"; cv.textAlign = "center"; cv.fillText("🔒", p.x + 0.5, p.y + 0.68);
+          } else {
+            cv.strokeStyle = "rgba(210,170,120,0.55)"; cv.lineWidth = 0.06; cv.strokeRect(p.x + 0.05, p.y + 0.05, 0.9, 0.9);
+          }
+        });
+        // Coffres
+        coffres.forEach((c, i) => {
+          const ouvert = S.coffres[i].ouvert;
+          cv.fillStyle = "#59606e"; arrondi(cv, c.x + 0.06, c.y + 0.06, 0.88, 0.88, 0.12); cv.fill();
+          cv.fillStyle = ouvert ? "#1d2029" : "#7c8494"; arrondi(cv, c.x + 0.16, c.y + 0.16, 0.68, 0.68, 0.08); cv.fill();
+          if (!ouvert) {
+            cv.strokeStyle = "#d9dde6"; cv.lineWidth = 0.05; cv.beginPath(); cv.arc(c.x + 0.5, c.y + 0.5, 0.17, 0, 7); cv.stroke();
+            cv.beginPath(); cv.moveTo(c.x + 0.5, c.y + 0.5); cv.lineTo(c.x + 0.5 + Math.cos(t * 2) * 0.15, c.y + 0.5 + Math.sin(t * 2) * 0.15); cv.stroke();
+          } else if (i === S.vrai) {
+            cv.fillStyle = "rgba(127,227,255,0.25)"; cv.fillRect(c.x + 0.16, c.y + 0.16, 0.68, 0.68);
+          } else { cv.fillStyle = "#f5c451"; cv.fillRect(c.x + 0.3, c.y + 0.42, 0.4, 0.16); }
+        });
+        // Sortie
+        cv.save();
+        const lueur = v.coeur ? 0.5 + 0.4 * Math.sin(t * 6) : 0.25;
+        cv.fillStyle = `rgba(61,220,151,${lueur})`; cv.fillRect(19, 25, 2, 1);
+        cv.fillStyle = "#fff"; cv.font = "bold 0.42px Inter"; cv.textAlign = "center"; cv.fillText("SORTIE", 20, 25.62);
+        cv.restore();
+
+        // Champs des caméras
+        CAMERAS.forEach((c, i) => {
+          const sc = S.cams[i];
+          cone(cv, c.x, c.y, sc.ang, CAM_ANGLE, CAM_PORTEE, sc.voit ? "rgba(230,57,70,0.32)" : "rgba(255,255,255,0.09)");
+          cv.fillStyle = "#11131a"; cv.beginPath(); cv.arc(c.x, c.y, 0.2, 0, 7); cv.fill();
+          cv.fillStyle = sc.voit || Math.sin(t * 4 + i) > 0.6 ? "#ff3b4a" : "#5a1d22"; cv.beginPath(); cv.arc(c.x + Math.cos(sc.ang) * 0.1, c.y + Math.sin(sc.ang) * 0.1, 0.07, 0, 7); cv.fill();
+        });
+
+        // Pièges (le voleur les devine de près)
+        S.pieges.forEach((p) => {
+          const d = dist(p.x, p.y, v.x, v.y);
+          if (d > 2 || !vueLibre(v.x, v.y, p.x, p.y)) return;
+          cv.globalAlpha = Math.max(0, 1 - d / 2) * (0.6 + 0.3 * Math.sin(t * 5));
+          cv.fillStyle = "#b23cff"; cv.beginPath(); cv.arc(p.x, p.y, 0.32, 0, 7); cv.fill();
+          cv.globalAlpha = 1;
+        });
+
+        // Veilleurs visibles
+        for (const r of S.robots) {
+          if (dist(r.x, r.y, v.x, v.y) > 9 || !vueLibre(v.x, v.y, r.x, r.y)) continue;
+          dessinerRobot(cv, r.x, r.y, r.ang, r.mode, r.alerte, t, true);
+        }
+        dessinerRaton(cv, v.x, v.y, v.ang, v.coeur, v.pas, v.englue > 0, t);
+        // Fumées
+        S.fumees.forEach((f) => {
+          for (let k = 0; k < 9; k++) {
+            const a = k * 0.7 + t * 0.3, rr = f.r * (0.45 + 0.25 * Math.sin(k * 3.1 + t));
+            const gx = f.x + Math.cos(a) * f.r * 0.45, gy = f.y + Math.sin(a) * f.r * 0.45;
+            const gr = cv.createRadialGradient(gx, gy, 0, gx, gy, rr);
+            gr.addColorStop(0, `rgba(190,196,212,${0.75 * Math.min(1, f.vie)})`); gr.addColorStop(1, "rgba(200,205,220,0)");
+            cv.fillStyle = gr; cv.beginPath(); cv.arc(gx, gy, rr, 0, 7); cv.fill();
+          }
+        });
+
+        // Champ de vision : tout le reste est dans la pénombre
+        const PORTEE = 8.5, N = 300;
+        bctx.setTransform(1, 0, 0, 1, 0, 0);
+        bctx.globalCompositeOperation = "source-over";
+        bctx.clearRect(0, 0, W, H);
+        bctx.fillStyle = "rgba(4,6,16,0.82)"; bctx.fillRect(0, 0, W, H);
+        bctx.globalCompositeOperation = "destination-out";
+        bctx.setTransform(echelle, 0, 0, echelle, ox, oy);
+        const gr = bctx.createRadialGradient(v.x, v.y, 0.5, v.x, v.y, PORTEE);
+        gr.addColorStop(0, "rgba(0,0,0,1)"); gr.addColorStop(0.65, "rgba(0,0,0,0.9)"); gr.addColorStop(1, "rgba(0,0,0,0)");
+        bctx.fillStyle = gr; bctx.beginPath();
+        for (let i = 0; i <= N; i++) {
+          const a = (i / N) * Math.PI * 2, d = Math.min(PORTEE, rayon(v.x, v.y, a, PORTEE) + 0.3);
+          const px = v.x + Math.cos(a) * d, py = v.y + Math.sin(a) * d;
+          i ? bctx.lineTo(px, py) : bctx.moveTo(px, py);
+        }
+        bctx.fill();
+        bctx.beginPath(); bctx.arc(v.x, v.y, 1.2, 0, 7); bctx.fill();
+        cv.setTransform(1, 0, 0, 1, 0, 0);
+        cv.drawImage(brume, 0, 0);
+
+        // Anneau de crochetage + invite
+        cv.setTransform(echelle, 0, 0, echelle, ox, oy);
+        const cible = S.phase === "jeu" ? cibleProche() : null;
+        if (cible) {
+          cv.strokeStyle = "rgba(255,255,255,0.25)"; cv.lineWidth = 0.09;
+          cv.beginPath(); cv.arc(cible.x, cible.y, 0.62, 0, 7); cv.stroke();
+          if (v.progres > 0) {
+            cv.strokeStyle = cible.k === "coffre" ? "#7fe3ff" : "#f5c451";
+            cv.beginPath(); cv.arc(cible.x, cible.y, 0.62, -Math.PI / 2, -Math.PI / 2 + v.progres * Math.PI * 2); cv.stroke();
+          } else {
+            cv.fillStyle = "#fff"; cv.font = "bold 0.34px Inter"; cv.textAlign = "center";
+            cv.fillText(cible.k === "coffre" ? "Maintiens E : crocheter" : "Maintiens E : forcer la serrure", cible.x, cible.y - 0.85);
+          }
+        }
+        // Flèche vers la sortie quand on a le Cœur
+        if (v.coeur) {
+          const a = Math.atan2(25.5 - v.y, 20 - v.x);
+          cv.save(); cv.translate(v.x + Math.cos(a) * 1.1, v.y + Math.sin(a) * 1.1); cv.rotate(a);
+          cv.fillStyle = "rgba(61,220,151,0.85)"; cv.beginPath(); cv.moveTo(0.28, 0); cv.lineTo(-0.12, -0.16); cv.lineTo(-0.12, 0.16); cv.fill();
+          cv.restore();
+        }
+      }
+
+      function arrondi(g, x, y, w, h, r) {
+        g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
+        g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
+      }
+      function cone(g, x, y, ang, ouv, portee, couleur) {
+        g.save();
+        const gr = g.createRadialGradient(x, y, 0.2, x, y, portee);
+        gr.addColorStop(0, couleur); gr.addColorStop(1, "rgba(0,0,0,0)");
+        g.fillStyle = gr; g.beginPath(); g.moveTo(x, y);
+        const N = 18;
+        for (let i = 0; i <= N; i++) {
+          const a = ang - ouv / 2 + (ouv * i) / N, d = rayon(x, y, a, portee);
+          g.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d);
+        }
+        g.closePath(); g.fill(); g.restore();
+      }
+      function dessinerRobot(g, x, y, ang, mode, alerte, t, avecCone) {
+        const couleur = mode === "c" || mode === "chasse" ? "rgba(255,60,60,0.38)" : mode === "e" || mode === "enquete" || mode === "f" || mode === "fouille" ? "rgba(255,170,60,0.32)" : "rgba(255,236,150,0.26)";
+        if (avecCone) cone(g, x, y, ang, ROBOT_ANGLE, ROBOT_PORTEE, couleur);
+        g.save(); g.translate(x, y);
+        g.fillStyle = "rgba(0,0,0,0.35)"; g.beginPath(); g.ellipse(0.04, 0.08, 0.34, 0.3, 0, 0, 7); g.fill();
+        g.rotate(ang);
+        g.fillStyle = "#e9e4d8"; g.beginPath(); g.arc(0, 0, 0.32, 0, 7); g.fill();
+        g.strokeStyle = "#f5c451"; g.lineWidth = 0.06; g.beginPath(); g.arc(0, 0, 0.32, 0, 7); g.stroke();
+        g.fillStyle = "#2b2f3e"; g.beginPath(); g.arc(0.1, 0, 0.17, 0, 7); g.fill();
+        g.fillStyle = mode[0] === "c" ? "#ff3b4a" : "#7fe3ff"; g.beginPath(); g.arc(0.15, 0, 0.08 + 0.02 * Math.sin(t * 8), 0, 7); g.fill();
+        g.restore();
+        if (alerte > 0.12 || mode[0] === "c") {
+          g.font = "bold 0.62px Inter"; g.textAlign = "center";
+          g.fillStyle = mode[0] === "c" ? "#ff3b4a" : "#f5c451";
+          g.fillText(mode[0] === "c" ? "!" : "?", x, y - 0.5 - Math.abs(Math.sin(t * 6)) * 0.08);
+          if (mode[0] !== "c") { g.fillStyle = "rgba(0,0,0,0.5)"; g.fillRect(x - 0.3, y - 0.48, 0.6, 0.08); g.fillStyle = "#f5c451"; g.fillRect(x - 0.3, y - 0.48, 0.6 * Math.min(1, alerte), 0.08); }
+        }
+      }
+      function dessinerRaton(g, x, y, ang, coeur, pas, englue, t) {
+        g.save(); g.translate(x, y);
+        if (englue) { g.fillStyle = "rgba(178,60,255,0.45)"; g.beginPath(); g.arc(0, 0, 0.5 + 0.04 * Math.sin(t * 9), 0, 7); g.fill(); }
+        g.fillStyle = "rgba(0,0,0,0.35)"; g.beginPath(); g.ellipse(0.04, 0.08, 0.32, 0.27, 0, 0, 7); g.fill();
+        g.rotate(ang);
+        // Queue rayée
+        const ondule = Math.sin(pas) * 0.12;
+        for (let k = 0; k < 4; k++) {
+          g.fillStyle = k % 2 ? "#2a2a30" : "#9a9ca6";
+          g.beginPath(); g.arc(-0.3 - k * 0.11, ondule * (k + 1) * 0.6, 0.11 - k * 0.012, 0, 7); g.fill();
+        }
+        // Corps (pull rayé de cambrioleur)
+        g.fillStyle = "#2b2d3a"; g.beginPath(); g.ellipse(-0.04, 0, 0.24, 0.21, 0, 0, 7); g.fill();
+        g.fillStyle = "#e63946"; g.fillRect(-0.16, -0.2, 0.05, 0.4); g.fillRect(-0.02, -0.21, 0.05, 0.42);
+        // Sac
+        g.fillStyle = coeur ? "#7fe3ff" : "#7a5c3c";
+        g.beginPath(); g.arc(-0.2, 0, coeur ? 0.12 : 0.1, 0, 7); g.fill();
+        if (coeur) { g.shadowColor = "#7fe3ff"; g.shadowBlur = 20; g.beginPath(); g.arc(-0.2, 0, 0.08, 0, 7); g.fill(); g.shadowBlur = 0; }
+        // Tête
+        g.fillStyle = "#a3a5ae"; g.beginPath(); g.arc(0.2, 0, 0.16, 0, 7); g.fill();
+        g.beginPath(); g.arc(0.14, -0.14, 0.06, 0, 7); g.arc(0.14, 0.14, 0.06, 0, 7); g.fill();
+        g.fillStyle = "#16161b"; g.fillRect(0.17, -0.15, 0.09, 0.3); // le masque
+        g.fillStyle = "#fff"; g.beginPath(); g.arc(0.23, -0.07, 0.03, 0, 7); g.arc(0.23, 0.07, 0.03, 0, 7); g.fill();
+        g.fillStyle = "#eae7e2"; g.beginPath(); g.arc(0.33, 0, 0.06, 0, 7); g.fill();
+        g.fillStyle = "#111"; g.beginPath(); g.arc(0.38, 0, 0.025, 0, 7); g.fill();
+        g.restore();
+      }
+
+      /* ---------- Interface du cambrioleur ---------- */
+      let minuteurBandeau = 0;
+      function bandeau(titre, sous, duree) {
+        const b = el("bandeau");
+        b.replaceChildren(document.createTextNode(titre));
+        if (sous) { const s = document.createElement("small"); s.textContent = sous; b.append(s); }
+        b.classList.add("vu");
+        clearTimeout(minuteurBandeau);
+        minuteurBandeau = setTimeout(() => b.classList.remove("vu"), duree || 1500);
+      }
+      const formatTemps = (s) => `${Math.floor(Math.ceil(s) / 60)}:${String(Math.ceil(s) % 60).padStart(2, "0")}`;
+
+      function majHudVoleur() {
+        const v = S.voleur;
+        el("chrono").textContent = formatTemps(S.temps);
+        el("chrono").classList.toggle("urgent", S.temps < 30);
+        el("sv-v").textContent = S.score.v; el("sv-g").textContent = S.score.g;
+        el("nb-fumees").textContent = v.fumees;
+        const ouverts = S.coffres.filter((c) => c.ouvert).length;
+        const obj = el("objectif");
+        obj.replaceChildren();
+        if (v.coeur) { obj.append("💎 Tu as le Cœur de Givre !"); const s = document.createElement("small"); s.textContent = "Rejoins la SORTIE, en bas du manoir"; obj.append(s); }
+        else { obj.append("Trouve le Cœur de Givre"); const s = document.createElement("small"); s.textContent = `Coffres crochetés : ${ouverts} sur 3 · un seul contient le Cœur`; obj.append(s); }
+        el("mode-voleur").textContent = gardienPresent ? (lien.mode === "test" ? "Gardien connecté (onglet)" : "Gardien connecté") : "Solo : Veilleurs automatiques";
+      }
+
+      function afficherVoile(contenu) {
+        const f = el("fenetre-voleur");
+        f.replaceChildren(contenu);
+        el("voile-voleur").classList.remove("cache");
+      }
+      function masquerVoile() { el("voile-voleur").classList.add("cache"); }
+      function frag(html) { const t = document.createElement("template"); t.innerHTML = html; return t.content; }
+
+      function afficherBriefingVoleur() {
+        afficherVoile(frag(`
+          <h2>Manche ${S.manche}</h2>
+          <div class="manches"><div><b>${S.score.v}</b>Raton</div><div><b>${S.score.g}</b>Gardien</div></div>
+          <div class="regles">
+            <div><span>💎</span><span>Crochète les coffres (maintiens <b>E</b>). Un seul contient le Cœur de Givre.</span></div>
+            <div><span>🚪</span><span>Ressors par la <b>sortie</b>, en bas, avant la fin des 3 minutes.</span></div>
+            <div><span>🤫</span><span>Courir fait du bruit. Maintiens <b>Maj</b> pour marcher sans bruit.</span></div>
+            <div><span>🤖</span><span>Évite le faisceau des Veilleurs et des caméras. <b>Espace</b> : fumigène (2 par manche).</span></div>
+          </div>
+          <p class="petit">${gardienPresent ? "Le Gardien est en ligne : il voit ce que filment les caméras." : "Mode solo : les Veilleurs réagissent tout seuls aux alertes."}</p>
+          <button class="bouton" id="btn-go">C'est parti ! (Entrée)</button>`));
+        el("btn-go").addEventListener("click", lancerDecompte);
+      }
+      function lancerDecompte() {
+        if (S.phase !== "briefing") return;
+        S.phase = "decompte"; S.decompte = 3;
+        afficherVoile(frag(`<p>Le manoir s'endort…</p><div class="grand" id="dc">3</div>`));
+        son(660, 0.1, "square", 0.06);
+      }
+      function afficherFinVoleur() {
+        const r = S.resultat, gagne = r.gagnant === "v";
+        const titre = r.partieFinie ? (gagne ? "🦝 Le Raton Masqué remporte la partie !" : "🛡️ Le Gardien remporte la partie !") : gagne ? "Manche pour le Raton !" : "Manche pour le Gardien !";
+        const c = frag(`
+          <h2></h2><p id="raison"></p>
+          <div class="manches"><div><b>${S.score.v}</b>Raton</div><div><b>${S.score.g}</b>Gardien</div></div>
+          <p class="petit">${S.voleur.lingots ? `Butin bonus : ${S.voleur.lingots} lingot${S.voleur.lingots > 1 ? "s" : ""} d'or.` : ""} Premier à 2 manches.</p>
+          <button class="bouton" id="btn-suite">${r.partieFinie ? "Revanche (Entrée)" : "Manche suivante (Entrée)"}</button>`);
+        c.querySelector("h2").textContent = titre;
+        c.querySelector("#raison").textContent = r.raison;
+        afficherVoile(c);
+        el("btn-suite").addEventListener("click", mancheSuivante);
+      }
+      function mancheSuivante() {
+        if (S.phase !== "fin") return;
+        if (S.resultat.partieFinie) { S = null; nouvelleManche(false); }
+        else nouvelleManche(true);
+        el("alerte-bord").classList.remove("on");
+        afficherBriefingVoleur();
+        envoyerEtat(true);
+      }
+
+      function demarrerVoleur() {
+        el("accueil").classList.add("cache");
+        el("ecran-voleur").classList.remove("cache");
+        if (!decor) decor = dessinerDecor();
+        redimVoleur();
+        nouvelleManche(false);
+        camX = S.voleur.x; camY = S.voleur.y;
+        afficherBriefingVoleur();
+        let avant = performance.now();
+        const boucle = (maintenant) => {
+          const dt = Math.min(0.05, (maintenant - avant) / 1000);
+          avant = maintenant;
+          majArbitre(dt);
+          if (S.phase === "decompte" && el("dc")) el("dc").textContent = Math.max(1, Math.ceil(S.decompte));
+          dessinerVoleur(maintenant / 1000);
+          majHudVoleur();
+          S.envoi -= dt;
+          if (S.envoi <= 0) { S.envoi = 1 / 12; envoyerEtat(); }
+          requestAnimationFrame(boucle);
+        };
+        requestAnimationFrame(boucle);
+      }
+
+      addEventListener("keydown", (e) => {
+        if (!S || el("ecran-voleur").classList.contains("cache")) return;
+        if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) e.preventDefault();
+        touches.add(e.code);
+        if (e.code === "Enter") { if (S.phase === "briefing") lancerDecompte(); else if (S.phase === "fin") mancheSuivante(); }
+        if (e.code === "Space" && !e.repeat && S.phase === "jeu" && S.voleur.fumees > 0) {
+          S.voleur.fumees--;
+          S.fumees.push({ x: S.voleur.x, y: S.voleur.y, r: 0.6, vie: 6 });
+          son(200, 0.5, "sawtooth", 0.06, 80);
+          evt({ k: "fumee", x: S.voleur.x, y: S.voleur.y });
+        }
+      });
+      addEventListener("keyup", (e) => touches.delete(e.code));
+      addEventListener("blur", () => touches.clear());
+      addEventListener("resize", () => { if (S) redimVoleur(); redimGardien(); });
+
+      /* =====================================================================
+         5. LA CONSOLE DU GARDIEN (téléphone)
+         ===================================================================== */
+      let G = null; // ce que le téléphone sait
+      let outil = "veilleur";
+      const tg = el("toile-gardien"), gctx = tg.getContext("2d");
+      let matrice = new DOMMatrix(), gdpr = 1;
+      let planDessine = null;
+      let dernierMessage = 0, pingEnvoye = 0, latence = null;
+
+      function dessinerPlan() {
+        const P = 24, c = document.createElement("canvas");
+        c.width = LARG * P; c.height = HAUT * P;
+        const g = c.getContext("2d");
+        g.fillStyle = "#081226"; g.fillRect(0, 0, c.width, c.height);
+        for (let y = 0; y < HAUT; y++)
+          for (let x = 0; x < LARG; x++) {
+            const t = grille[y][x];
+            if (t === "#") continue;
+            g.fillStyle = zoneDe(x, y) === "couloir" ? "#0f2040" : "#0d1d39";
+            g.fillRect(x * P, y * P, P, P);
+            g.strokeStyle = "rgba(127,227,255,0.05)"; g.strokeRect(x * P + 0.5, y * P + 0.5, P - 1, P - 1);
+            if (t === "o") { g.strokeStyle = "rgba(127,227,255,0.45)"; g.lineWidth = 1.5; g.strokeRect(x * P + 4, y * P + 4, P - 8, P - 8); g.lineWidth = 1; }
+            if (t === "E") { g.fillStyle = "rgba(61,220,151,0.35)"; g.fillRect(x * P, y * P, P, P); }
+          }
+        // Contours des murs
+        g.strokeStyle = "#5cc8ff"; g.lineWidth = 2; g.beginPath();
+        for (let y = 0; y < HAUT; y++)
+          for (let x = 0; x < LARG; x++) {
+            if (grille[y][x] !== "#") continue;
+            const X = x * P, Y = y * P;
+            if (tuile(x, y - 1) !== "#" && y > 0) { g.moveTo(X, Y); g.lineTo(X + P, Y); }
+            if (tuile(x, y + 1) !== "#" && y < HAUT - 1) { g.moveTo(X, Y + P); g.lineTo(X + P, Y + P); }
+            if (tuile(x - 1, y) !== "#" && x > 0) { g.moveTo(X, Y); g.lineTo(X, Y + P); }
+            if (tuile(x + 1, y) !== "#" && x < LARG - 1) { g.moveTo(X + P, Y); g.lineTo(X + P, Y + P); }
+          }
+        g.stroke();
+        g.fillStyle = "rgba(127,227,255,0.35)"; g.font = "600 11px Inter, sans-serif"; g.textAlign = "center";
+        SALLES.forEach((s) => g.fillText(s.nom.toUpperCase(), s.x * P, s.y * P));
+        return c;
+      }
+
+      function redimGardien() {
+        if (el("ecran-gardien").classList.contains("cache")) return;
+        const zone = el("zone-plan"), w = zone.clientWidth, h = zone.clientHeight;
+        gdpr = Math.min(2, window.devicePixelRatio || 1);
+        tg.width = w * gdpr; tg.height = h * gdpr;
+        const portrait = h > w * 1.05;
+        const m = new DOMMatrix().translate(w / 2, h / 2);
+        if (portrait) {
+          const s = Math.min(h / (LARG + 0.6), w / (HAUT + 0.6));
+          matrice = m.rotate(90).scale(s).translate(-LARG / 2, -HAUT / 2);
+        } else {
+          const s = Math.min(w / (LARG + 0.6), h / (HAUT + 0.6));
+          matrice = m.scale(s).translate(-LARG / 2, -HAUT / 2);
+        }
+      }
+
+      function toast(texte, classe) {
+        const d = document.createElement("div");
+        d.className = "toast " + (classe || "");
+        d.textContent = texte;
+        el("toasts").append(d);
+        while (el("toasts").children.length > 3) el("toasts").firstChild.remove();
+        setTimeout(() => d.remove(), 2600);
+      }
+
+      function recevoirCoteGardien(m) {
+        dernierMessage = performance.now();
+        if (m.type === "plein") { statutGardien("ko", "Une partie a déjà son Gardien."); return; }
+        if (m.type === "pong") { latence = Math.round(performance.now() - m.t); return; }
+        if (m.type === "etat") {
+          if (!G) demarrerGardien();
+          const ancienne = G.e;
+          G.e = m;
+          if (!ancienne || ancienne.ph !== m.ph || ancienne.m !== m.m) majVoileGardien();
+          if (!G.robots || G.robots.length !== m.r.length) G.robots = m.r.map((r) => ({ x: r[0], y: r[1], ang: r[2] }));
+          return;
+        }
+        if (m.type === "evt" && G) {
+          const e = m.e, maintenant = performance.now() / 1000;
+          if (e.k === "refus") { toast(e.m, "rouge"); vibrer(40); son(180, 0.12, "square", 0.05); }
+          else if (e.k === "ok") { toast(e.m, "bleu"); if (e.x !== undefined) G.cibles.push({ x: e.x, y: e.y, t: maintenant }); }
+          else if (e.k === "bruit") G.ondes.push({ x: e.x, y: e.y, t: maintenant, c: "245,196,81" });
+          else if (e.k === "camera") { toast(`📷 Caméra ${e.i + 1} : intrus repéré !`, "rouge"); vibrer([80, 40, 80]); son(880, 0.15, "square", 0.06); }
+          else if (e.k === "glu") { toast("🟣 L'intrus est englué !", "rouge"); vibrer(200); G.ondes.push({ x: e.x, y: e.y, t: maintenant, c: "178,60,255" }); }
+          else if (e.k === "coffre") { toast(e.vrai ? "💎 Le Cœur de Givre a été volé !" : "Un coffre a été forcé (pas le bon)", "rouge"); vibrer(e.vrai ? [200, 80, 200] : 120); G.ondes.push({ x: coffres[e.i].x + 0.5, y: coffres[e.i].y + 0.5, t: maintenant, c: "230,57,70" }); }
+          else if (e.k === "pulse") G.ondes.push({ x: e.x, y: e.y, t: maintenant, c: "127,227,255", grand: true });
+          else if (e.k === "chasse") { toast("🤖 Un Veilleur poursuit l'intrus !", "rouge"); vibrer(60); }
+          else if (e.k === "crochete") toast("🔓 Une porte a été forcée", "rouge");
+          else if (e.k === "fumee") G.ondes.push({ x: e.x, y: e.y, t: maintenant, c: "200,205,220" });
+        }
+      }
+
+      function demarrerGardien() {
+        G = { e: null, robots: null, ondes: [], cibles: [] };
+        el("accueil").classList.add("cache");
+        el("ecran-gardien").classList.remove("cache");
+        planDessine = planDessine || dessinerPlan();
+        redimGardien();
+        requestAnimationFrame(boucleGardien);
+        setInterval(() => {
+          if (lien.ouvert) { pingEnvoye = performance.now(); lien.envoyer({ type: "ping", t: pingEnvoye }); }
+          const silence = performance.now() - dernierMessage;
+          el("liaison").textContent = silence > 4000 ? "⚠️ Liaison perdue avec l'ordinateur…" : lien.mode === "test" ? "Mode test : liaison entre onglets" : `Liaison directe WebRTC${latence !== null ? ` · ${latence} ms` : ""}`;
+        }, 1000);
+      }
+
+      function majVoileGardien() {
+        const e = G.e, voile = el("voile-gardien"), f = el("fenetre-gardien");
+        if (e.ph === "jeu") { voile.classList.add("cache"); return; }
+        voile.classList.remove("cache");
+        if (e.ph === "briefing" || e.ph === "decompte") {
+          f.replaceChildren(frag(`
+            <h2>🛡️ Manche ${e.m}</h2>
+            <div class="manches"><div><b>${e.sc.v}</b>Raton</div><div><b>${e.sc.g}</b>Gardien</div></div>
+            <div class="regles">
+              <div><span>⭐</span><span>Le vrai Cœur de Givre est dans le coffre marqué d'une étoile. Protège-le.</span></div>
+              <div><span>📷</span><span>Tu ne vois l'intrus que quand une caméra ou un Veilleur le voit. Les ondes jaunes, ce sont ses pas.</span></div>
+              <div><span>🤖</span><span>Choisis un outil en bas, puis touche le plan : envoyer un Veilleur, verrouiller une porte, poser de la glu.</span></div>
+              <div><span>⚡</span><span>Chaque action coûte de l'énergie, qui se recharge toute seule.</span></div>
+            </div>
+            <p class="petit" id="attente-g">${e.ph === "decompte" ? "C'est parti dans quelques secondes…" : "Le cambrioleur lance la manche depuis l'ordinateur."}</p>`));
+        } else if (e.ph === "fin" && e.rs) {
+          const gagne = e.rs.gagnant === "g";
+          const c = frag(`<h2></h2><p id="raison-g"></p>
+            <div class="manches"><div><b>${e.sc.v}</b>Raton</div><div><b>${e.sc.g}</b>Gardien</div></div>
+            <p class="petit">${e.rs.partieFinie ? "Partie terminée. Le cambrioleur peut lancer la revanche." : "Le cambrioleur lance la manche suivante."}</p>`);
+          c.querySelector("h2").textContent = e.rs.partieFinie ? (gagne ? "🛡️ Tu remportes la partie !" : "🦝 Le Raton Masqué l'emporte…") : gagne ? "🛡️ Manche gagnée !" : "Manche perdue…";
+          c.querySelector("#raison-g").textContent = e.rs.raison;
+          f.replaceChildren(c);
+          vibrer(gagne ? [100, 50, 100, 50, 300] : 400);
+          if (gagne) melodie([523, 659, 784, 1047]); else melodie([392, 330, 262], 0.16, "sawtooth");
+        }
+      }
+
+      function boucleGardien(tms) {
+        requestAnimationFrame(boucleGardien);
+        if (!G || !G.e) return;
+        const t = tms / 1000, e = G.e, W = tg.width, H = tg.height;
+        // Lissage des positions des Veilleurs entre deux messages
+        e.r.forEach((r, i) => {
+          const a = G.robots[i];
+          a.x += (r[0] - a.x) * 0.25; a.y += (r[1] - a.y) * 0.25; a.ang += ecartAngle(a.ang, r[2]) * 0.3;
+        });
+        portes.forEach((p, i) => (p.verrou = e.p[i] || 0)); // pour que les cônes tiennent compte des portes
+
+        gctx.setTransform(1, 0, 0, 1, 0, 0);
+        gctx.fillStyle = "#070d1a"; gctx.fillRect(0, 0, W, H);
+        const m = new DOMMatrix().scale(gdpr).multiply(matrice);
+        gctx.setTransform(m);
+        gctx.drawImage(planDessine, 0, 0, LARG, HAUT);
+
+        // Portes
+        portes.forEach((p, i) => {
+          const v = e.p[i];
+          if (v > 0) {
+            gctx.fillStyle = "#e63946"; gctx.fillRect(p.x + 0.1, p.y + 0.1, 0.8, 0.8);
+            gctx.fillStyle = "#fff"; gctx.font = "bold 0.5px Inter"; gctx.textAlign = "center"; gctx.fillText(Math.ceil(v), p.x + 0.5, p.y + 0.68);
+          } else { gctx.strokeStyle = "rgba(245,196,81,0.8)"; gctx.lineWidth = 0.08; gctx.strokeRect(p.x + 0.15, p.y + 0.15, 0.7, 0.7); }
+        });
+        // Coffres
+        coffres.forEach((c, i) => {
+          const ouvert = e.co[i];
+          gctx.fillStyle = ouvert ? "#2a1418" : "#1d3a5e"; gctx.fillRect(c.x + 0.05, c.y + 0.05, 0.9, 0.9);
+          gctx.strokeStyle = i === e.vr ? "#f5c451" : "#5cc8ff"; gctx.lineWidth = 0.08; gctx.strokeRect(c.x + 0.05, c.y + 0.05, 0.9, 0.9);
+          gctx.font = "0.62px Inter"; gctx.textAlign = "center"; gctx.fillStyle = "#fff";
+          gctx.fillText(ouvert ? (i === e.vr ? "💔" : "✖") : i === e.vr ? "⭐" : "?", c.x + 0.5, c.y + 0.72);
+        });
+        // Pièges
+        e.pg.forEach((p) => { gctx.fillStyle = "rgba(178,60,255,0.85)"; gctx.beginPath(); gctx.arc(p[0], p[1], 0.28, 0, 7); gctx.fill(); });
+        // Fumées
+        e.f.forEach((f) => { gctx.fillStyle = "rgba(200,205,220,0.35)"; gctx.beginPath(); gctx.arc(f[0], f[1], f[2], 0, 7); gctx.fill(); });
+        // Caméras
+        CAMERAS.forEach((c, i) => {
+          const [ang, voit] = e.c[i];
+          cone(gctx, c.x, c.y, ang, CAM_ANGLE, CAM_PORTEE, voit ? "rgba(230,57,70,0.5)" : "rgba(127,227,255,0.16)");
+          gctx.fillStyle = voit ? "#ff3b4a" : "#7fe3ff"; gctx.beginPath(); gctx.arc(c.x, c.y, 0.22, 0, 7); gctx.fill();
+          gctx.fillStyle = "#081226"; gctx.font = "bold 0.3px Inter"; gctx.textAlign = "center"; gctx.fillText(i + 1, c.x, c.y + 0.11);
+        });
+        // Cibles d'envoi
+        G.cibles = G.cibles.filter((c) => t - c.t < 3);
+        G.cibles.forEach((c) => { gctx.strokeStyle = `rgba(61,220,151,${1 - (t - c.t) / 3})`; gctx.lineWidth = 0.08; gctx.beginPath(); gctx.arc(c.x, c.y, 0.4 + (t - c.t) * 0.2, 0, 7); gctx.stroke(); });
+        // Veilleurs
+        G.robots.forEach((r, i) => dessinerRobot(gctx, r.x, r.y, r.ang, e.r[i][3], e.r[i][4], t, true));
+        // Ondes (bruit, glu, pulsation du Cœur)
+        G.ondes = G.ondes.filter((o) => t - o.t < 1.6);
+        G.ondes.forEach((o) => {
+          const k = (t - o.t) / 1.6;
+          gctx.strokeStyle = `rgba(${o.c},${1 - k})`; gctx.lineWidth = 0.1;
+          gctx.beginPath(); gctx.arc(o.x, o.y, (o.grand ? 2.6 : 1.3) * k + 0.2, 0, 7); gctx.stroke();
+        });
+        // Dernière position connue
+        if (e.dv && !e.v && e.dv[2] < 12) {
+          gctx.globalAlpha = Math.max(0.15, 1 - e.dv[2] / 12);
+          gctx.strokeStyle = "#e63946"; gctx.setLineDash([0.15, 0.12]); gctx.lineWidth = 0.08;
+          gctx.beginPath(); gctx.arc(e.dv[0], e.dv[1], 0.4, 0, 7); gctx.stroke(); gctx.setLineDash([]);
+          gctx.fillStyle = "#ffb3b9"; gctx.font = "600 0.36px Inter"; gctx.textAlign = "center";
+          gctx.fillText(`vu il y a ${Math.round(e.dv[2])} s`, e.dv[0], e.dv[1] - 0.6);
+          gctx.globalAlpha = 1;
+        }
+        // L'intrus, quand il est filmé
+        if (e.v) {
+          const p = 0.35 + 0.12 * Math.sin(t * 10);
+          gctx.fillStyle = "rgba(230,57,70,0.3)"; gctx.beginPath(); gctx.arc(e.v[0], e.v[1], p + 0.4, 0, 7); gctx.fill();
+          gctx.fillStyle = "#e63946"; gctx.beginPath(); gctx.arc(e.v[0], e.v[1], 0.3, 0, 7); gctx.fill();
+          gctx.fillStyle = "#fff"; gctx.font = "0.4px Inter"; gctx.textAlign = "center"; gctx.fillText("🦝", e.v[0], e.v[1] + 0.14);
+        }
+
+        // Barre du haut
+        el("chrono-g").textContent = formatTemps(e.t);
+        el("chrono-g").classList.toggle("urgent", e.t < 30);
+        el("jauge-energie").style.width = (e.en / ENERGIE_MAX) * 100 + "%";
+        el("energie-txt").textContent = e.en;
+        el("score-g").textContent = `🦝 ${e.sc.v} · ${e.sc.g} 🛡️`;
+        document.querySelectorAll(".outil").forEach((b) => b.classList.toggle("trop-cher", e.en < COUT[b.dataset.outil]));
+        if (e.ph === "decompte" && el("attente-g")) el("attente-g").textContent = `C'est parti dans ${Math.max(1, Math.ceil(e.dc))}…`;
+      }
+
+      tg.addEventListener("pointerdown", (ev) => {
+        if (!G || !G.e || G.e.ph !== "jeu") return;
+        const rect = tg.getBoundingClientRect();
+        const p = matrice.inverse().transformPoint(new DOMPoint(ev.clientX - rect.left, ev.clientY - rect.top));
+        if (p.x < 0 || p.y < 0 || p.x >= LARG || p.y >= HAUT) return;
+        lien.envoyer({ type: "ordre", outil, x: p.x, y: p.y });
+        son(1300, 0.05, "square", 0.04);
+        vibrer(15);
+      });
+      document.querySelectorAll(".outil").forEach((b) =>
+        b.addEventListener("click", () => {
+          outil = b.dataset.outil;
+          document.querySelectorAll(".outil").forEach((x) => x.classList.toggle("actif", x === b));
+          son(900, 0.04, "square", 0.04);
+        })
+      );
+
+      /* =====================================================================
+         6. L'ACCUEIL : choisir son rôle, créer ou rejoindre la partie
+         ===================================================================== */
+      function afficherCode() {
+        el("code-affiche").textContent = codePartie;
+        const url = location.href.split("#")[0] + "#gardien=" + codePartie;
+        const zone = el("qr");
+        zone.replaceChildren();
+        if (typeof qrcode === "function") {
+          const qr = qrcode(0, "M"); qr.addData(url); qr.make();
+          const img = new Image(); img.src = qr.createDataURL(6, 2); img.alt = "QR code pour rejoindre en Gardien";
+          zone.append(img);
+        }
+      }
+
+      function statutVoleur(etat, texte) {
+        el("pastille-voleur").className = "pastille " + (etat || "");
+        el("statut-voleur").textContent = texte;
+      }
+
+      function creerPartie(modeTest) {
+        codePartie = nouveauCode();
+        afficherCode();
+        el("voleur-choix").classList.add("cache");
+        el("voleur-attente").classList.remove("cache");
+        statutVoleur("", "Ouverture de la ligne…");
+        lien.recevoir = recevoirCoteVoleur;
+        lien.changement = (etat) => {
+          if (etat === "attente") statutVoleur("", lien.mode === "test" ? "Mode test : ouvre le Gardien dans un autre onglet." : "Ligne ouverte. En attente du Gardien…");
+          else if (etat === "erreur") statutVoleur("ko", "Le service de mise en relation ne répond pas. Tu peux jouer en solo, ou utiliser le mode test.");
+          else if (etat === "perdu") { gardienPresent = false; if (S) bandeau("Le Gardien s'est déconnecté", "Les Veilleurs prennent le relais", 2500); else statutVoleur("ko", "Le Gardien s'est déconnecté."); }
+        };
+        ouvrirLigne(codePartie, modeTest);
+      }
+
+      function recevoirCoteVoleur(m) {
+        if (m.type === "bonjour") {
+          gardienPresent = true;
+          if (S) { bandeau("Le Gardien est en ligne", "", 1800); envoyerEtat(true); return; }
+          statutVoleur("ok", "Gardien connecté ! Prêt pour le casse.");
+          const b = el("btn-lancer");
+          b.disabled = false; b.textContent = "Lancer la partie";
+          son(880, 0.12, "triangle", 0.1);
+        } else if (m.type === "ordre") ordreGardien(m);
+        else if (m.type === "ping") lien.envoyer({ type: "pong", t: m.t });
+      }
+
+      function statutGardien(etat, texte) {
+        el("ligne-statut-gardien").classList.remove("cache");
+        el("pastille-gardien").className = "pastille " + (etat || "");
+        el("statut-gardien").textContent = texte;
+      }
+
+      function rejoindre(code, modeTest) {
+        code = (code || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+        if (code.length !== 5) { statutGardien("ko", "Le code fait 5 caractères."); return; }
+        statutGardien("", "Connexion directe à l'ordinateur…");
+        lien.recevoir = recevoirCoteGardien;
+        lien.changement = (etat) => {
+          const msg = {
+            introuvable: "Code introuvable. Vérifie-le, et que la partie est bien ouverte sur l'ordinateur.",
+            bloque: "La liaison directe n'arrive pas à s'établir. Essaie avec les deux appareils sur le même wifi.",
+            erreur: "Le service de mise en relation ne répond pas. Réessaie dans un instant.",
+            perdu: "Liaison perdue avec l'ordinateur.",
+          }[etat];
+          if (G) toast(msg, "rouge"); else statutGardien("ko", msg);
+        };
+        rejoindreLigne(code, modeTest);
+      }
+
+      el("btn-creer").addEventListener("click", () => creerPartie(false));
+      el("btn-solo").addEventListener("click", () => { lien.fermer(); lien.mode = "solo"; demarrerVoleur(); });
+      el("btn-solo-2").addEventListener("click", () => { gardienPresent = false; demarrerVoleur(); });
+      el("btn-lancer").addEventListener("click", demarrerVoleur);
+      el("lien-test").addEventListener("click", (e) => {
+        e.preventDefault();
+        if (lien.mode !== "test") creerPartie(true);
+        window.open(location.href.split("#")[0] + "#gardien=" + codePartie + "&test=1", "_blank");
+      });
+      el("btn-rejoindre").addEventListener("click", () => rejoindre(el("champ-code").value, false));
+      el("champ-code").addEventListener("keydown", (e) => { if (e.key === "Enter") rejoindre(el("champ-code").value, false); });
+
+      // Arrivée par le QR code : #gardien=CODE
+      const params = new URLSearchParams(location.hash.slice(1));
+      if (params.get("gardien")) {
+        el("champ-code").value = params.get("gardien");
+        el("carte-gardien").classList.add("suggere");
+        rejoindre(params.get("gardien"), params.get("test") === "1");
+      } else if (matchMedia("(pointer: coarse)").matches) {
+        el("carte-gardien").classList.add("suggere");
+      } else el("carte-voleur").classList.add("suggere");
+
+      window.casse = { get S() { return S; }, get G() { return G; }, get M() { return matrice; }, touches };
+    </script>
+  </body>
+</html>
