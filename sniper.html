@@ -1,0 +1,2633 @@
+<!DOCTYPE html>
+<!--
+  OPÉRATION FLOCON : un jeu de tir de précision en 3D
+
+  Les Chapardeurs, des robots voleurs de cadeaux, ont envahi le village de
+  Val-Givre. Depuis la crête qui domine la vallée, tu dois les arrêter un par
+  un avec ton fusil à lunette avant qu'ils ne s'enfuient avec les cadeaux.
+
+  Ce qui rend ce jeu plus « poussé » que les précédents :
+    - Vraie 3D dans le navigateur grâce à la bibliothèque Three.js (WebGL,
+      c'est la carte graphique qui dessine). Le fichier est dans js/three.min.js.
+    - Le paysage est généré par le code : relief calculé avec du « bruit »
+      mathématique, 3 000 sapins dessinés en une seule fois (instanciation),
+      ombres en temps réel, brouillard, neige qui tombe avec le vent.
+    - Balistique : la balle n'arrive pas instantanément. Elle met du temps,
+      elle tombe avec la gravité et le vent la pousse sur le côté. Il faut
+      viser plus haut quand c'est loin, et à côté quand il y a du vent.
+      Les petits points de la lunette (les « mils ») servent à ça :
+      1 mil = 1 mètre à 1 000 mètres.
+    - Caméra balle : sur certains beaux tirs, le temps ralentit et la caméra
+      suit la balle jusqu'à la cible.
+    - Respiration : la lunette bouge un peu. Retiens ton souffle pour stabiliser,
+      mais pas trop longtemps !
+    - Sons fabriqués par le code (Web Audio), aucun fichier son.
+
+  Commandes :
+    Ordinateur : souris pour viser, clic gauche pour tirer, clic droit pour la
+    lunette, molette pour le zoom, Maj (Shift) pour retenir son souffle,
+    Échap pour la pause.
+    Téléphone : glisser le doigt pour viser, boutons à l'écran.
+-->
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+    <meta http-equiv="Pragma" content="no-cache" />
+    <meta http-equiv="Expires" content="0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Bac à sable · Opération Flocon</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&display=swap"
+      rel="stylesheet"
+    />
+
+    <style>
+      /* ====== LES COULEURS : les mêmes que sur le reste du site ====== */
+      :root {
+        --accent: #e63946;
+        --accent-doux: #fde8ea;
+        --fond: #fbf8f6;
+        --carte: #ffffff;
+        --texte: #1d1d1f;
+        --texte-doux: #6b6b70;
+        --bordure: #ece7e3;
+        --or: #f5a524;
+        --vert: #16a34a;
+      }
+
+      * {
+        box-sizing: border-box;
+        -webkit-tap-highlight-color: transparent;
+      }
+
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: #0e1420;
+        font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+        color: #fff;
+        user-select: none;
+        -webkit-user-select: none;
+        touch-action: none;
+      }
+
+      /* La scène 3D et le calque de la lunette prennent tout l'écran */
+      #scene,
+      #calque {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+      #calque {
+        pointer-events: none;
+      }
+
+      /* ====== HUD : les infos affichées pendant la partie ====== */
+      .hud {
+        position: fixed;
+        pointer-events: none;
+        font-weight: 600;
+        text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+      }
+      .cache {
+        display: none !important;
+      }
+
+      #hud-haut-gauche {
+        top: 14px;
+        left: 16px;
+      }
+      #hud-haut-droite {
+        top: 14px;
+        right: 16px;
+        text-align: right;
+      }
+      .hud .titre-mission {
+        font-size: 13px;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        opacity: 0.85;
+      }
+      .hud .gros {
+        font-size: 26px;
+        font-weight: 800;
+      }
+      .pastille {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        background: rgba(10, 14, 24, 0.55);
+        backdrop-filter: blur(6px);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        border-radius: 999px;
+        padding: 6px 12px;
+        margin-top: 6px;
+        font-size: 14px;
+      }
+      .balles {
+        letter-spacing: 2px;
+      }
+
+      /* Indicateur de vent, en bas à gauche */
+      #vent {
+        left: 16px;
+        bottom: 16px;
+        width: 92px;
+        text-align: center;
+        background: rgba(10, 14, 24, 0.55);
+        backdrop-filter: blur(6px);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        border-radius: 16px;
+        padding: 10px 8px 8px;
+      }
+      #vent .boussole {
+        width: 54px;
+        height: 54px;
+        margin: 0 auto 4px;
+        border-radius: 50%;
+        border: 2px solid rgba(255, 255, 255, 0.35);
+        position: relative;
+      }
+      #vent .fleche {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 0;
+        height: 0;
+        transform-origin: 0 0;
+      }
+      #vent .fleche::before {
+        content: "";
+        position: absolute;
+        left: -3px;
+        top: -20px;
+        width: 6px;
+        height: 30px;
+        background: #fff;
+        border-radius: 3px;
+      }
+      #vent .fleche::after {
+        content: "";
+        position: absolute;
+        left: -9px;
+        top: -26px;
+        border-left: 9px solid transparent;
+        border-right: 9px solid transparent;
+        border-bottom: 12px solid var(--accent);
+      }
+      #vent .valeur {
+        font-size: 15px;
+        font-weight: 800;
+      }
+      #vent .legende {
+        font-size: 10px;
+        opacity: 0.7;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+      }
+
+      /* Jauge de souffle, en bas au centre */
+      #souffle {
+        left: 50%;
+        bottom: 22px;
+        transform: translateX(-50%);
+        width: 180px;
+        text-align: center;
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+      }
+      #souffle .barre {
+        height: 6px;
+        border-radius: 3px;
+        background: rgba(255, 255, 255, 0.2);
+        overflow: hidden;
+        margin-top: 4px;
+      }
+      #souffle .rempli {
+        height: 100%;
+        width: 100%;
+        background: #7dd3fc;
+        transition: background 0.2s;
+      }
+      #souffle.essouffle .rempli {
+        background: var(--accent);
+      }
+
+      /* Petit point de visée quand on n'est pas dans la lunette */
+      #viseur {
+        left: 50%;
+        top: 50%;
+        width: 6px;
+        height: 6px;
+        margin: -3px 0 0 -3px;
+        border-radius: 50%;
+        background: #fff;
+        box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.35);
+      }
+
+      /* Messages qui apparaissent (« Tir à la tête ! +250 ») */
+      #messages {
+        top: 22%;
+        left: 50%;
+        transform: translateX(-50%);
+        text-align: center;
+        width: 90%;
+      }
+      .message {
+        font-size: 22px;
+        font-weight: 800;
+        animation: monte 2.2s ease-out forwards;
+      }
+      .message.petit {
+        font-size: 15px;
+        font-weight: 600;
+      }
+      .message.rouge {
+        color: #ff8a93;
+      }
+      .message.or {
+        color: #ffd27a;
+      }
+      @keyframes monte {
+        0% {
+          opacity: 0;
+          transform: translateY(10px) scale(0.9);
+        }
+        10% {
+          opacity: 1;
+          transform: translateY(0) scale(1);
+        }
+        75% {
+          opacity: 1;
+        }
+        100% {
+          opacity: 0;
+          transform: translateY(-24px);
+        }
+      }
+
+      /* Bandes noires de la caméra balle */
+      .bande {
+        position: fixed;
+        left: 0;
+        right: 0;
+        height: 11vh;
+        background: #000;
+        pointer-events: none;
+        transition: transform 0.35s;
+      }
+      #bande-haut {
+        top: 0;
+        transform: translateY(-100%);
+      }
+      #bande-bas {
+        bottom: 0;
+        transform: translateY(100%);
+      }
+      body.camera-balle #bande-haut,
+      body.camera-balle #bande-bas {
+        transform: none;
+      }
+      #label-balle {
+        bottom: 3.5vh;
+        left: 50%;
+        transform: translateX(-50%);
+        font-size: 13px;
+        letter-spacing: 0.25em;
+        text-transform: uppercase;
+        color: #ffd27a;
+      }
+
+      /* ====== BOUTONS TACTILES (téléphone) ====== */
+      #tactile {
+        position: fixed;
+        right: 14px;
+        bottom: 14px;
+        display: grid;
+        grid-template-columns: auto auto;
+        gap: 10px;
+        align-items: end;
+      }
+      .btn-tactile {
+        width: 66px;
+        height: 66px;
+        border-radius: 50%;
+        border: 2px solid rgba(255, 255, 255, 0.35);
+        background: rgba(10, 14, 24, 0.5);
+        backdrop-filter: blur(6px);
+        color: #fff;
+        font: 700 12px "Inter", sans-serif;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-direction: column;
+        gap: 2px;
+        touch-action: none;
+      }
+      .btn-tactile span {
+        font-size: 20px;
+      }
+      .btn-tactile.actif {
+        background: rgba(255, 255, 255, 0.25);
+      }
+      #btn-tir {
+        width: 86px;
+        height: 86px;
+        background: rgba(230, 57, 70, 0.75);
+        border-color: rgba(255, 255, 255, 0.6);
+        font-size: 14px;
+      }
+      #btn-pause {
+        position: fixed;
+        top: 14px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 44px;
+        height: 44px;
+        font-size: 16px;
+      }
+
+      /* ====== ÉCRANS (menu, pause, fin) : cartes blanches comme sur le site ====== */
+      .ecran {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 18px;
+        background: radial-gradient(ellipse at top, rgba(20, 30, 55, 0.55), rgba(8, 10, 18, 0.85));
+        backdrop-filter: blur(3px);
+        overflow-y: auto;
+      }
+      .carte {
+        background: var(--carte);
+        color: var(--texte);
+        border-radius: 24px;
+        padding: 28px;
+        max-width: 760px;
+        width: 100%;
+        box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45);
+        max-height: calc(100vh - 36px);
+        overflow-y: auto;
+      }
+      .carte h1 {
+        margin: 0 0 6px;
+        font-size: 34px;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+      }
+      .carte h1 .rouge {
+        color: var(--accent);
+      }
+      .carte h2 {
+        margin: 0 0 6px;
+        font-size: 26px;
+      }
+      .carte p {
+        color: var(--texte-doux);
+        line-height: 1.55;
+        margin: 0 0 16px;
+      }
+      .etiquette {
+        display: inline-block;
+        background: var(--accent-doux);
+        color: var(--accent);
+        font-weight: 700;
+        font-size: 12px;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        padding: 5px 12px;
+        border-radius: 999px;
+        margin-bottom: 12px;
+      }
+      .missions {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+        gap: 12px;
+        margin: 18px 0;
+      }
+      .mission {
+        text-align: left;
+        border: 1.5px solid var(--bordure);
+        background: var(--fond);
+        border-radius: 16px;
+        padding: 14px;
+        cursor: pointer;
+        font: inherit;
+        color: inherit;
+        transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s;
+      }
+      .mission:hover {
+        transform: translateY(-2px);
+        border-color: var(--accent);
+        box-shadow: 0 8px 20px rgba(230, 57, 70, 0.12);
+      }
+      .mission .num {
+        font-size: 12px;
+        font-weight: 700;
+        color: var(--accent);
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+      }
+      .mission .nom {
+        font-weight: 800;
+        font-size: 16px;
+        margin: 2px 0 6px;
+      }
+      .mission .details {
+        font-size: 13px;
+        color: var(--texte-doux);
+        line-height: 1.45;
+      }
+      .mission .etoiles {
+        margin-top: 8px;
+        font-size: 16px;
+        letter-spacing: 2px;
+        color: #d6d0cb;
+      }
+      .mission .etoiles b {
+        color: var(--or);
+        font-weight: 400;
+      }
+      .mission .record {
+        font-size: 12px;
+        color: var(--texte-doux);
+        float: right;
+        margin-top: 4px;
+      }
+      .options {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px 20px;
+        margin-bottom: 16px;
+        font-size: 14px;
+      }
+      .options label {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        cursor: pointer;
+      }
+      .options input {
+        accent-color: var(--accent);
+        width: 18px;
+        height: 18px;
+      }
+      .commandes {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+        font-size: 13px;
+        color: var(--texte-doux);
+        background: var(--fond);
+        border-radius: 14px;
+        padding: 14px;
+        line-height: 1.6;
+      }
+      .commandes b {
+        color: var(--texte);
+      }
+      kbd {
+        font: 600 11px "Inter", sans-serif;
+        border: 1px solid var(--bordure);
+        border-bottom-width: 2px;
+        background: #fff;
+        border-radius: 5px;
+        padding: 1px 6px;
+        color: var(--texte);
+      }
+      .boutons {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+        margin-top: 18px;
+      }
+      .bouton {
+        border: none;
+        border-radius: 999px;
+        padding: 13px 22px;
+        font: 700 15px "Inter", sans-serif;
+        cursor: pointer;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+      }
+      .bouton-plein {
+        background: var(--accent);
+        color: #fff;
+      }
+      .bouton-vide {
+        background: var(--fond);
+        color: var(--texte);
+        border: 1.5px solid var(--bordure);
+      }
+      .stats {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+        gap: 10px;
+        margin: 16px 0 4px;
+      }
+      .stat {
+        background: var(--fond);
+        border-radius: 14px;
+        padding: 12px;
+      }
+      .stat .v {
+        font-size: 22px;
+        font-weight: 800;
+      }
+      .stat .l {
+        font-size: 12px;
+        color: var(--texte-doux);
+      }
+      .grandes-etoiles {
+        font-size: 40px;
+        letter-spacing: 6px;
+        color: #e4dfdb;
+        margin: 6px 0;
+      }
+      .grandes-etoiles b {
+        color: var(--or);
+        font-weight: 400;
+      }
+      .retour {
+        color: var(--texte-doux);
+        font-size: 14px;
+        text-decoration: none;
+        display: inline-block;
+        margin-bottom: 10px;
+      }
+
+      @media (max-width: 600px) {
+        .carte {
+          padding: 20px;
+          border-radius: 20px;
+        }
+        .carte h1 {
+          font-size: 27px;
+        }
+        .commandes {
+          grid-template-columns: 1fr;
+        }
+        .hud .gros {
+          font-size: 20px;
+        }
+        #vent {
+          bottom: auto;
+          top: 92px;
+          left: 12px;
+          width: 78px;
+          padding: 8px 6px 6px;
+        }
+        #vent .boussole {
+          width: 42px;
+          height: 42px;
+        }
+        #souffle {
+          bottom: auto;
+          top: 70px;
+          width: 140px;
+        }
+      }
+    </style>
+
+    <!-- Dit au navigateur où trouver Three.js quand le code écrit « import ... from 'three' » -->
+    <script type="importmap">
+      { "imports": { "three": "./js/three.min.js" } }
+    </script>
+  </head>
+
+  <body>
+    <canvas id="scene"></canvas>
+    <canvas id="calque"></canvas>
+
+    <!-- HUD -->
+    <div id="hud" class="cache">
+      <div id="hud-haut-gauche" class="hud">
+        <div class="titre-mission" id="hud-mission">Mission</div>
+        <div class="pastille">🤖 <span id="hud-cibles">0 / 0</span></div>
+        <div class="pastille">⭐ <span id="hud-score">0</span></div>
+      </div>
+      <div id="hud-haut-droite" class="hud">
+        <div class="gros" id="hud-temps">2:00</div>
+        <div class="pastille balles" id="hud-balles"></div>
+        <div class="pastille cache" id="hud-aide">🎯 Aide activée</div>
+      </div>
+      <div id="vent" class="hud">
+        <div class="boussole"><div class="fleche" id="vent-fleche"></div></div>
+        <div class="valeur" id="vent-valeur">0 m/s</div>
+        <div class="legende">Vent</div>
+      </div>
+      <div id="souffle" class="hud">
+        Souffle
+        <div class="barre"><div class="rempli" id="souffle-rempli"></div></div>
+      </div>
+      <div id="viseur" class="hud"></div>
+      <div id="messages" class="hud"></div>
+      <div id="bande-haut" class="bande"></div>
+      <div id="bande-bas" class="bande"></div>
+      <div id="label-balle" class="hud cache">● Caméra balle</div>
+    </div>
+
+    <!-- Boutons pour le téléphone -->
+    <div id="tactile" class="cache">
+      <button class="btn-tactile" id="btn-souffle"><span>🫁</span>Souffle</button>
+      <button class="btn-tactile" id="btn-zoom"><span>🔍</span>Zoom</button>
+      <button class="btn-tactile" id="btn-lunette"><span>🔭</span>Lunette</button>
+      <button class="btn-tactile" id="btn-tir">TIR</button>
+    </div>
+    <button class="btn-tactile cache" id="btn-pause">❚❚</button>
+
+    <!-- ====== ÉCRAN D'ACCUEIL ====== -->
+    <div class="ecran" id="ecran-menu">
+      <div class="carte">
+        <a class="retour" href="index.html">← Retour au site</a><br />
+        <div class="etiquette">Jeu 3D · Tir de précision</div>
+        <h1>Opération <span class="rouge">Flocon</span> ❄️</h1>
+        <p>
+          Les Chapardeurs, des robots voleurs de cadeaux, ont envahi le village de Val-Givre.
+          Depuis la crête qui domine la vallée, toi seul peux les arrêter. Attention : la balle
+          tombe avec la distance et le vent la pousse. Et si tu rates, ils s'enfuient !
+        </p>
+        <div class="missions" id="liste-missions"></div>
+        <div class="options">
+          <label><input type="checkbox" id="opt-camera" checked /> Caméra balle</label>
+          <label><input type="checkbox" id="opt-aide" /> Aide à la visée (point d'impact affiché, score ÷ 2)</label>
+        </div>
+        <div class="commandes">
+          <div>
+            <b>💻 Ordinateur</b><br />
+            Souris : viser · <kbd>Clic gauche</kbd> tirer<br />
+            <kbd>Clic droit</kbd> lunette · <kbd>Molette</kbd> zoom<br />
+            <kbd>Maj</kbd> retenir son souffle · <kbd>Échap</kbd> pause
+          </div>
+          <div>
+            <b>📱 Téléphone</b><br />
+            Glisse le doigt pour viser<br />
+            Boutons <b>Lunette</b>, <b>Zoom</b>, <b>Souffle</b> et <b>Tir</b><br />
+            Tourne le téléphone à l'horizontale 🔄
+          </div>
+          <div style="grid-column: 1 / -1">
+            <b>🎯 Astuce de tireur</b> : les petits points sous la croix sont des <b>mils</b>.
+            1 mil = 1 m à 1 000 m. Le fusil est réglé à 100 m : au-delà, vise un peu plus haut
+            (environ 1 mil à 300 m, 2 mils à 400 m, 4 mils à 600 m) et décale-toi face au vent.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ====== PAUSE ====== -->
+    <div class="ecran cache" id="ecran-pause">
+      <div class="carte" style="max-width: 420px; text-align: center">
+        <h2>Pause</h2>
+        <p>Respire un bon coup, les Chapardeurs t'attendent.</p>
+        <div class="boutons" style="justify-content: center">
+          <button class="bouton bouton-plein" id="btn-reprendre">Reprendre</button>
+          <button class="bouton bouton-vide" id="btn-recommencer">Recommencer</button>
+          <button class="bouton bouton-vide" id="btn-menu-pause">Menu</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ====== FIN DE MISSION ====== -->
+    <div class="ecran cache" id="ecran-fin">
+      <div class="carte" style="max-width: 560px; text-align: center">
+        <div class="etiquette" id="fin-etiquette">Mission</div>
+        <h2 id="fin-titre">Mission réussie !</h2>
+        <p id="fin-texte"></p>
+        <div class="grandes-etoiles" id="fin-etoiles"></div>
+        <div class="stats" id="fin-stats"></div>
+        <div class="boutons" style="justify-content: center">
+          <button class="bouton bouton-plein" id="btn-suivante">Mission suivante</button>
+          <button class="bouton bouton-vide" id="btn-rejouer">Rejouer</button>
+          <button class="bouton bouton-vide" id="btn-menu-fin">Menu</button>
+        </div>
+      </div>
+    </div>
+
+    <script type="module">
+      import * as THREE from "three";
+
+      /* =====================================================================
+         1. PETITS OUTILS MATHÉMATIQUES
+         ===================================================================== */
+      const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+      const lerp = (a, b, t) => a + (b - a) * t;
+      const smoothstep = (a, b, x) => {
+        const t = clamp((x - a) / (b - a), 0, 1);
+        return t * t * (3 - 2 * t);
+      };
+      const hasard = (a, b) => a + Math.random() * (b - a);
+
+      // Générateur de hasard « reproductible » : même graine = même paysage à chaque fois
+      function creerHasard(graine) {
+        let s = graine >>> 0;
+        return () => {
+          s = (s + 0x6d2b79f5) >>> 0;
+          let t = s;
+          t = Math.imul(t ^ (t >>> 15), t | 1);
+          t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      // Le « bruit » : des valeurs aléatoires mais douces, pour faire du relief naturel
+      function hash2(ix, iz) {
+        let h = (Math.imul(ix, 374761393) + Math.imul(iz, 668265263)) | 0;
+        h = Math.imul(h ^ (h >>> 13), 1274126177);
+        h ^= h >>> 16;
+        return (h >>> 0) / 4294967296;
+      }
+      function bruit(x, z) {
+        const ix = Math.floor(x),
+          iz = Math.floor(z);
+        const fx = x - ix,
+          fz = z - iz;
+        const ux = fx * fx * (3 - 2 * fx),
+          uz = fz * fz * (3 - 2 * fz);
+        const a = hash2(ix, iz),
+          b = hash2(ix + 1, iz),
+          c = hash2(ix, iz + 1),
+          d = hash2(ix + 1, iz + 1);
+        return lerp(lerp(a, b, ux), lerp(c, d, ux), uz) * 2 - 1;
+      }
+      function fbm(x, z, octaves) {
+        let somme = 0,
+          amp = 1,
+          freq = 1,
+          norme = 0;
+        for (let i = 0; i < octaves; i++) {
+          somme += amp * bruit(x * freq, z * freq);
+          norme += amp;
+          amp *= 0.5;
+          freq *= 2.03;
+        }
+        return somme / norme;
+      }
+
+      /* =====================================================================
+         2. LE PAYSAGE : hauteur du sol en chaque point (x, z)
+            Le joueur est en (0, 0) sur la crête et regarde vers les z négatifs.
+            « d » = distance devant le joueur.
+         ===================================================================== */
+      const VILLAGE = { x: 0, d: 290 };
+
+      function hauteur(x, z) {
+        const d = -z;
+        const ax = Math.abs(x);
+        let h = 0;
+        // La crête où se trouve le joueur, puis une falaise qui descend vers la vallée
+        h += 72 * (1 - smoothstep(2, 42, d));
+        // Les flancs de la vallée remontent sur les côtés
+        h += Math.pow(Math.max(0, ax - 150) / 100, 1.7) * 42;
+        // Les montagnes du fond
+        h += Math.pow(smoothstep(520, 950, d), 1.5) * 300;
+        // Le relief : faible dans la vallée, fort sur les montagnes
+        const rugueux = clamp((ax - 130) / 160 + smoothstep(560, 760, d) + 0, 0.12, 1);
+        h += fbm(x * 0.0065 + 11, z * 0.0065 - 7, 5) * 26 * rugueux;
+        // Petites bosses de neige partout
+        h += bruit(x * 0.05, z * 0.05) * 0.6;
+        return h;
+      }
+
+      /* =====================================================================
+         3. MISE EN PLACE DE LA 3D (moteur de rendu, caméra, lumières)
+         ===================================================================== */
+      const estMobile = matchMedia("(pointer: coarse)").matches;
+      const canvas = document.getElementById("scene");
+      const renderer = new THREE.WebGLRenderer({ canvas, antialias: !estMobile, powerPreference: "high-performance" });
+      renderer.setPixelRatio(Math.min(devicePixelRatio, estMobile ? 1.5 : 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.05;
+
+      const scene = new THREE.Scene();
+      const COULEUR_BRUME = new THREE.Color(0xe9d6cf);
+      scene.fog = new THREE.FogExp2(COULEUR_BRUME, 0.0011);
+
+      const FOV_NORMAL = 62;
+      const camera = new THREE.PerspectiveCamera(FOV_NORMAL, 1, 0.1, 4000);
+      camera.rotation.order = "YXZ";
+      scene.add(camera);
+
+      const POSITION_JOUEUR = new THREE.Vector3(0, hauteur(0, 0) + 1.25, 0);
+      camera.position.copy(POSITION_JOUEUR);
+
+      // Le soleil d'hiver, bas sur l'horizon, sur la gauche : longues ombres et lumière dorée
+      const SOLEIL_DIR = new THREE.Vector3(-0.55, 0.32, -0.77).normalize();
+      const soleil = new THREE.DirectionalLight(0xffd6ad, 2.6);
+      soleil.position.copy(SOLEIL_DIR).multiplyScalar(600).add(new THREE.Vector3(0, 0, -330));
+      soleil.target.position.set(0, 0, -330);
+      soleil.castShadow = true;
+      soleil.shadow.mapSize.set(estMobile ? 1024 : 2048, estMobile ? 1024 : 2048);
+      const sc = soleil.shadow.camera;
+      sc.left = -280;
+      sc.right = 280;
+      sc.top = 300;
+      sc.bottom = -300;
+      sc.near = 100;
+      sc.far = 1300;
+      soleil.shadow.bias = -0.0006;
+      soleil.shadow.normalBias = 0.6;
+      scene.add(soleil, soleil.target);
+      const ciel = new THREE.HemisphereLight(0xcfe0ff, 0x9a8d88, 1.1);
+      scene.add(ciel);
+
+      /* --- Le ciel : un grand dôme dégradé avec le halo du soleil --- */
+      const materielCiel = new THREE.ShaderMaterial({
+        side: THREE.BackSide,
+        depthWrite: false,
+        fog: false,
+        uniforms: {
+          haut: { value: new THREE.Color(0x4f74b3) },
+          horizon: { value: new THREE.Color(0xf4c9ad) },
+          soleilDir: { value: SOLEIL_DIR },
+          voile: { value: 0 },
+        },
+        vertexShader: `
+          varying vec3 vDir;
+          void main() {
+            vDir = normalize(position);
+            vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+            gl_Position = p.xyww;
+          }`,
+        fragmentShader: `
+          uniform vec3 haut; uniform vec3 horizon; uniform vec3 soleilDir; uniform float voile;
+          varying vec3 vDir;
+          void main() {
+            float h = clamp(vDir.y, 0.0, 1.0);
+            vec3 c = mix(horizon, haut, pow(h, 0.55));
+            float s = max(dot(normalize(vDir), soleilDir), 0.0);
+            c += vec3(1.0, 0.75, 0.5) * pow(s, 18.0) * 0.55 + vec3(1.0, 0.95, 0.85) * pow(s, 900.0) * 3.0;
+            c = mix(c, vec3(0.78, 0.8, 0.84), voile);
+            gl_FragColor = vec4(c, 1.0);
+          }`,
+      });
+      const domeCiel = new THREE.Mesh(new THREE.SphereGeometry(3000, 32, 16), materielCiel);
+      domeCiel.renderOrder = -1;
+      scene.add(domeCiel);
+
+      /* --- Le terrain : une grande grille déformée selon hauteur() --- */
+      function creerTerrain() {
+        const taille = 2600,
+          segments = estMobile ? 220 : 320;
+        const geo = new THREE.PlaneGeometry(taille, taille, segments, segments);
+        geo.rotateX(-Math.PI / 2);
+        geo.translate(0, 0, -900);
+        const pos = geo.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          pos.setY(i, hauteur(pos.getX(i), pos.getZ(i)));
+        }
+        geo.computeVertexNormals();
+        // Couleurs : neige sur le plat, roche sur les pentes raides
+        const couleurs = new Float32Array(pos.count * 3);
+        const neige = new THREE.Color(0xf3f6fb),
+          neigeOmbre = new THREE.Color(0xdfe6f2),
+          roche = new THREE.Color(0x6f6a70),
+          c = new THREE.Color();
+        const nrm = geo.attributes.normal;
+        for (let i = 0; i < pos.count; i++) {
+          const ny = nrm.getY(i);
+          const pente = smoothstep(0.86, 0.62, ny + bruit(pos.getX(i) * 0.08, pos.getZ(i) * 0.08) * 0.06);
+          c.copy(neige).lerp(neigeOmbre, clamp(bruit(pos.getX(i) * 0.02, pos.getZ(i) * 0.02) * 0.5 + 0.5, 0, 1) * 0.6);
+          c.lerp(roche, pente);
+          couleurs.set([c.r, c.g, c.b], i * 3);
+        }
+        geo.setAttribute("color", new THREE.BufferAttribute(couleurs, 3));
+        const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }));
+        mesh.receiveShadow = true;
+        scene.add(mesh);
+      }
+      creerTerrain();
+
+      /* --- Les sapins : 3 000 arbres dessinés en un seul appel (instanciation) --- */
+      function creerSapins() {
+        // Le profil d'un sapin à étages, qu'on fait tourner autour de son axe (« tour de potier »)
+        const profil = [
+          [0, 1],
+          [0.36, 0.7],
+          [0.2, 0.68],
+          [0.6, 0.42],
+          [0.36, 0.4],
+          [0.88, 0.1],
+          [0.12, 0.08],
+          [0.1, -0.06],
+          [0, -0.06],
+        ]
+          .reverse() // de bas en haut, pour que les faces soient dans le bon sens
+          .map(([r, y]) => new THREE.Vector2(r, y));
+        const geo = new THREE.LatheGeometry(profil, 8).toNonIndexed();
+        geo.computeVertexNormals();
+        const p = geo.attributes.position;
+        const cols = new Float32Array(p.count * 3);
+        const vert = new THREE.Color(0x1e4634),
+          blanc = new THREE.Color(0xf2f5fa),
+          tronc = new THREE.Color(0x4a3426),
+          c = new THREE.Color();
+        for (let i = 0; i < p.count; i++) {
+          // Le haut de chaque étage est enneigé, le bord reste vert : joli dégradé
+          const y = p.getY(i);
+          const r = Math.hypot(p.getX(i), p.getZ(i));
+          const hautEtage = y > 0.95 || (Math.abs(y - 0.68) < 0.005 && r < 0.25) || (Math.abs(y - 0.4) < 0.005 && r < 0.4);
+          if (y < 0.075) c.copy(tronc);
+          else if (hautEtage) c.copy(blanc);
+          else c.copy(vert);
+          cols.set([c.r, c.g, c.b], i * 3);
+        }
+        geo.setAttribute("color", new THREE.BufferAttribute(cols, 3));
+        const N = estMobile ? 1800 : 3200;
+        const arbres = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), N);
+        arbres.castShadow = true;
+        arbres.receiveShadow = true;
+        const rnd = creerHasard(42);
+        const m = new THREE.Matrix4(),
+          q = new THREE.Quaternion(),
+          s = new THREE.Vector3(),
+          v = new THREE.Vector3();
+        let k = 0,
+          essais = 0;
+        while (k < N && essais < N * 20) {
+          essais++;
+          const x = (rnd() * 2 - 1) * 1000;
+          const d = 40 + rnd() * 1050;
+          if (d < 90 && Math.abs(x) < 30) continue; // pas d'arbre juste devant le nez
+          // Le village et les zones de jeu restent dégagés (mais quelques arbres dedans)
+          const dv = Math.hypot(x - VILLAGE.x, d - VILLAGE.d);
+          if (dv < 150 && rnd() > 0.02) continue;
+          if (d > 80 && d < 230 && Math.abs(x) < 110 && rnd() > 0.15) continue;
+          // La pente du fond (missions 4 et 5) : quelques arbres seulement, pour voir les robots
+          if (d > 440 && d < 680 && x > -200 && x < 230 && rnd() > 0.1) continue;
+          // Bosquets : densité qui varie avec le bruit
+          if (bruit(x * 0.012, d * 0.012) < -0.15 && rnd() > 0.2) continue;
+          const y = hauteur(x, -d);
+          // Pas d'arbre sur les pentes trop raides
+          const pente = Math.abs(hauteur(x + 2, -d) - y) + Math.abs(hauteur(x, -d - 2) - y);
+          if (pente > 2.6) continue;
+          const t = 7 + rnd() * 9;
+          v.set(x, y - 0.3, -d);
+          q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rnd() * 6.28);
+          s.set(t * 0.42, t, t * 0.42);
+          m.compose(v, q, s);
+          arbres.setMatrixAt(k++, m);
+        }
+        arbres.count = k;
+        scene.add(arbres);
+      }
+      creerSapins();
+
+      /* --- Le village : maisons, grand sapin illuminé --- */
+      const MAISONS = []; // boîtes de collision pour les balles
+      function creerMaison(x, d, rotation, larg, prof, haut, couleurMur) {
+        const g = new THREE.Group();
+        const y = hauteur(x, -d);
+        g.position.set(x, y - 0.5, -d);
+        g.rotation.y = rotation;
+        const mur = new THREE.Mesh(
+          new THREE.BoxGeometry(larg, haut + 0.5, prof),
+          new THREE.MeshLambertMaterial({ color: couleurMur })
+        );
+        mur.position.y = (haut + 0.5) / 2;
+        mur.castShadow = mur.receiveShadow = true;
+        g.add(mur);
+        // Toit à deux pans, couvert de neige
+        const pente = 0.62;
+        const longPan = (larg / 2 + 0.6) / Math.cos(pente);
+        const matToit = new THREE.MeshLambertMaterial({ color: 0xf4f6fb });
+        for (const cote of [-1, 1]) {
+          const pan = new THREE.Mesh(new THREE.BoxGeometry(longPan, 0.35, prof + 1.2), matToit);
+          pan.position.set((cote * (larg / 2 + 0.6)) / 2, haut + 0.5 + Math.tan(pente) * (larg / 4 + 0.3), 0);
+          pan.rotation.z = -cote * pente;
+          pan.castShadow = pan.receiveShadow = true;
+          g.add(pan);
+        }
+        // Pignons (triangles) sous le toit
+        const forme = new THREE.Shape();
+        forme.moveTo(-larg / 2, 0);
+        forme.lineTo(larg / 2, 0);
+        forme.lineTo(0, Math.tan(pente) * (larg / 2));
+        forme.lineTo(-larg / 2, 0);
+        const pignonGeo = new THREE.ExtrudeGeometry(forme, { depth: prof, bevelEnabled: false });
+        const pignon = new THREE.Mesh(pignonGeo, new THREE.MeshLambertMaterial({ color: couleurMur }));
+        pignon.position.set(0, haut + 0.5, -prof / 2);
+        g.add(pignon);
+        // Cheminée
+        const chem = new THREE.Mesh(new THREE.BoxGeometry(0.8, 2.4, 0.8), new THREE.MeshLambertMaterial({ color: 0x7b4b3a }));
+        chem.position.set(larg * 0.22, haut + 0.5 + Math.tan(pente) * larg * 0.28 + 0.8, prof * 0.2);
+        chem.castShadow = true;
+        g.add(chem);
+        // Fenêtres éclairées (couleur chaude qui brille)
+        const matFen = new THREE.MeshBasicMaterial({ color: 0xffc46b });
+        const geoFen = new THREE.PlaneGeometry(1.1, 1.3);
+        for (const face of [1, -1]) {
+          for (let i = -1; i <= 1; i += 2) {
+            const f = new THREE.Mesh(geoFen, matFen);
+            f.position.set(i * larg * 0.25, haut * 0.55 + 0.5, face * (prof / 2 + 0.02));
+            if (face < 0) f.rotation.y = Math.PI;
+            g.add(f);
+          }
+        }
+        scene.add(g);
+        MAISONS.push({ x, z: -d, y, rot: rotation, dx: larg / 2 + 0.3, dz: prof / 2 + 0.3, h: haut + 0.5 + Math.tan(pente) * (larg / 2) });
+        return g;
+      }
+
+      function creerVillage() {
+        const rnd = creerHasard(7);
+        const couleurs = [0xb5654a, 0xd9b38c, 0x8c4a3a, 0xe3d3bf, 0x9b6b4d, 0xc28e6a];
+        const places = [
+          [-62, 250], [-48, 330], [-90, 290], [58, 245], [72, 320], [96, 282],
+          [-18, 362], [26, 370], [-120, 345], [128, 352], [-34, 205], [42, 198], [0, 412], [-140, 250], [150, 255],
+        ];
+        places.forEach(([x, d], i) => {
+          // Chaque maison regarde à peu près vers la place du village
+          const rot = Math.atan2(x - VILLAGE.x, -(d - VILLAGE.d)) + (rnd() - 0.5) * 0.4;
+          creerMaison(x, d, rot, 7 + rnd() * 4, 8 + rnd() * 4, 4 + rnd() * 2.5, couleurs[i % couleurs.length]);
+        });
+        // Le grand sapin de la place, avec ses boules lumineuses
+        const yv = hauteur(VILLAGE.x, -VILLAGE.d);
+        const sapin = new THREE.Group();
+        sapin.position.set(VILLAGE.x, yv, -VILLAGE.d);
+        const etages = [
+          [5, 6, 2],
+          [4, 5, 5],
+          [2.8, 4.5, 8],
+        ];
+        const matSapin = new THREE.MeshLambertMaterial({ color: 0x1c5a3a, flatShading: true });
+        for (const [r, h, y] of etages) {
+          const cone = new THREE.Mesh(new THREE.ConeGeometry(r, h, 10), matSapin);
+          cone.position.y = y + h / 2 - 1;
+          cone.castShadow = true;
+          sapin.add(cone);
+        }
+        const etoile = new THREE.Mesh(new THREE.OctahedronGeometry(0.8), new THREE.MeshBasicMaterial({ color: 0xffd65a }));
+        etoile.position.y = 13;
+        sapin.add(etoile);
+        const couleursBoules = [0xe63946, 0xffd65a, 0x5fd3ff, 0xffffff];
+        for (let i = 0; i < 46; i++) {
+          const t = rnd();
+          const y = 1.6 + t * 10.5;
+          const r = (1 - t) * 4.6 + 0.4;
+          const a = rnd() * Math.PI * 2;
+          const b = new THREE.Mesh(
+            new THREE.SphereGeometry(0.22, 6, 4),
+            new THREE.MeshBasicMaterial({ color: couleursBoules[i % 4] })
+          );
+          b.position.set(Math.cos(a) * r, y, Math.sin(a) * r);
+          sapin.add(b);
+        }
+        scene.add(sapin);
+        const lumiere = new THREE.PointLight(0xffb070, 300, 60, 1.6);
+        lumiere.position.set(VILLAGE.x, yv + 6, -VILLAGE.d);
+        scene.add(lumiere);
+
+        // L'usine des Chapardeurs, sur la pente du fond (mission 5)
+        const xU = 40,
+          dU = 610;
+        const yU = hauteur(xU, -dU);
+        const usine = new THREE.Group();
+        usine.position.set(xU, yU - 2, -dU);
+        const matMetal = new THREE.MeshLambertMaterial({ color: 0x4a5263 });
+        const bloc = new THREE.Mesh(new THREE.BoxGeometry(34, 14, 18), matMetal);
+        bloc.position.y = 7;
+        bloc.castShadow = bloc.receiveShadow = true;
+        usine.add(bloc);
+        for (let i = 0; i < 3; i++) {
+          const che = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.5, 12, 10), matMetal);
+          che.position.set(-10 + i * 7, 19, -3);
+          che.castShadow = true;
+          usine.add(che);
+        }
+        const porte = new THREE.Mesh(new THREE.PlaneGeometry(9, 8), new THREE.MeshBasicMaterial({ color: 0x5ff2ff }));
+        porte.position.set(0, 4, 9.05);
+        usine.add(porte);
+        const bandeau = new THREE.Mesh(new THREE.BoxGeometry(34.2, 1.2, 18.2), new THREE.MeshBasicMaterial({ color: 0xe63946 }));
+        bandeau.position.y = 12.5;
+        usine.add(bandeau);
+        usine.rotation.y = 0.15;
+        scene.add(usine);
+        MAISONS.push({ x: xU, z: -dU, y: yU - 2, rot: 0.15, dx: 17, dz: 9, h: 14 });
+      }
+      creerVillage();
+
+      /* --- Le décor proche : rochers et sacs de sable devant le joueur --- */
+      (function decorProche() {
+        const matRoc = new THREE.MeshLambertMaterial({ color: 0x8a8590, flatShading: true });
+        const matNeige = new THREE.MeshLambertMaterial({ color: 0xf2f5fa, flatShading: true });
+        const rnd = creerHasard(3);
+        for (let i = 0; i < 14; i++) {
+          const x = (rnd() - 0.5) * 50;
+          const d = -6 + rnd() * 9;
+          if (Math.abs(x) < 7) continue;
+          const r = 0.6 + rnd() * 1.8;
+          const roc = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 0), rnd() > 0.5 ? matRoc : matNeige);
+          roc.position.set(x, hauteur(x, -d) + r * 0.3, -d);
+          roc.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3);
+          roc.castShadow = true;
+          scene.add(roc);
+        }
+      })();
+
+      /* --- Le fusil, accroché à la caméra (visible hors lunette) --- */
+      const fusil = new THREE.Group();
+      (function creerFusil() {
+        const noir = new THREE.MeshStandardMaterial({ color: 0x24262b, roughness: 0.45, metalness: 0.6 });
+        const bois = new THREE.MeshStandardMaterial({ color: 0x5b3a26, roughness: 0.7 });
+        const crosse = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.13, 0.55), bois);
+        crosse.position.set(0, -0.02, 0.25);
+        const canon = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.018, 0.95, 10), noir);
+        canon.rotation.x = Math.PI / 2;
+        canon.position.set(0, 0.03, -0.45);
+        const corps = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.08, 0.4), noir);
+        corps.position.set(0, 0.03, -0.02);
+        const lunette = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.34, 14), noir);
+        lunette.rotation.x = Math.PI / 2;
+        lunette.position.set(0, 0.11, -0.05);
+        const objectif = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.03, 0.08, 14), noir);
+        objectif.rotation.x = Math.PI / 2;
+        objectif.position.set(0, 0.11, -0.25);
+        const culasse = new THREE.Mesh(new THREE.SphereGeometry(0.02, 8, 6), noir);
+        culasse.position.set(0.05, 0.04, 0.05);
+        fusil.add(crosse, canon, corps, lunette, objectif, culasse);
+      })();
+      fusil.position.set(0.2, -0.2, -0.38);
+      camera.add(fusil);
+      const lumiereFusil = new THREE.PointLight(0xffe2c4, 1.2, 2);
+      lumiereFusil.position.set(0.3, 0.3, 0);
+      camera.add(lumiereFusil);
+
+      /* =====================================================================
+         4. PARTICULES (neige qui tombe, poussière de neige, étincelles)
+         ===================================================================== */
+      class Particules {
+        constructor(max, additif) {
+          this.max = max;
+          this.pos = new Float32Array(max * 3);
+          this.col = new Float32Array(max * 3);
+          this.taille = new Float32Array(max);
+          this.alpha = new Float32Array(max);
+          this.vit = new Float32Array(max * 3);
+          this.vie = new Float32Array(max);
+          this.vieMax = new Float32Array(max);
+          this.gravite = new Float32Array(max);
+          this.prochain = 0;
+          const geo = new THREE.BufferGeometry();
+          geo.setAttribute("position", new THREE.BufferAttribute(this.pos, 3));
+          geo.setAttribute("color", new THREE.BufferAttribute(this.col, 3));
+          geo.setAttribute("aTaille", new THREE.BufferAttribute(this.taille, 1));
+          geo.setAttribute("aAlpha", new THREE.BufferAttribute(this.alpha, 1));
+          this.geo = geo;
+          this.mat = new THREE.ShaderMaterial({
+            transparent: true,
+            depthWrite: false,
+            blending: additif ? THREE.AdditiveBlending : THREE.NormalBlending,
+            uniforms: { echelle: { value: 1 } },
+            vertexShader: `
+              attribute float aTaille; attribute float aAlpha; attribute vec3 color;
+              uniform float echelle; varying vec3 vCol; varying float vA;
+              void main() {
+                vec4 mv = modelViewMatrix * vec4(position, 1.0);
+                gl_Position = projectionMatrix * mv;
+                gl_PointSize = clamp(aTaille * echelle / -mv.z, 0.0, 64.0);
+                vCol = color; vA = aAlpha;
+              }`,
+            fragmentShader: `
+              varying vec3 vCol; varying float vA;
+              void main() {
+                float r = length(gl_PointCoord - 0.5);
+                if (r > 0.5) discard;
+                gl_FragColor = vec4(vCol, vA * smoothstep(0.5, 0.15, r));
+              }`,
+          });
+          this.points = new THREE.Points(geo, this.mat);
+          this.points.frustumCulled = false;
+          scene.add(this.points);
+        }
+        emettre(p, v, couleur, taille, vie, gravite = 9.81) {
+          const i = this.prochain;
+          this.prochain = (this.prochain + 1) % this.max;
+          this.pos.set([p.x, p.y, p.z], i * 3);
+          this.vit.set([v.x, v.y, v.z], i * 3);
+          this.col.set([couleur.r, couleur.g, couleur.b], i * 3);
+          this.taille[i] = taille;
+          this.vie[i] = vie;
+          this.vieMax[i] = vie;
+          this.gravite[i] = gravite;
+        }
+        maj(dt) {
+          for (let i = 0; i < this.max; i++) {
+            if (this.vie[i] <= 0) {
+              this.alpha[i] = 0;
+              continue;
+            }
+            this.vie[i] -= dt;
+            const k = i * 3;
+            this.vit[k + 1] -= this.gravite[i] * dt;
+            const frein = Math.exp(-dt * 1.5);
+            this.vit[k] *= frein;
+            this.vit[k + 1] *= frein;
+            this.vit[k + 2] *= frein;
+            this.pos[k] += this.vit[k] * dt;
+            this.pos[k + 1] += this.vit[k + 1] * dt;
+            this.pos[k + 2] += this.vit[k + 2] * dt;
+            this.alpha[i] = clamp(this.vie[i] / this.vieMax[i], 0, 1);
+          }
+          this.geo.attributes.position.needsUpdate = true;
+          this.geo.attributes.color.needsUpdate = true;
+          this.geo.attributes.aTaille.needsUpdate = true;
+          this.geo.attributes.aAlpha.needsUpdate = true;
+        }
+      }
+      const poussiere = new Particules(1500, false);
+      const etincelles = new Particules(800, true);
+
+      // La neige qui tombe autour du joueur (et dans la vallée quand on zoome)
+      const NB_FLOCONS = estMobile ? 2500 : 5000;
+      const flocons = (() => {
+        const pos = new Float32Array(NB_FLOCONS * 3);
+        const rnd = creerHasard(99);
+        for (let i = 0; i < NB_FLOCONS; i++) {
+          pos[i * 3] = (rnd() - 0.5) * 240;
+          pos[i * 3 + 1] = rnd() * 80;
+          pos[i * 3 + 2] = -rnd() * 240;
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+        const mat = new THREE.ShaderMaterial({
+          transparent: true,
+          depthWrite: false,
+          uniforms: { echelle: { value: 1 }, alpha: { value: 0.85 } },
+          vertexShader: `
+            uniform float echelle;
+            void main() {
+              vec4 mv = modelViewMatrix * vec4(position, 1.0);
+              gl_Position = projectionMatrix * mv;
+              gl_PointSize = clamp(0.09 * echelle / -mv.z, 1.0, 9.0);
+            }`,
+          fragmentShader: `
+            uniform float alpha;
+            void main() {
+              float r = length(gl_PointCoord - 0.5);
+              if (r > 0.5) discard;
+              gl_FragColor = vec4(1.0, 1.0, 1.0, alpha * smoothstep(0.5, 0.1, r));
+            }`,
+        });
+        const pts = new THREE.Points(geo, mat);
+        pts.frustumCulled = false;
+        scene.add(pts);
+        return { pts, pos, geo, mat };
+      })();
+
+      /* =====================================================================
+         5. LES CHAPARDEURS (robots voleurs de cadeaux)
+         ===================================================================== */
+      const matsRobot = {
+        metal: new THREE.MeshStandardMaterial({ color: 0xaab3c2, roughness: 0.35, metalness: 0.55 }),
+        sombre: new THREE.MeshStandardMaterial({ color: 0x3b4250, roughness: 0.5, metalness: 0.5 }),
+        rouge: new THREE.MeshStandardMaterial({ color: 0xe63946, roughness: 0.4, metalness: 0.2 }),
+        visiere: new THREE.MeshBasicMaterial({ color: 0x5ff2ff }),
+        visiereColere: new THREE.MeshBasicMaterial({ color: 0xff3b4a }),
+        cadeau: new THREE.MeshLambertMaterial({ color: 0x2fa36b }),
+        ruban: new THREE.MeshLambertMaterial({ color: 0xffd65a }),
+        cible: new THREE.MeshLambertMaterial({ color: 0xf08a24 }),
+        bois: new THREE.MeshLambertMaterial({ color: 0x6b4a33 }),
+      };
+
+      function creerRobot(type, echelle) {
+        const g = new THREE.Group();
+        const corps = new THREE.Group();
+        g.add(corps);
+        const m = (geo, mat, x, y, z, parent = corps) => {
+          const mesh = new THREE.Mesh(geo, mat);
+          mesh.position.set(x, y, z);
+          mesh.castShadow = true;
+          parent.add(mesh);
+          return mesh;
+        };
+        const jambes = [];
+        const bras = [];
+        if (type === "mannequin") {
+          // Robot d'entraînement, planté sur un poteau
+          m(new THREE.CylinderGeometry(0.06, 0.06, 0.9, 6), matsRobot.bois, 0, 0.45, 0);
+          m(new THREE.BoxGeometry(0.55, 0.65, 0.3), matsRobot.cible, 0, 1.15, 0);
+          m(new THREE.BoxGeometry(0.57, 0.12, 0.32), matsRobot.metal, 0, 1.2, 0);
+        } else {
+          for (const cote of [-1, 1]) {
+            const hanche = new THREE.Group();
+            hanche.position.set(cote * 0.15, 0.78, 0);
+            corps.add(hanche);
+            m(new THREE.BoxGeometry(0.17, 0.62, 0.2), matsRobot.sombre, 0, -0.36, 0, hanche);
+            m(new THREE.BoxGeometry(0.2, 0.1, 0.32), matsRobot.metal, 0, -0.73, 0.05, hanche);
+            jambes.push(hanche);
+            const epaule = new THREE.Group();
+            epaule.position.set(cote * 0.36, 1.38, 0);
+            corps.add(epaule);
+            m(new THREE.BoxGeometry(0.13, 0.55, 0.15), matsRobot.metal, 0, -0.26, 0, epaule);
+            m(new THREE.SphereGeometry(0.09, 8, 6), matsRobot.sombre, 0, -0.56, 0, epaule);
+            bras.push(epaule);
+          }
+          m(new THREE.BoxGeometry(0.58, 0.62, 0.38), matsRobot.metal, 0, 1.12, 0);
+          m(new THREE.BoxGeometry(0.6, 0.12, 0.4), matsRobot.rouge, 0, 1.0, 0);
+          // Le cadeau volé, porté sur le dos
+          m(new THREE.BoxGeometry(0.5, 0.5, 0.4), matsRobot.cadeau, 0, 1.2, 0.42);
+          m(new THREE.BoxGeometry(0.52, 0.08, 0.42), matsRobot.ruban, 0, 1.2, 0.42);
+          m(new THREE.BoxGeometry(0.08, 0.52, 0.42), matsRobot.ruban, 0, 1.2, 0.42);
+        }
+        // La tête avec sa visière lumineuse et son antenne
+        const tete = new THREE.Group();
+        tete.position.set(0, type === "mannequin" ? 1.62 : 1.64, 0);
+        corps.add(tete);
+        const crane = m(new THREE.SphereGeometry(0.22, 14, 10), type === "mannequin" ? matsRobot.cible : matsRobot.metal, 0, 0, 0, tete);
+        crane.scale.y = 0.9;
+        const visiere = m(new THREE.BoxGeometry(0.3, 0.08, 0.1), matsRobot.visiere, 0, 0.02, -0.18, tete);
+        m(new THREE.CylinderGeometry(0.012, 0.012, 0.25, 4), matsRobot.sombre, 0.08, 0.28, 0, tete);
+        const bout = m(new THREE.SphereGeometry(0.045, 6, 4), new THREE.MeshBasicMaterial({ color: 0xff4455 }), 0.08, 0.42, 0, tete);
+        g.scale.setScalar(echelle);
+        scene.add(g);
+        return { g, corps, tete, jambes, bras, visiere, bout };
+      }
+
+      /* =====================================================================
+         6. LES MISSIONS
+            Chaque robot : position de départ (x, d), point d'arrivée, vitesse.
+            « aller-retour » = il patrouille ; sinon il va au bout puis s'enfuit.
+         ===================================================================== */
+      const MISSIONS = [
+        {
+          nom: "Stand d'entraînement",
+          texte: "Trois robots-cibles immobiles dans la prairie. Pas de vent. Idéal pour apprendre la lunette.",
+          temps: 90, balles: 6, vent: 0, rafales: 0, brume: 0.0011, neige: 0.5, fuite: false, aide: true,
+          robots: [
+            { type: "mannequin", a: [-28, 115] },
+            { type: "mannequin", a: [22, 160] },
+            { type: "mannequin", a: [64, 215] },
+          ],
+        },
+        {
+          nom: "Le marché de Noël",
+          texte: "Quatre Chapardeurs se promènent sur la place du village. Un tir raté et ils s'enfuient !",
+          temps: 120, balles: 8, vent: 2, rafales: 0.5, brume: 0.0011, neige: 0.6, fuite: true,
+          robots: [
+            { a: [-30, 270], b: [-10, 300], v: 1.0 },
+            { a: [20, 260], b: [35, 285], v: 0.9 },
+            { a: [-12, 320], b: [18, 318], v: 1.1 },
+            { a: [40, 300], b: [30, 330], v: 0.8 },
+          ],
+        },
+        {
+          nom: "Blizzard sur Val-Givre",
+          texte: "La tempête se lève : vent fort et rafales, visibilité réduite. Compense le vent !",
+          temps: 150, balles: 9, vent: 6, rafales: 2.5, brume: 0.0021, neige: 1, fuite: true, blizzard: true,
+          robots: [
+            { a: [-70, 230], b: [-40, 250], v: 1.2 },
+            { a: [60, 230], b: [80, 270], v: 1.0 },
+            { a: [-10, 300], b: [20, 290], v: 1.3 },
+            { a: [-60, 350], b: [-30, 380], v: 1.0 },
+            { a: [70, 360], b: [100, 340], v: 1.1 },
+          ],
+        },
+        {
+          nom: "Le col des Neiges",
+          texte: "Ils remontent la pente du fond vers le col avec leur butin. S'ils arrivent en haut, c'est perdu.",
+          temps: 120, balles: 8, vent: 3, rafales: 1, brume: 0.001, neige: 0.5, fuite: true,
+          robots: [
+            { a: [-110, 470], b: [-150, 640], v: 1.5, allerSimple: true },
+            { a: [-60, 480], b: [-95, 650], v: 1.3, allerSimple: true },
+            { a: [90, 470], b: [130, 645], v: 1.4, allerSimple: true },
+            { a: [150, 490], b: [190, 650], v: 1.6, allerSimple: true },
+          ],
+        },
+        {
+          nom: "Le Grand Chapardeur",
+          texte: "Leur chef géant garde l'usine au fond de la vallée. Il est blindé : il faut plusieurs tirs.",
+          temps: 180, balles: 12, vent: 4, rafales: 1.2, brume: 0.0009, neige: 0.6, fuite: true,
+          robots: [
+            { a: [20, 585], b: [65, 580], v: 0.8, echelle: 3.2, pv: 4, chef: true },
+            { a: [-20, 560], b: [-5, 590], v: 1.1 },
+            { a: [90, 560], b: [100, 590], v: 1.0 },
+            { a: [-40, 420], b: [-15, 440], v: 1.2 },
+          ],
+        },
+      ];
+
+      /* =====================================================================
+         7. L'ÉTAT DE LA PARTIE
+         ===================================================================== */
+      const CLE_RECORDS = "sniper-flocon-records";
+      const records = JSON.parse(localStorage.getItem(CLE_RECORDS) || "{}");
+      const optCamera = document.getElementById("opt-camera");
+      const optAide = document.getElementById("opt-aide");
+
+      let partie = null; // tout ce qui concerne la mission en cours
+      let robots = [];
+      let etat = "menu"; // "menu" | "jeu" | "pause" | "fin"
+
+      const visee = { lacet: 0, tangage: -0.17, zoom: 0, souffle: 1, retient: false, essouffle: 0, recul: 0, culasse: 0 };
+      const ZOOMS = [4, 8, 16];
+      let tJeu = 0; // temps du jeu (ralenti pendant la caméra balle)
+      let tReel = 0;
+
+      function positionChemin(r, t, out) {
+        if (r.etat === "fuite") {
+          const f = r.fuite;
+          const s = Math.max(0, t - f.t0) * f.vitesse;
+          out.lerpVectors(f.depart, f.cible, Math.min(1, s / f.longueur));
+        } else if (r.statique) {
+          out.copy(r.a);
+        } else {
+          const L = r.longueur;
+          let s = (t - r.t0) * r.v + r.phase;
+          if (r.allerSimple) {
+            out.lerpVectors(r.a, r.b, Math.min(1, s / L));
+          } else {
+            s = ((s % (2 * L)) + 2 * L) % (2 * L);
+            out.lerpVectors(r.a, r.b, s < L ? s / L : 2 - s / L);
+          }
+        }
+        out.y = hauteur(out.x, out.z);
+        return out;
+      }
+
+      function demarrerMission(index) {
+        const M = MISSIONS[index];
+        // Nettoyage de la mission précédente
+        for (const r of robots) scene.remove(r.modele.g);
+        for (const d of debris) scene.remove(d.mesh);
+        debris.length = 0;
+        robots = [];
+        const rnd = creerHasard(1000 + index * 17 + Math.floor(Math.random() * 1000));
+        M.robots.forEach((def, i) => {
+          const echelle = def.echelle || (def.type === "mannequin" ? 1.2 : 1.3);
+          const a = new THREE.Vector3(def.a[0], 0, -def.a[1]);
+          const b = def.b ? new THREE.Vector3(def.b[0], 0, -def.b[1]) : a.clone();
+          const r = {
+            id: i,
+            type: def.type || "robot",
+            statique: !def.b,
+            allerSimple: !!def.allerSimple,
+            a, b,
+            v: def.v || 0,
+            longueur: a.distanceTo(b),
+            phase: rnd() * a.distanceTo(b) * 2,
+            t0: 0,
+            echelle,
+            pv: def.pv || 1,
+            pvMax: def.pv || 1,
+            chef: !!def.chef,
+            etat: "patrouille",
+            fuite: null,
+            pos: new THREE.Vector3(),
+            marche: rnd() * 10,
+            modele: creerRobot(def.type || "robot", echelle),
+          };
+          if (r.allerSimple) r.phase = 0;
+          // Point de fuite : s'éloigner du joueur, vers les arbres
+          const cote = Math.sign(a.x || 1);
+          r.refuge = new THREE.Vector3(a.x + cote * 55, 0, a.z - 40);
+          robots.push(r);
+        });
+        partie = {
+          index,
+          M,
+          temps: M.temps,
+          balles: M.balles,
+          tirs: 0,
+          touches: 0,
+          tetes: 0,
+          score: 0,
+          plusLong: 0,
+          aide: optAide.checked || !!M.aide,
+          balle: null,
+          cameraBalle: null,
+          finDans: -1,
+          resultat: null,
+          ventBase: new THREE.Vector3(1, 0, (rnd() - 0.5) * 0.6).normalize().multiplyScalar(M.vent * (rnd() > 0.5 ? 1 : -1)),
+          vent: new THREE.Vector3(),
+        };
+        tJeu = 0;
+        visee.lacet = 0;
+        visee.tangage = -0.2;
+        visee.zoom = 0;
+        visee.souffle = 1;
+        visee.essouffle = 0;
+        visee.recul = 0;
+        visee.culasse = 0;
+        // Ambiance (brouillard, ciel voilé pour le blizzard)
+        scene.fog.density = M.brume;
+        const voile = M.blizzard ? 0.65 : 0;
+        materielCiel.uniforms.voile.value = voile;
+        scene.fog.color.copy(COULEUR_BRUME).lerp(new THREE.Color(0xc5cad3), voile);
+        soleil.intensity = M.blizzard ? 1.2 : 2.6;
+        flocons.mat.uniforms.alpha.value = 0.35 + M.neige * 0.6;
+        document.getElementById("hud-mission").textContent = `Mission ${index + 1} · ${M.nom}`;
+        document.getElementById("hud-aide").classList.toggle("cache", !partie.aide);
+        majHud();
+        montrerEcran(null);
+        etat = "jeu";
+        document.getElementById("hud").classList.remove("cache");
+        afficherTactile(true);
+        verrouillerSouris();
+        message("Mission " + (index + 1) + " : " + M.nom, "");
+        if (M.vent > 0) message("Vent " + M.vent + " m/s : observe la neige", "petit");
+      }
+
+      /* =====================================================================
+         8. LA BALISTIQUE
+            La balle part à 820 m/s. Sa position au temps s après le tir :
+              p(s) = p0 + v0·s + ½·a·s²   avec a = gravité + poussée du vent
+            Comme c'est une formule exacte, on peut « prédire » le tir à l'avance
+            (pour la caméra balle et l'aide à la visée).
+         ===================================================================== */
+      const VITESSE_BALLE = 820;
+      const GRAVITE = 9.81;
+      const EFFET_VENT = 0.95; // m/s² de poussée par m/s de vent
+      const PAS = 1 / 120; // on teste les collisions tous les 1/120 s de vol
+      const ZERO = (0.5 * GRAVITE * Math.pow(100 / VITESSE_BALLE, 2)) / 100; // réglage à 100 m
+
+      function creerTir(origine, direction, haut, vent, tTir) {
+        const v0 = direction.clone().multiplyScalar(VITESSE_BALLE).addScaledVector(haut, VITESSE_BALLE * ZERO);
+        const acc = new THREE.Vector3(vent.x * EFFET_VENT, -GRAVITE, vent.z * EFFET_VENT);
+        return { p0: origine.clone(), v0, acc, tTir, s: 0, sTraite: 0, dir: direction.clone(), fini: false, plusProche: null };
+      }
+      function positionBalle(tir, s, out) {
+        return out.copy(tir.p0).addScaledVector(tir.v0, s).addScaledVector(tir.acc, 0.5 * s * s);
+      }
+
+      const _a = new THREE.Vector3(),
+        _b = new THREE.Vector3(),
+        _c = new THREE.Vector3(),
+        _d = new THREE.Vector3(),
+        _e = new THREE.Vector3();
+
+      // Distance au carré entre un segment [p0,p1] et un point c ; renvoie aussi le point le plus proche
+      function distSegment(p0, p1, c, outPoint) {
+        _d.subVectors(p1, p0);
+        const l2 = _d.lengthSq();
+        const u = l2 > 0 ? clamp(_e.subVectors(c, p0).dot(_d) / l2, 0, 1) : 0;
+        outPoint.copy(p0).addScaledVector(_d, u);
+        return { d2: outPoint.distanceToSquared(c), u };
+      }
+
+      function dansMaison(p) {
+        for (const m of MAISONS) {
+          const dx = p.x - m.x,
+            dz = p.z - m.z;
+          const c = Math.cos(-m.rot),
+            s = Math.sin(-m.rot);
+          const lx = dx * c - dz * s,
+            lz = dx * s + dz * c;
+          if (Math.abs(lx) < m.dx && Math.abs(lz) < m.dz && p.y > m.y - 1 && p.y < m.y + m.h) return true;
+        }
+        return false;
+      }
+
+      // Les zones touchables d'un robot (des sphères) : tête, buste, jambes
+      function zonesRobot(r, pos) {
+        const e = r.echelle;
+        if (r.type === "mannequin") {
+          return [
+            { zone: "tete", c: _z1.set(pos.x, pos.y + 1.62 * e, pos.z), r: 0.24 * e },
+            { zone: "corps", c: _z2.set(pos.x, pos.y + 1.15 * e, pos.z), r: 0.36 * e },
+          ];
+        }
+        return [
+          { zone: "tete", c: _z1.set(pos.x, pos.y + 1.64 * e, pos.z), r: 0.23 * e },
+          { zone: "corps", c: _z2.set(pos.x, pos.y + 1.15 * e, pos.z), r: 0.42 * e },
+          { zone: "corps", c: _z3.set(pos.x, pos.y + 0.5 * e, pos.z), r: 0.3 * e },
+        ];
+      }
+      const _z1 = new THREE.Vector3(),
+        _z2 = new THREE.Vector3(),
+        _z3 = new THREE.Vector3(),
+        _pr = new THREE.Vector3(),
+        _pp = new THREE.Vector3();
+
+      // Teste un petit morceau de trajectoire [s0, s1]. Renvoie le premier impact, ou null.
+      function testerMorceau(tir, s0, s1) {
+        const p0 = positionBalle(tir, s0, _a);
+        const p1 = positionBalle(tir, s1, _b);
+        const tMilieu = tir.tTir + (s0 + s1) / 2;
+        let meilleur = null;
+        for (const r of robots) {
+          if (r.etat === "abattu" || r.etat === "enfui") continue;
+          positionChemin(r, tMilieu, _pr);
+          // Test rapide : la balle passe-t-elle à moins de 4 m du robot ?
+          _c.set(_pr.x, _pr.y + 1.1 * r.echelle, _pr.z);
+          const proche = distSegment(p0, p1, _c, _pp);
+          if (!tir.plusProche || proche.d2 < tir.plusProche.d2) {
+            tir.plusProche = { d2: proche.d2, ecart: _pp.clone().sub(_c), robot: r };
+          }
+          if (proche.d2 > 16 * r.echelle * r.echelle) continue;
+          for (const z of zonesRobot(r, _pr)) {
+            const t = distSegment(p0, p1, z.c, _pp);
+            if (t.d2 < z.r * z.r && (!meilleur || t.u < meilleur.u)) {
+              meilleur = { type: "robot", robot: r, zone: z.zone, point: _pp.clone(), u: t.u, s: lerp(s0, s1, t.u) };
+            }
+          }
+        }
+        if (meilleur) return meilleur;
+        // Le sol et les maisons : on vérifie quelques points du morceau
+        const N = 4;
+        for (let i = 1; i <= N; i++) {
+          const s = lerp(s0, s1, i / N);
+          const p = positionBalle(tir, s, _c);
+          if (p.y < hauteur(p.x, p.z) || dansMaison(p)) {
+            // Affinage par dichotomie pour trouver le point d'impact précis
+            let lo = lerp(s0, s1, (i - 1) / N),
+              hi = s;
+            for (let k = 0; k < 8; k++) {
+              const mid = (lo + hi) / 2;
+              const q = positionBalle(tir, mid, _c);
+              if (q.y < hauteur(q.x, q.z) || dansMaison(q)) hi = mid;
+              else lo = mid;
+            }
+            return { type: "sol", point: positionBalle(tir, hi, new THREE.Vector3()), s: hi };
+          }
+        }
+        return null;
+      }
+
+      // Simule tout le vol d'un coup (sans rien modifier) : sert à prédire
+      function predireTir(tir, dureeMax = 2.5) {
+        const copie = { ...tir, plusProche: null };
+        for (let s = 0; s < dureeMax; s += PAS) {
+          const h = testerMorceau(copie, s, s + PAS);
+          if (h) return h;
+        }
+        return null;
+      }
+
+      /* =====================================================================
+         9. TIRER
+         ===================================================================== */
+      const balleMesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.02, 0.035, 0.22, 8).rotateX(Math.PI / 2),
+        new THREE.MeshStandardMaterial({ color: 0xd4a64a, metalness: 0.9, roughness: 0.25, emissive: 0x3a2400 })
+      );
+      balleMesh.visible = false;
+      scene.add(balleMesh);
+      const traceur = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]),
+        new THREE.LineBasicMaterial({ color: 0xffe2a0, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending })
+      );
+      traceur.frustumCulled = false;
+      traceur.visible = false;
+      scene.add(traceur);
+
+      function tirer() {
+        if (etat !== "jeu" || !partie || partie.balle || partie.cameraBalle) return;
+        if (visee.culasse > 0) return;
+        if (partie.balles <= 0) {
+          sonVide();
+          message("Plus de munitions", "petit rouge");
+          return;
+        }
+        partie.balles--;
+        partie.tirs++;
+        camera.updateMatrixWorld();
+        const dir = new THREE.Vector3();
+        camera.getWorldDirection(dir);
+        const haut = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
+        const droite = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+        const tir = creerTir(camera.position, dir, haut, partie.vent, tJeu);
+        tir.droite = droite;
+        tir.haut = haut;
+        partie.balle = tir;
+        visee.recul = 1;
+        visee.culasse = 1.25;
+        sonTir();
+        // Flash de bouche + fumée
+        const bout = new THREE.Vector3(0, 0.03, -0.95).applyMatrix4(fusil.matrixWorld);
+        for (let i = 0; i < 12; i++) {
+          poussiere.emettre(bout, new THREE.Vector3(hasard(-1, 1), hasard(0, 1.5), hasard(-1, 1)).addScaledVector(dir, hasard(2, 6)), new THREE.Color(0xdddddd), 0.6, hasard(0.5, 1.2), -0.5);
+        }
+        // Caméra balle : seulement si on va toucher, assez loin, et pas à chaque fois
+        const prediction = predireTir(tir);
+        if (optCamera.checked && prediction && prediction.type === "robot") {
+          const dist = prediction.point.distanceTo(tir.p0);
+          const restants = robots.filter((r) => r.etat !== "abattu" && r.etat !== "enfui").length;
+          const dernier = restants === 1 && prediction.robot.pv === 1;
+          if (dist > 140 && (dernier || prediction.zone === "tete" || Math.random() < 0.3)) {
+            partie.cameraBalle = { duree: prediction.s, phase: "vol", t: 0, impact: null };
+            document.body.classList.add("camera-balle");
+            document.getElementById("label-balle").classList.remove("cache");
+          }
+        }
+      }
+
+      function majBalle(dt) {
+        const tir = partie.balle;
+        if (!tir) return;
+        tir.s += dt;
+        let impact = null;
+        while (!impact && tir.sTraite + PAS <= tir.s) {
+          impact = testerMorceau(tir, tir.sTraite, tir.sTraite + PAS);
+          tir.sTraite += PAS;
+          if (tir.sTraite > 3) break;
+        }
+        const sAffiche = impact ? impact.s : tir.s;
+        positionBalle(tir, sAffiche, balleMesh.position);
+        const vitesse = _c.copy(tir.v0).addScaledVector(tir.acc, sAffiche);
+        balleMesh.lookAt(_d.copy(balleMesh.position).add(vitesse));
+        balleMesh.visible = true;
+        // Traceur : une petite traînée lumineuse derrière la balle
+        const pts = traceur.geometry.attributes.position;
+        positionBalle(tir, Math.max(0, sAffiche - 0.03), _e);
+        pts.setXYZ(0, _e.x, _e.y, _e.z);
+        pts.setXYZ(1, balleMesh.position.x, balleMesh.position.y, balleMesh.position.z);
+        pts.needsUpdate = true;
+        traceur.visible = sAffiche > 0.02;
+        if (impact) resoudreImpact(tir, impact);
+        else if (tir.sTraite > 3) resoudreImpact(tir, null);
+      }
+
+      function resoudreImpact(tir, impact) {
+        partie.balle = null;
+        balleMesh.visible = false;
+        traceur.visible = false;
+        if (partie.cameraBalle) {
+          partie.cameraBalle.phase = "apres";
+          partie.cameraBalle.t = 0;
+          partie.cameraBalle.impact = impact ? impact.point.clone() : null;
+        }
+        if (!impact) {
+          message("Raté : la balle s'est perdue", "petit rouge");
+          return;
+        }
+        const dist = impact.point.distanceTo(tir.p0);
+        if (impact.type === "robot") {
+          toucherRobot(impact.robot, impact, tir, dist);
+        } else {
+          // Impact dans la neige : petit nuage blanc
+          const blanc = new THREE.Color(0xffffff);
+          for (let i = 0; i < 40; i++) {
+            poussiere.emettre(impact.point, new THREE.Vector3(hasard(-2, 2), hasard(1.5, 6), hasard(-2, 2)), blanc, hasard(1.2, 2.6), hasard(0.8, 2), 6);
+          }
+          sonNeige(dist);
+          // Dire au joueur de combien il a raté
+          const pp = tir.plusProche;
+          if (pp && pp.d2 < 49) {
+            const ecart = Math.sqrt(pp.d2);
+            const h = pp.ecart.dot(tir.haut);
+            const l = pp.ecart.dot(tir.droite);
+            const sens = Math.abs(h) > Math.abs(l) ? (h < 0 ? "trop bas" : "trop haut") : l < 0 ? "trop à gauche" : "trop à droite";
+            message(`Raté de ${ecart.toFixed(1).replace(".", ",")} m (${sens})`, "petit rouge");
+          } else {
+            message("Raté", "petit rouge");
+          }
+          alerter(impact.point);
+        }
+      }
+
+      function toucherRobot(r, impact, tir, dist) {
+        partie.touches++;
+        const tete = impact.zone === "tete";
+        if (tete) partie.tetes++;
+        const degats = tete ? 2 : 1;
+        r.pv -= degats;
+        const couleurs = [new THREE.Color(0xffc24a), new THREE.Color(0xff7a2a), new THREE.Color(0x9ff4ff)];
+        for (let i = 0; i < 50; i++) {
+          etincelles.emettre(impact.point, new THREE.Vector3(hasard(-5, 5), hasard(0, 7), hasard(-5, 5)).addScaledVector(tir.dir, hasard(0, 6)), couleurs[i % 3], hasard(0.12, 0.3), hasard(0.3, 0.9));
+        }
+        sonMetal(dist);
+        if (r.pv > 0) {
+          // Le chef est blindé : il perd un morceau et se met en colère
+          const piece = r.modele.bras.pop() || r.modele.jambes.pop();
+          if (piece) detacherEnDebris(piece, tir.dir, r.echelle);
+          r.modele.visiere.material = matsRobot.visiereColere;
+          message(`Blindage touché ! Encore ${r.pv} PV`, "or");
+          // Il accélère (on recale son chemin pour ne pas le faire « sauter »)
+          positionChemin(r, tJeu, r.pos);
+          const L = r.longueur;
+          let s = (tJeu - r.t0) * r.v + r.phase;
+          r.t0 = tJeu;
+          r.phase = s;
+          r.v *= 1.5;
+          partie.score += 100;
+          majHud();
+          return;
+        }
+        // Robot abattu
+        r.etat = "abattu";
+        let points = tete ? 250 : 100;
+        points += Math.round(Math.max(0, dist - 100) * 0.6);
+        if (r.v > 0) points += 50;
+        if (r.chef) points += 500;
+        partie.score += points;
+        partie.plusLong = Math.max(partie.plusLong, dist);
+        message(`${tete ? "Tir à la tête !" : "Touché !"} +${points}`, tete ? "or" : "");
+        message(`${Math.round(dist)} m${r.v > 0 ? " · cible mobile" : ""}`, "petit");
+        // Le robot se démonte en morceaux
+        const pieces = [];
+        r.modele.g.traverse((o) => {
+          if (o.isMesh) pieces.push(o);
+        });
+        for (const p of pieces) detacherEnDebris(p, tir.dir, r.echelle);
+        scene.remove(r.modele.g);
+        alerter(impact.point);
+        majHud();
+        verifierFin();
+      }
+
+      /* --- Les débris : chaque pièce vole puis rebondit dans la neige --- */
+      const debris = [];
+      function detacherEnDebris(obj, dirBalle, echelle) {
+        const meshs = [];
+        obj.traverse((o) => o.isMesh && meshs.push(o));
+        for (const mesh of meshs) {
+          scene.attach(mesh); // garde sa position dans le monde
+          debris.push({
+            mesh,
+            v: new THREE.Vector3(hasard(-2, 2), hasard(2, 5.5), hasard(-2, 2)).addScaledVector(dirBalle, hasard(2, 7)).multiplyScalar(Math.sqrt(echelle)),
+            w: new THREE.Vector3(hasard(-8, 8), hasard(-8, 8), hasard(-8, 8)),
+            vie: 12,
+          });
+        }
+      }
+      function majDebris(dt) {
+        for (let i = debris.length - 1; i >= 0; i--) {
+          const d = debris[i];
+          d.v.y -= GRAVITE * dt;
+          d.mesh.position.addScaledVector(d.v, dt);
+          d.mesh.rotation.x += d.w.x * dt;
+          d.mesh.rotation.y += d.w.y * dt;
+          d.mesh.rotation.z += d.w.z * dt;
+          const sol = hauteur(d.mesh.position.x, d.mesh.position.z) + 0.08;
+          if (d.mesh.position.y < sol) {
+            d.mesh.position.y = sol;
+            if (Math.abs(d.v.y) > 1.5) {
+              d.v.y *= -0.35;
+              d.v.x *= 0.55;
+              d.v.z *= 0.55;
+              d.w.multiplyScalar(0.5);
+              poussiere.emettre(d.mesh.position, new THREE.Vector3(0, 1.5, 0), new THREE.Color(0xffffff), 0.8, 0.6, 2);
+            } else {
+              d.v.set(0, 0, 0);
+              d.w.set(0, 0, 0);
+            }
+          }
+        }
+      }
+
+      /* --- Un tir à côté effraie les robots proches : ils s'enfuient --- */
+      function alerter(point) {
+        if (!partie.M.fuite) return;
+        for (const r of robots) {
+          if (r.etat !== "patrouille" || r.statique) continue;
+          positionChemin(r, tJeu, r.pos);
+          if (r.pos.distanceTo(point) < 32 * Math.max(1, r.echelle * 0.6)) declencherFuite(r);
+        }
+      }
+      function declencherFuite(r) {
+        positionChemin(r, tJeu, r.pos);
+        const depart = r.pos.clone();
+        const cible = r.allerSimple ? r.b.clone() : r.refuge.clone();
+        r.etat = "fuite";
+        r.fuite = { depart, cible, t0: tJeu + 0.7, vitesse: r.chef ? 2.2 : r.allerSimple ? r.v * 2.2 : 4.2, longueur: depart.distanceTo(cible) };
+        r.modele.visiere.material = matsRobot.visiereColere;
+      }
+
+      /* =====================================================================
+         10. FIN DE MISSION ET SCORE
+         ===================================================================== */
+      function verifierFin() {
+        if (!partie || partie.resultat) return;
+        const restants = robots.filter((r) => r.etat !== "abattu" && r.etat !== "enfui");
+        const enfuis = robots.filter((r) => r.etat === "enfui");
+        if (enfuis.length) return terminer(false, "Un Chapardeur s'est enfui avec les cadeaux !");
+        if (!restants.length) return terminer(true, "Tous les Chapardeurs sont hors d'état de nuire. Val-Givre te dit merci !");
+        if (partie.temps <= 0) return terminer(false, "Le temps est écoulé.");
+        if (partie.balles <= 0 && !partie.balle) return terminer(false, "Plus de munitions.");
+      }
+
+      function terminer(gagne, texte) {
+        partie.resultat = { gagne, texte };
+        // On laisse finir la caméra balle et les débris avant d'afficher l'écran
+        partie.finDans = 2.2;
+      }
+
+      function afficherFin() {
+        const p = partie;
+        const { gagne, texte } = p.resultat;
+        let score = p.score;
+        const precision = p.tirs ? p.touches / p.tirs : 0;
+        let bonusTemps = 0,
+          bonusBalles = 0;
+        if (gagne) {
+          bonusTemps = Math.round(p.temps) * 5;
+          bonusBalles = p.balles * 50;
+          score += bonusTemps + bonusBalles;
+        }
+        if (p.aide) score = Math.round(score / 2);
+        let etoiles = 0;
+        if (gagne) {
+          etoiles = 1;
+          if (precision >= 0.75) etoiles = 2;
+          if (precision >= 0.75 && p.tetes >= Math.ceil(robots.length / 2) && !p.aide) etoiles = 3;
+        }
+        const cle = "m" + p.index;
+        const ancien = records[cle] || { score: 0, etoiles: 0 };
+        const nouveauRecord = score > ancien.score;
+        records[cle] = { score: Math.max(score, ancien.score), etoiles: Math.max(etoiles, ancien.etoiles) };
+        localStorage.setItem(CLE_RECORDS, JSON.stringify(records));
+
+        document.getElementById("fin-etiquette").textContent = `Mission ${p.index + 1} · ${p.M.nom}`;
+        document.getElementById("fin-titre").textContent = gagne ? "Mission réussie ! 🎉" : "Mission ratée";
+        document.getElementById("fin-texte").textContent = texte + (nouveauRecord && score > 0 ? " Nouveau record !" : "");
+        document.getElementById("fin-etoiles").innerHTML = "<b>" + "★".repeat(etoiles) + "</b>" + "★".repeat(3 - etoiles);
+        const stats = [
+          [score, "Score" + (p.aide ? " (aide ÷2)" : "")],
+          [Math.round(precision * 100) + " %", "Précision"],
+          [p.tetes, "Tirs à la tête"],
+          [p.plusLong ? Math.round(p.plusLong) + " m" : "-", "Plus long tir"],
+        ];
+        if (gagne) stats.push(["+" + bonusTemps, "Bonus temps"], ["+" + bonusBalles, "Balles restantes"]);
+        document.getElementById("fin-stats").innerHTML = stats.map(([v, l]) => `<div class="stat"><div class="v">${v}</div><div class="l">${l}</div></div>`).join("");
+        document.getElementById("btn-suivante").classList.toggle("cache", !(gagne && p.index < MISSIONS.length - 1));
+        etat = "fin";
+        montrerEcran("ecran-fin");
+        document.getElementById("hud").classList.add("cache");
+        afficherTactile(false);
+        if (document.pointerLockElement) document.exitPointerLock();
+        if (gagne) sonVictoire();
+      }
+
+      /* =====================================================================
+         11. LES SONS (fabriqués par le code avec Web Audio)
+         ===================================================================== */
+      let audioCtx = null;
+      function audio() {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        return audioCtx;
+      }
+      function bruitBlanc(duree) {
+        const ctx = audio();
+        const buf = ctx.createBuffer(1, ctx.sampleRate * duree, ctx.sampleRate);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        return src;
+      }
+      function enveloppe(noeud, debut, volume, duree, retard = 0) {
+        const ctx = audio();
+        const g = ctx.createGain();
+        const t = ctx.currentTime + retard;
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(volume, t + debut);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + duree);
+        noeud.connect(g).connect(ctx.destination);
+        return t;
+      }
+      function sonTir() {
+        const ctx = audio();
+        const src = bruitBlanc(1.2);
+        const f = ctx.createBiquadFilter();
+        f.type = "lowpass";
+        f.frequency.setValueAtTime(4000, ctx.currentTime);
+        f.frequency.exponentialRampToValueAtTime(200, ctx.currentTime + 0.6);
+        src.connect(f);
+        enveloppe(f, 0.004, 0.9, 1.1);
+        src.start();
+        const o = ctx.createOscillator();
+        o.frequency.setValueAtTime(110, ctx.currentTime);
+        o.frequency.exponentialRampToValueAtTime(35, ctx.currentTime + 0.3);
+        enveloppe(o, 0.004, 0.8, 0.35);
+        o.start();
+        o.stop(ctx.currentTime + 0.4);
+        // L'écho dans la vallée
+        const echo = bruitBlanc(1.5);
+        const f2 = ctx.createBiquadFilter();
+        f2.type = "lowpass";
+        f2.frequency.value = 500;
+        echo.connect(f2);
+        enveloppe(f2, 0.05, 0.12, 1.4, 0.45);
+        echo.start(ctx.currentTime + 0.45);
+        // La culasse qu'on réarme
+        for (const r of [0.55, 0.85]) {
+          const c = bruitBlanc(0.05);
+          const fc = ctx.createBiquadFilter();
+          fc.type = "bandpass";
+          fc.frequency.value = 2500;
+          c.connect(fc);
+          enveloppe(fc, 0.002, 0.25, 0.05, r);
+          c.start(ctx.currentTime + r);
+        }
+      }
+      function sonMetal(dist) {
+        const ctx = audio();
+        const retard = Math.min(2, dist / 340); // le son met du temps à revenir !
+        for (const freq of [880, 1320, 2150]) {
+          const o = ctx.createOscillator();
+          o.type = "triangle";
+          o.frequency.value = freq;
+          enveloppe(o, 0.003, 0.18, 0.5, retard);
+          o.start(ctx.currentTime + retard);
+          o.stop(ctx.currentTime + retard + 0.6);
+        }
+      }
+      function sonNeige(dist) {
+        const ctx = audio();
+        const retard = Math.min(2, dist / 340);
+        const src = bruitBlanc(0.3);
+        const f = ctx.createBiquadFilter();
+        f.type = "lowpass";
+        f.frequency.value = 900;
+        src.connect(f);
+        enveloppe(f, 0.01, 0.2, 0.3, retard);
+        src.start(ctx.currentTime + retard);
+      }
+      function sonVide() {
+        const ctx = audio();
+        const c = bruitBlanc(0.04);
+        const f = ctx.createBiquadFilter();
+        f.type = "highpass";
+        f.frequency.value = 3000;
+        c.connect(f);
+        enveloppe(f, 0.002, 0.3, 0.04);
+        c.start();
+      }
+      function sonVictoire() {
+        const ctx = audio();
+        [523, 659, 784, 1047].forEach((freq, i) => {
+          const o = ctx.createOscillator();
+          o.type = "triangle";
+          o.frequency.value = freq;
+          enveloppe(o, 0.01, 0.2, 0.5, i * 0.12);
+          o.start(ctx.currentTime + i * 0.12);
+          o.stop(ctx.currentTime + i * 0.12 + 0.6);
+        });
+      }
+
+      /* =====================================================================
+         12. LES COMMANDES (souris, clavier, écran tactile)
+         ===================================================================== */
+      function fovActuel() {
+        return visee.zoom === 0 ? FOV_NORMAL : FOV_NORMAL / ZOOMS[visee.zoom - 1];
+      }
+      function tourner(dx, dy, sensibilite) {
+        const k = sensibilite * (fovActuel() / FOV_NORMAL);
+        visee.lacet = clamp(visee.lacet - dx * k, -1.3, 1.3);
+        visee.tangage = clamp(visee.tangage - dy * k, -0.75, 0.3);
+      }
+      function basculerLunette() {
+        if (etat !== "jeu" || partie.cameraBalle) return;
+        visee.zoom = visee.zoom === 0 ? 2 : 0;
+        document.getElementById("btn-lunette").classList.toggle("actif", visee.zoom > 0);
+      }
+      function changerZoom(sens) {
+        if (etat !== "jeu" || partie.cameraBalle) return;
+        if (visee.zoom === 0) {
+          visee.zoom = 1;
+        } else {
+          visee.zoom = clamp(visee.zoom + sens, 1, ZOOMS.length);
+        }
+        document.getElementById("btn-lunette").classList.toggle("actif", visee.zoom > 0);
+      }
+      function verrouillerSouris() {
+        if (!estMobile && canvas.requestPointerLock && !document.pointerLockElement) {
+          try {
+            const p = canvas.requestPointerLock();
+            if (p && p.catch) p.catch(() => {});
+          } catch (e) {}
+        }
+      }
+
+      // Souris
+      canvas.addEventListener("mousedown", (e) => {
+        if (etat !== "jeu" || estMobile) return;
+        audio();
+        if (!document.pointerLockElement) {
+          verrouillerSouris();
+          return;
+        }
+        if (e.button === 0) tirer();
+        if (e.button === 2) basculerLunette();
+      });
+      canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+      document.addEventListener("mousemove", (e) => {
+        if (etat === "jeu" && document.pointerLockElement === canvas) tourner(e.movementX, e.movementY, 0.0022);
+      });
+      canvas.addEventListener(
+        "wheel",
+        (e) => {
+          e.preventDefault();
+          changerZoom(e.deltaY < 0 ? 1 : -1);
+        },
+        { passive: false }
+      );
+      document.addEventListener("pointerlockchange", () => {
+        if (!document.pointerLockElement && etat === "jeu" && !estMobile) mettrePause(true);
+      });
+
+      // Clavier
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Shift") visee.retient = true;
+        if (etat !== "jeu") return;
+        if (e.code === "Space") {
+          e.preventDefault();
+          tirer();
+        }
+        if (e.key === "e" || e.key === "E") basculerLunette();
+        if (e.key === "p" || e.key === "P") mettrePause(true);
+      });
+      document.addEventListener("keyup", (e) => {
+        if (e.key === "Shift") visee.retient = false;
+      });
+
+      // Tactile : glisser pour viser
+      let doigt = null;
+      canvas.addEventListener("touchstart", (e) => {
+        if (etat !== "jeu") return;
+        audio();
+        const t = e.changedTouches[0];
+        doigt = { id: t.identifier, x: t.clientX, y: t.clientY };
+      });
+      canvas.addEventListener(
+        "touchmove",
+        (e) => {
+          e.preventDefault();
+          if (!doigt || etat !== "jeu") return;
+          for (const t of e.changedTouches) {
+            if (t.identifier !== doigt.id) continue;
+            tourner(t.clientX - doigt.x, t.clientY - doigt.y, 0.0045);
+            doigt.x = t.clientX;
+            doigt.y = t.clientY;
+          }
+        },
+        { passive: false }
+      );
+      canvas.addEventListener("touchend", () => (doigt = null));
+
+      function boutonTactile(id, appui, relache) {
+        const b = document.getElementById(id);
+        b.addEventListener("touchstart", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          audio();
+          appui();
+        });
+        if (relache) b.addEventListener("touchend", (e) => (e.preventDefault(), relache()));
+        b.addEventListener("click", () => !("ontouchstart" in window) && appui());
+      }
+      boutonTactile("btn-tir", tirer);
+      boutonTactile("btn-lunette", basculerLunette);
+      boutonTactile("btn-zoom", () => changerZoom(visee.zoom >= ZOOMS.length ? -2 : 1));
+      boutonTactile(
+        "btn-souffle",
+        () => {
+          visee.retient = true;
+          document.getElementById("btn-souffle").classList.add("actif");
+        },
+        () => {
+          visee.retient = false;
+          document.getElementById("btn-souffle").classList.remove("actif");
+        }
+      );
+      document.getElementById("btn-pause").addEventListener("click", () => mettrePause(true));
+
+      function afficherTactile(oui) {
+        document.getElementById("tactile").classList.toggle("cache", !(oui && estMobile));
+        document.getElementById("btn-pause").classList.toggle("cache", !(oui && estMobile));
+      }
+
+      /* =====================================================================
+         13. LES ÉCRANS (menu, pause, fin)
+         ===================================================================== */
+      function montrerEcran(id) {
+        for (const e of document.querySelectorAll(".ecran")) e.classList.toggle("cache", e.id !== id);
+      }
+      function remplirMenu() {
+        const liste = document.getElementById("liste-missions");
+        liste.innerHTML = "";
+        MISSIONS.forEach((M, i) => {
+          const rec = records["m" + i] || { score: 0, etoiles: 0 };
+          const distances = M.robots.map((r) => r.a[1]);
+          const b = document.createElement("button");
+          b.className = "mission";
+          b.innerHTML = `
+            <div class="num">Mission ${i + 1}</div>
+            <div class="nom">${M.nom}</div>
+            <div class="details">${M.texte}<br>📏 ${Math.min(...distances)} à ${Math.max(...distances.map((d, k) => M.robots[k].b ? Math.max(d, M.robots[k].b[1]) : d))} m · 💨 ${M.vent ? M.vent + " m/s" : "aucun"}</div>
+            <div class="etoiles"><b>${"★".repeat(rec.etoiles)}</b>${"★".repeat(3 - rec.etoiles)}
+            ${rec.score ? `<span class="record">Record : ${rec.score}</span>` : ""}</div>`;
+          b.addEventListener("click", () => {
+            audio();
+            demarrerMission(i);
+          });
+          liste.appendChild(b);
+        });
+      }
+      function mettrePause(oui) {
+        if (oui && etat === "jeu") {
+          etat = "pause";
+          montrerEcran("ecran-pause");
+          afficherTactile(false);
+          visee.retient = false;
+        } else if (!oui && etat === "pause") {
+          etat = "jeu";
+          montrerEcran(null);
+          afficherTactile(true);
+          verrouillerSouris();
+        }
+      }
+      function allerMenu() {
+        etat = "menu";
+        remplirMenu();
+        montrerEcran("ecran-menu");
+        document.getElementById("hud").classList.add("cache");
+        afficherTactile(false);
+        document.body.classList.remove("camera-balle");
+        if (document.pointerLockElement) document.exitPointerLock();
+      }
+      document.getElementById("btn-reprendre").onclick = () => mettrePause(false);
+      document.getElementById("btn-recommencer").onclick = () => demarrerMission(partie.index);
+      document.getElementById("btn-menu-pause").onclick = allerMenu;
+      document.getElementById("btn-rejouer").onclick = () => demarrerMission(partie.index);
+      document.getElementById("btn-suivante").onclick = () => demarrerMission(partie.index + 1);
+      document.getElementById("btn-menu-fin").onclick = allerMenu;
+
+      /* =====================================================================
+         14. HUD ET LUNETTE
+         ===================================================================== */
+      const calque = document.getElementById("calque");
+      const ctx2d = calque.getContext("2d");
+      const elMessages = document.getElementById("messages");
+      function message(texte, classe) {
+        const div = document.createElement("div");
+        div.className = "message " + (classe || "");
+        div.textContent = texte;
+        elMessages.appendChild(div);
+        setTimeout(() => div.remove(), 2300);
+        while (elMessages.children.length > 4) elMessages.firstChild.remove();
+      }
+      function majHud() {
+        if (!partie) return;
+        const abattus = robots.filter((r) => r.etat === "abattu").length;
+        document.getElementById("hud-cibles").textContent = `${abattus} / ${robots.length}`;
+        document.getElementById("hud-score").textContent = partie.score;
+        document.getElementById("hud-balles").textContent = "▮".repeat(partie.balles) + "▯".repeat(Math.max(0, partie.M.balles - partie.balles));
+      }
+
+      let distanceTelemetre = null;
+      function telemetre() {
+        // Rayon tout droit depuis le centre de la lunette jusqu'au sol (ou un robot)
+        camera.getWorldDirection(_a);
+        const o = camera.position;
+        let best = null;
+        for (const r of robots) {
+          if (r.etat === "abattu" || r.etat === "enfui") continue;
+          positionChemin(r, tJeu, _pr);
+          _c.set(_pr.x, _pr.y + 1.1 * r.echelle, _pr.z);
+          const t = _e.subVectors(_c, o).dot(_a);
+          if (t > 0 && _b.copy(o).addScaledVector(_a, t).distanceTo(_c) < 0.8 * r.echelle) best = best === null ? t : Math.min(best, t);
+        }
+        if (best !== null) return { d: best, robot: true };
+        for (let t = 5; t < 1800; t += 3) {
+          _b.copy(o).addScaledVector(_a, t);
+          if (_b.y < hauteur(_b.x, _b.z) || dansMaison(_b)) return { d: t, robot: false };
+        }
+        return null;
+      }
+
+      function dessinerCalque(swayX, swayY) {
+        const w = calque.width,
+          h = calque.height,
+          dpr = Math.min(devicePixelRatio, 2);
+        ctx2d.clearRect(0, 0, w, h);
+        const enLunette = visee.zoom > 0 && partie && !partie.cameraBalle && etat !== "menu";
+        document.getElementById("viseur").classList.toggle("cache", enLunette || !!(partie && partie.cameraBalle));
+        fusil.visible = !enLunette && !(partie && partie.cameraBalle);
+        if (!enLunette) return;
+        const cx = w / 2,
+          cy = h / 2;
+        const R = Math.min(w, h) * 0.46;
+        // Le noir autour du cercle de la lunette
+        ctx2d.fillStyle = "#000";
+        ctx2d.beginPath();
+        ctx2d.rect(0, 0, w, h);
+        ctx2d.arc(cx, cy, R, 0, Math.PI * 2, true);
+        ctx2d.fill();
+        // Ombre intérieure (effet de lentille)
+        const grad = ctx2d.createRadialGradient(cx, cy, R * 0.7, cx, cy, R);
+        grad.addColorStop(0, "rgba(0,0,0,0)");
+        grad.addColorStop(1, "rgba(0,0,0,0.65)");
+        ctx2d.fillStyle = grad;
+        ctx2d.beginPath();
+        ctx2d.arc(cx, cy, R, 0, Math.PI * 2);
+        ctx2d.fill();
+        // Échelle : combien de pixels pour 1 mil (1 millième de radian)
+        const fov = THREE.MathUtils.degToRad(fovActuel());
+        const pxParMil = (h / 2 / Math.tan(fov / 2)) * 0.001;
+        ctx2d.save();
+        ctx2d.beginPath();
+        ctx2d.arc(cx, cy, R, 0, Math.PI * 2);
+        ctx2d.clip();
+        ctx2d.strokeStyle = "rgba(10,10,10,0.92)";
+        ctx2d.fillStyle = "rgba(10,10,10,0.92)";
+        // Grosses branches extérieures
+        const ecart = Math.min(R * 0.8, pxParMil * 10.5);
+        ctx2d.lineWidth = 5 * dpr;
+        ctx2d.beginPath();
+        ctx2d.moveTo(cx - R, cy);
+        ctx2d.lineTo(cx - ecart, cy);
+        ctx2d.moveTo(cx + ecart, cy);
+        ctx2d.lineTo(cx + R, cy);
+        ctx2d.moveTo(cx, cy + ecart);
+        ctx2d.lineTo(cx, cy + R);
+        ctx2d.moveTo(cx, cy - R);
+        ctx2d.lineTo(cx, cy - ecart);
+        ctx2d.stroke();
+        // Fines lignes au centre
+        ctx2d.lineWidth = 1.2 * dpr;
+        ctx2d.beginPath();
+        ctx2d.moveTo(cx - ecart, cy);
+        ctx2d.lineTo(cx + ecart, cy);
+        ctx2d.moveTo(cx, cy - ecart);
+        ctx2d.lineTo(cx, cy + ecart);
+        ctx2d.stroke();
+        // Les points des mils (et leurs numéros sous la croix)
+        ctx2d.font = `${10 * dpr}px Inter, sans-serif`;
+        ctx2d.textBaseline = "middle";
+        for (let i = 1; i <= 10; i++) {
+          const o = i * pxParMil;
+          if (o > ecart) break;
+          const rayon = (i % 2 === 0 ? 2.6 : 1.8) * dpr;
+          for (const [x, y] of [
+            [cx + o, cy],
+            [cx - o, cy],
+            [cx, cy + o],
+            [cx, cy - o],
+          ]) {
+            ctx2d.beginPath();
+            ctx2d.arc(x, y, rayon, 0, Math.PI * 2);
+            ctx2d.fill();
+          }
+          if (i % 2 === 0) ctx2d.fillText(String(i), cx + 7 * dpr, cy + o);
+        }
+        // Le point rouge au centre (la couleur du site !)
+        ctx2d.fillStyle = "#e63946";
+        ctx2d.beginPath();
+        ctx2d.arc(cx, cy, 2.4 * dpr, 0, Math.PI * 2);
+        ctx2d.fill();
+
+        // Aide à la visée : où la balle va vraiment arriver
+        if (partie.aide && !partie.balle) {
+          camera.updateMatrixWorld();
+          const dir = camera.getWorldDirection(new THREE.Vector3());
+          const haut = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
+          const pred = predireTir(creerTir(camera.position, dir, haut, partie.vent, tJeu), 2);
+          if (pred) {
+            const p = pred.point.clone().project(camera);
+            const x = (p.x * 0.5 + 0.5) * w,
+              y = (-p.y * 0.5 + 0.5) * h;
+            ctx2d.strokeStyle = pred.type === "robot" ? "#22c55e" : "rgba(34,197,94,0.75)";
+            ctx2d.lineWidth = 2 * dpr;
+            ctx2d.beginPath();
+            ctx2d.arc(x, y, 7 * dpr, 0, Math.PI * 2);
+            ctx2d.stroke();
+            if (pred.type === "robot") {
+              ctx2d.beginPath();
+              ctx2d.arc(x, y, 2.5 * dpr, 0, Math.PI * 2);
+              ctx2d.fillStyle = "#22c55e";
+              ctx2d.fill();
+            }
+          }
+        }
+
+        // Un « ! » au-dessus des robots qui s'enfuient
+        ctx2d.font = `800 ${22 * dpr}px Inter, sans-serif`;
+        ctx2d.textAlign = "center";
+        for (const r of robots) {
+          if (r.etat !== "fuite") continue;
+          const p = _a.copy(r.pos).setY(r.pos.y + 2.4 * r.echelle).project(camera);
+          if (p.z > 1) continue;
+          ctx2d.fillStyle = "#ff4455";
+          ctx2d.fillText("!", (p.x * 0.5 + 0.5) * w, (-p.y * 0.5 + 0.5) * h);
+        }
+        ctx2d.restore();
+
+        // Télémètre et zoom, en bas du cercle
+        ctx2d.textAlign = "center";
+        ctx2d.font = `700 ${14 * dpr}px Inter, sans-serif`;
+        ctx2d.fillStyle = "#fff";
+        const tel = distanceTelemetre;
+        const txt = tel ? `${Math.round(tel.d)} m${tel.robot ? " · CIBLE" : ""}` : "--- m";
+        ctx2d.fillText(txt, cx, cy + R + 22 * dpr > h - 6 ? cy + R - 26 * dpr : cy + R + 22 * dpr);
+        ctx2d.textAlign = "left";
+        ctx2d.fillText(`×${ZOOMS[visee.zoom - 1]}`, cx + R * 0.72, cy + R * 0.72);
+        ctx2d.textAlign = "start";
+      }
+
+      function redimensionner() {
+        const w = innerWidth,
+          h = innerHeight;
+        renderer.setSize(w, h, false);
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        const dpr = Math.min(devicePixelRatio, 2);
+        calque.width = w * dpr;
+        calque.height = h * dpr;
+      }
+      addEventListener("resize", redimensionner);
+      redimensionner();
+
+      /* =====================================================================
+         15. LA BOUCLE DE JEU : appelée ~60 fois par seconde
+         ===================================================================== */
+      const horloge = new THREE.Clock();
+      let compteurTelemetre = 0;
+      const _vent = new THREE.Vector3();
+
+      function boucle() {
+        requestAnimationFrame(boucle);
+        const dtReel = Math.min(horloge.getDelta(), 0.05);
+        tReel += dtReel;
+        let echelleTemps = 1;
+
+        if (etat === "jeu" || etat === "fin" || (etat === "menu" && !partie)) {
+          // Caméra balle : on ralentit le temps pendant le vol de la balle
+          const cb = partie && partie.cameraBalle;
+          if (cb) {
+            cb.t += dtReel;
+            if (cb.phase === "vol") echelleTemps = clamp(cb.duree / 1.9, 0.015, 1);
+            else {
+              echelleTemps = 0.2;
+              if (cb.t > 1.6) {
+                partie.cameraBalle = null;
+                document.body.classList.remove("camera-balle");
+                document.getElementById("label-balle").classList.add("cache");
+              }
+            }
+          }
+          const dt = dtReel * echelleTemps;
+          if (etat === "jeu" || etat === "fin") tJeu += dt;
+
+          if (partie && etat === "jeu") {
+            // Le vent souffle par rafales
+            const M = partie.M;
+            const rafale = Math.sin(tJeu * 0.31) * 0.6 + Math.sin(tJeu * 0.77 + 2) * 0.4;
+            partie.vent.copy(partie.ventBase).multiplyScalar(1 + (M.vent ? (rafale * M.rafales) / M.vent : 0));
+            if (!partie.resultat) partie.temps = Math.max(0, partie.temps - dt);
+            majBalle(dt);
+            // Les robots avancent
+            for (const r of robots) {
+              if (r.etat === "abattu" || r.etat === "enfui") continue;
+              positionChemin(r, tJeu, r.pos);
+              const suivante = positionChemin(r, tJeu + 0.1, _c);
+              const vx = suivante.x - r.pos.x,
+                vz = suivante.z - r.pos.z;
+              const vitesse = Math.hypot(vx, vz) * 10;
+              const g = r.modele.g;
+              g.position.copy(r.pos);
+              if (vitesse > 0.05) g.rotation.y = Math.atan2(-vx, -vz);
+              else if (r.statique) g.rotation.y = 0;
+              r.marche += dt * vitesse * 3.2 / r.echelle;
+              const amp = Math.min(0.7, vitesse * 0.35);
+              r.modele.jambes.forEach((j, k) => (j.rotation.x = Math.sin(r.marche + k * Math.PI) * amp));
+              r.modele.bras.forEach((b, k) => (b.rotation.x = Math.sin(r.marche + k * Math.PI + Math.PI) * amp * 0.8));
+              r.modele.corps.position.y = Math.abs(Math.sin(r.marche)) * 0.04 * (amp > 0 ? 1 : 0);
+              r.modele.bout.visible = Math.sin(tReel * 6 + r.id) > 0;
+              if (r.etat === "fuite" && r.pos.distanceTo(r.fuite.cible) < 0.5) {
+                r.etat = "enfui";
+                scene.remove(g);
+              }
+              // Robot arrivé au bout du chemin du col : il s'échappe
+              if (r.allerSimple && r.etat === "patrouille" && r.pos.distanceTo(_c.set(r.b.x, r.pos.y, r.b.z)) < 0.3) {
+                r.etat = "enfui";
+                scene.remove(g);
+              }
+            }
+            if (!partie.resultat) verifierFin();
+          }
+          majDebris(dt);
+          poussiere.maj(dt);
+          etincelles.maj(dt);
+
+          // Neige qui tombe et suit le vent
+          const v = partie ? partie.vent : _vent.set(1.5, 0, 0);
+          const p = flocons.pos;
+          const chute = (partie && partie.M.blizzard ? 3 : 1.2) * dt;
+          for (let i = 0; i < NB_FLOCONS; i++) {
+            const k = i * 3;
+            p[k] += (v.x * 0.9 + Math.sin(tReel + i) * 0.3) * dt;
+            p[k + 1] -= chute;
+            p[k + 2] += v.z * 0.9 * dt;
+            if (p[k + 1] < -10) p[k + 1] += 90;
+            if (p[k] > 120) p[k] -= 240;
+            if (p[k] < -120) p[k] += 240;
+          }
+          flocons.geo.attributes.position.needsUpdate = true;
+        }
+
+        // Respiration et tremblement de la lunette
+        if (etat === "jeu") {
+          if (visee.essouffle > 0) {
+            visee.essouffle -= dtReel;
+            visee.souffle = Math.min(1, visee.souffle + dtReel * 0.15);
+          } else if (visee.retient && visee.zoom > 0) {
+            visee.souffle -= dtReel * 0.22;
+            if (visee.souffle <= 0) {
+              visee.souffle = 0;
+              visee.essouffle = 2.5;
+              message("À bout de souffle !", "petit rouge");
+            }
+          } else {
+            visee.souffle = Math.min(1, visee.souffle + dtReel * 0.2);
+          }
+          visee.recul = Math.max(0, visee.recul - dtReel * 3.5);
+          visee.culasse = Math.max(0, visee.culasse - dtReel);
+          const jauge = document.getElementById("souffle-rempli");
+          jauge.style.width = visee.souffle * 100 + "%";
+          document.getElementById("souffle").classList.toggle("essouffle", visee.essouffle > 0);
+          document.getElementById("souffle").style.opacity = visee.zoom > 0 ? 1 : 0.4;
+        }
+        const stable = visee.retient && visee.essouffle <= 0 && visee.souffle > 0 ? 0.12 : visee.essouffle > 0 ? 2.4 : 1;
+        const A = (visee.zoom > 0 ? 0.0011 : 0.0006) * stable;
+        const swayX = A * (Math.sin(tReel * 0.83) * 0.6 + Math.sin(tReel * 2.1 + 1.3) * 0.25 + Math.sin(tReel * 5.3) * 0.08);
+        const swayY = A * (Math.sin(tReel * 1.27 + 0.5) * 0.55 + Math.sin(tReel * 1.6) * 0.45);
+
+        // Placement de la caméra
+        const cb = partie && partie.cameraBalle;
+        if (cb && partie) {
+          // Caméra balle : on suit la balle de près, puis on tourne autour de l'impact
+          camera.fov = 45;
+          if (cb.phase === "vol" && partie.balle) {
+            const dir = partie.balle.dir;
+            const droite = _e.set(-dir.z, 0, dir.x).normalize();
+            camera.position.copy(balleMesh.position).addScaledVector(dir, -1.6).addScaledVector(droite, 0.45).add(_d.set(0, 0.22, 0));
+            camera.lookAt(_c.copy(balleMesh.position).addScaledVector(dir, 6));
+          } else if (cb.impact) {
+            const a = cb.t * 0.9 + 0.6;
+            camera.position.set(cb.impact.x + Math.sin(a) * 5, cb.impact.y + 1.6, cb.impact.z + Math.cos(a) * 5);
+            camera.lookAt(cb.impact);
+          }
+        } else {
+          camera.position.copy(POSITION_JOUEUR);
+          camera.rotation.set(visee.tangage + swayY + visee.recul * 0.03, visee.lacet + swayX, 0);
+          camera.fov = lerp(camera.fov, fovActuel(), visee.zoom > 0 ? 0.35 : 0.25);
+          if (etat === "menu" && !partie) {
+            // Sur le menu : la caméra balaie lentement la vallée
+            camera.rotation.set(-0.16 + Math.sin(tReel * 0.1) * 0.03, Math.sin(tReel * 0.07) * 0.4, 0);
+            camera.fov = FOV_NORMAL;
+          }
+          // Petit mouvement du fusil (recul et respiration)
+          fusil.position.set(0.2, -0.2 + visee.recul * 0.03, -0.38 + visee.recul * 0.09);
+          fusil.rotation.x = visee.recul * 0.25;
+        }
+        camera.updateProjectionMatrix();
+        const echellePoints = (renderer.domElement.height / 2) / Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
+        poussiere.mat.uniforms.echelle.value = echellePoints;
+        etincelles.mat.uniforms.echelle.value = echellePoints;
+        flocons.mat.uniforms.echelle.value = echellePoints;
+        domeCiel.position.copy(camera.position);
+        // Les flocons suivent le joueur (sauf caméra balle, où ils restent sur place)
+        if (!cb) flocons.pts.position.set(camera.position.x, camera.position.y - 50, camera.position.z);
+
+        if (partie && etat === "jeu") {
+          // Vent affiché par rapport à la direction où l'on regarde
+          const lac = camera.rotation.y;
+          const avant = { x: -Math.sin(lac), z: -Math.cos(lac) };
+          const droite = { x: Math.cos(lac), z: -Math.sin(lac) };
+          const vr = partie.vent.x * droite.x + partie.vent.z * droite.z;
+          const vf = partie.vent.x * avant.x + partie.vent.z * avant.z;
+          document.getElementById("vent-fleche").style.transform = `rotate(${Math.atan2(vr, vf)}rad)`;
+          document.getElementById("vent-valeur").textContent = partie.vent.length().toFixed(1).replace(".", ",") + " m/s";
+          const m = Math.floor(partie.temps / 60),
+            s = Math.floor(partie.temps % 60);
+          const elT = document.getElementById("hud-temps");
+          elT.textContent = `${m}:${String(s).padStart(2, "0")}`;
+          elT.style.color = partie.temps < 15 ? "#ff8a93" : "";
+          if (visee.zoom > 0 && ++compteurTelemetre % 5 === 0) {
+            camera.updateMatrixWorld();
+            distanceTelemetre = telemetre();
+          }
+          majHud();
+        }
+        if (partie && partie.finDans > 0 && !partie.cameraBalle) {
+          partie.finDans -= dtReel;
+          if (partie.finDans <= 0 && etat === "jeu") afficherFin();
+        }
+
+        renderer.render(scene, camera);
+        dessinerCalque(swayX, swayY);
+      }
+
+      remplirMenu();
+      boucle();
+
+      // Petit accès pour les tests automatiques (captures d'écran)
+      window.__jeu = { demarrerMission, tirer, visee, robots: () => robots, partie: () => partie, camera, positionChemin, hauteur, get tJeu() { return tJeu; } };
+    </script>
+  </body>
+</html>
