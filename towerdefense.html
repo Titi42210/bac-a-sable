@@ -455,6 +455,158 @@
         margin-top: 40px;
       }
 
+      /* ---------- Ma progression : record + transfert par QR code ---------- */
+      .progression {
+        margin-top: 10px;
+        background: linear-gradient(135deg, var(--accent), #b91c2c);
+        color: white;
+        border-radius: 16px;
+        padding: 14px 16px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      .progression .texte {
+        flex: 1 1 200px;
+        font-size: 0.92rem;
+      }
+      .progression .texte b {
+        display: block;
+        font-size: 1rem;
+      }
+      .progression .texte span {
+        opacity: 0.85;
+      }
+      .progression .bouton {
+        background: white;
+        color: var(--accent);
+        padding: 10px 16px;
+        font-size: 0.92rem;
+        box-shadow: 0 8px 24px -10px rgba(0, 0, 0, 0.35);
+      }
+
+      /* Fenêtre par-dessus la page (partage et import) */
+      .voile {
+        position: fixed;
+        inset: 0;
+        background: rgba(29, 29, 31, 0.55);
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+        z-index: 20;
+      }
+      .voile.ouvert {
+        display: flex;
+      }
+      .fenetre {
+        background: var(--carte);
+        border-radius: 24px;
+        padding: 26px;
+        width: min(400px, 100%);
+        max-height: 100%;
+        overflow-y: auto;
+        text-align: center;
+        box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.5);
+        animation: monte 0.3s ease;
+      }
+      .fenetre h3 {
+        margin: 0 0 6px;
+        font-size: 1.2rem;
+        letter-spacing: -0.02em;
+      }
+      .fenetre p {
+        margin: 0 0 16px;
+        color: var(--texte-doux);
+        font-size: 0.9rem;
+      }
+      .fenetre .comparaison {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        margin-bottom: 16px;
+      }
+      .fenetre .comparaison div {
+        border: 1px solid var(--bordure);
+        border-radius: 14px;
+        padding: 10px;
+        font-size: 0.8rem;
+        color: var(--texte-doux);
+      }
+      .fenetre .comparaison b {
+        display: block;
+        font-size: 1.1rem;
+        color: var(--texte);
+        font-variant-numeric: tabular-nums;
+      }
+      .fenetre .comparaison .recu {
+        border-color: var(--accent);
+        background: var(--accent-doux);
+      }
+      .qr {
+        display: grid;
+        place-items: center;
+        padding: 14px;
+        border: 1px solid var(--bordure);
+        border-radius: 18px;
+        margin-bottom: 14px;
+      }
+      .qr img {
+        width: 100%;
+        max-width: 240px;
+        height: auto;
+        image-rendering: pixelated;
+      }
+      .lien-partage {
+        width: 100%;
+        font: inherit;
+        font-size: 0.8rem;
+        padding: 10px 12px;
+        border-radius: 10px;
+        border: 1px solid var(--bordure);
+        background: var(--fond);
+        color: var(--texte-doux);
+        margin-bottom: 12px;
+      }
+      .fenetre .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        justify-content: center;
+      }
+      .fenetre .actions .bouton {
+        flex: 1;
+        min-width: 110px;
+        padding: 11px 14px;
+        font-size: 0.9rem;
+      }
+
+      .toast {
+        position: fixed;
+        left: 50%;
+        bottom: 24px;
+        transform: translate(-50%, 90px);
+        background: var(--texte);
+        color: white;
+        padding: 10px 18px;
+        border-radius: 12px;
+        font-size: 0.9rem;
+        font-weight: 600;
+        transition: transform 0.25s, opacity 0.25s;
+        opacity: 0;
+        pointer-events: none;
+        z-index: 30;
+      }
+      .toast.visible {
+        transform: translate(-50%, 0);
+        opacity: 1;
+      }
+      /* Dans la fenêtre d'import, le choix conseillé prend toute la largeur */
+      #import-meilleur {
+        flex-basis: 100%;
+      }
+
       /* Sur téléphone : on resserre un peu */
       @media (max-width: 560px) {
         .conteneur {
@@ -469,6 +621,13 @@
         }
         .compteur .ico {
           display: none;
+        }
+        .commandes {
+          gap: 6px;
+        }
+        .commandes .bouton-vide {
+          min-width: 48px;
+          padding: 12px 10px;
         }
         .tourelle .nom {
           font-size: 0.7rem;
@@ -553,6 +712,7 @@
         <button class="bouton bouton-plein" id="btn-vague">Lancer la vague 1 ▶</button>
         <button class="bouton bouton-vide" id="btn-vitesse" title="Vitesse">×1</button>
         <button class="bouton bouton-vide" id="btn-pause" title="Pause">❚❚</button>
+        <button class="bouton bouton-vide" id="btn-son" title="Musique (touche M)" aria-label="Couper la musique">🔊</button>
       </div>
 
       <!-- La boutique : les boutons sont créés par le JavaScript -->
@@ -560,6 +720,15 @@
 
       <!-- Le panneau d'info : son contenu change selon ce qui est choisi -->
       <div class="panneau" id="panneau"></div>
+
+      <!-- Ma progression : on peut l'emporter sur un autre appareil avec un QR code -->
+      <div class="progression">
+        <div class="texte">
+          <b id="progression-record">Pas encore de record</b>
+          <span>Joue sur un autre appareil sans perdre ton record.</span>
+        </div>
+        <button class="bouton" id="btn-partager" type="button">📲 Transférer ma progression</button>
+      </div>
 
       <!-- Le bestiaire : présentation des ennemis -->
       <section class="bestiaire">
@@ -570,6 +739,42 @@
 
       <footer>Fait avec curiosité (et un peu d'IA) · 2026</footer>
     </div>
+
+    <div class="toast" id="toast"></div>
+
+    <!-- Fenêtre de partage : QR code + lien -->
+    <div class="voile" id="voile-partage">
+      <div class="fenetre" role="dialog" aria-modal="true" aria-labelledby="titre-partage">
+        <h3 id="titre-partage">📲 Transférer ma progression</h3>
+        <p id="partage-resume"></p>
+        <div class="qr" id="qr"></div>
+        <input class="lien-partage" id="lien-partage" readonly />
+        <div class="actions">
+          <button type="button" class="bouton bouton-plein" id="copier-lien">Copier le lien</button>
+          <button type="button" class="bouton bouton-vide" id="fermer-partage">Fermer</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Fenêtre affichée quand on ouvre un lien de progression -->
+    <div class="voile" id="voile-import">
+      <div class="fenetre" role="dialog" aria-modal="true" aria-labelledby="titre-import">
+        <h3 id="titre-import">📥 Progression reçue</h3>
+        <p>Ce lien vient d'un autre appareil. Que veux-tu en faire ?</p>
+        <div class="comparaison">
+          <div class="recu">Reçu<b id="import-recu">–</b><span id="import-recu-vague"></span></div>
+          <div>Sur cet appareil<b id="import-ici">–</b><span id="import-ici-vague"></span></div>
+        </div>
+        <div class="actions">
+          <button type="button" class="bouton bouton-plein" id="import-meilleur">Garder le meilleur</button>
+          <button type="button" class="bouton bouton-vide" id="import-remplacer">Remplacer</button>
+          <button type="button" class="bouton bouton-vide" id="import-ignorer">Ignorer</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Petite bibliothèque pour dessiner le QR code (qrcode-generator, licence MIT) -->
+    <script src="js/qrcode.js"></script>
 
     <script>
       // =====================================================================
@@ -1859,6 +2064,15 @@
         return r.score ? `🏆 Record : ${r.score.toLocaleString("fr-FR")} points (vague ${r.vague})` : "";
       }
 
+      // Met à jour les endroits qui affichent le record
+      function majRecordAffiche() {
+        const r = lireRecord();
+        el("progression-record").textContent = r.score
+          ? `🏆 Ton record : ${r.score.toLocaleString("fr-FR")} points (vague ${r.vague})`
+          : "Pas encore de record";
+        if (jeu.etat === "accueil") el("record-depart").textContent = texteRecord();
+      }
+
       function nouvellePartie() {
         Object.assign(jeu, {
           etat: "pret", argent: ARGENT_DEPART, vies: VIES_DEPART, vague: 0, score: 0,
@@ -1882,6 +2096,7 @@
         el("fin-texte").textContent = `Tu as tenu ${vaguesTenues} vague${vaguesTenues > 1 ? "s" : ""} et marqué ${jeu.score.toLocaleString("fr-FR")} points.`;
         el("fin-record").textContent = battu && ancien.score ? `Ancien record : ${ancien.score.toLocaleString("fr-FR")} points` : texteRecord();
         el("ecran-fin").hidden = false;
+        majRecordAffiche();
         majInterface(true);
       }
 
@@ -1899,7 +2114,7 @@
 
       // Raccourcis clavier sur ordinateur : 1 à 4, Espace, Échap
       document.addEventListener("keydown", (ev) => {
-        if (jeu.etat === "accueil" || jeu.etat === "fin") return;
+        if (jeu.etat === "accueil" || jeu.etat === "fin" || fenetreOuverte()) return;
         const type = Object.keys(TOURELLES).find((k) => TOURELLES[k].touche === ev.key);
         if (type) choisirTourelle(type);
         if (ev.key === " ") {
@@ -1917,14 +2132,349 @@
 
       // Met le jeu en pause si on change d'onglet
       document.addEventListener("visibilitychange", () => {
+        majMusique();
         if (document.hidden && jeu.etat === "vague") {
           jeu.pause = true;
           majInterface(true);
         }
       });
 
+      // =====================================================================
+      // 9. LA MUSIQUE : une petite mélodie de Noël, jouée par le navigateur
+      //    Aucun fichier son : chaque note est fabriquée avec Web Audio.
+      //    Elle ne démarre qu'après une première action du joueur (règle des navigateurs).
+      // =====================================================================
+
+      const SON_CLE = "td-sapin-son";
+      let sonActif = localStorage.getItem(SON_CLE) !== "0";
+      let joueurAAgi = false;
+      let audio = null;               // le "studio" Web Audio, créé au premier clic
+
+      const TEMPO = 126;              // battements par minute
+      const DUREE_PAS = 60 / TEMPO / 2; // un pas = une croche
+
+      // La mélodie, mesure par mesure (8 croches par mesure).
+      //   "C5" = do de la 5e octave   "-" = on tient la note   "." = silence
+      const MELODIE = [
+        // Partie A
+        "G4 - C5 D5 E5 - G5 -", "A5 - G5 E5 C5 - - -", "F5 - A5 - G5 F5 E5 D5", "D5 - B4 - G4 - - -",
+        "E5 - G5 C6 B5 - G5 -", "A5 G5 E5 - C5 - D5 -", "F5 - E5 D5 B4 - D5 -", "C5 - - - . . G4 -",
+        // Partie B
+        "A5 - - C6 A5 - F5 -", "G5 - E5 - C5 - E5 -", "F5 A5 C6 - A5 - F5 -", "G5 - - - D5 - - -",
+        "E5 G5 B5 - G5 - E5 -", "A5 - C6 - B5 A5 G5 -", "F5 - A5 - G5 - B4 D5", "C5 - E5 G5 C6 - . .",
+      ];
+      // Les accords, un par mesure ("Dm G" = deux accords dans la mesure)
+      const ACCORDS = [
+        "C", "Am", "F", "G", "C", "Am", "Dm G", "C",
+        "F", "C", "F", "G", "Em", "Am", "Dm G", "C",
+      ];
+      const NOTES_ACCORD = {
+        C: [48, 52, 55], Am: [45, 48, 52], F: [41, 45, 48], G: [43, 47, 50], Dm: [38, 41, 45], Em: [40, 43, 47],
+      };
+
+      // On transforme la partition en liste de notes : { pas, midi, duree }
+      const NOMS_NOTES = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+      const PARTITION = [];
+      MELODIE.forEach((mesure, m) => {
+        mesure.split(" ").forEach((jeton, i) => {
+          const pas = m * 8 + i;
+          if (jeton === "-") {
+            if (PARTITION.length) PARTITION[PARTITION.length - 1].duree++;
+          } else if (jeton !== ".") {
+            const midi = 12 * (Number(jeton[1]) + 1) + NOMS_NOTES[jeton[0]];
+            PARTITION.push({ pas, midi, duree: 1 });
+          } else {
+            PARTITION.push({ pas, midi: 0, duree: 1 }); // silence : stoppe le "-" suivant
+          }
+        });
+      });
+      const NB_PAS = MELODIE.length * 8;
+      const notesParPas = {};
+      PARTITION.forEach((n) => n.midi && (notesParPas[n.pas] = n));
+
+      const frequence = (midi) => 440 * Math.pow(2, (midi - 69) / 12);
+
+      function creerAudio() {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return null;
+        const ctx = new Ctx();
+        const maitre = ctx.createGain();
+        maitre.gain.value = 0;
+        const compresseur = ctx.createDynamicsCompressor();
+        maitre.connect(compresseur).connect(ctx.destination);
+        // Un petit bout de "bruit blanc" pour les grelots
+        const bruit = ctx.createBuffer(1, ctx.sampleRate * 0.2, ctx.sampleRate);
+        const d = bruit.getChannelData(0);
+        for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+        return { ctx, maitre, bruit, pas: 0, prochain: 0, minuterie: null };
+      }
+
+      // Une note : un oscillateur + une enveloppe de volume qui retombe
+      function note(type, f, t, duree, volume, filtre) {
+        const { ctx, maitre } = audio;
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = type;
+        osc.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(volume, t + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + duree);
+        let sortie = osc.connect(g);
+        if (filtre) {
+          const lp = ctx.createBiquadFilter();
+          lp.type = "lowpass";
+          lp.frequency.value = filtre;
+          sortie = g.connect(lp);
+        }
+        sortie.connect(maitre);
+        osc.start(t);
+        osc.stop(t + duree + 0.05);
+      }
+
+      function grelot(t, volume) {
+        const { ctx, maitre, bruit } = audio;
+        const src = ctx.createBufferSource();
+        src.buffer = bruit;
+        const bp = ctx.createBiquadFilter();
+        bp.type = "highpass";
+        bp.frequency.value = 7000;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(volume, t);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.07);
+        src.connect(bp).connect(g).connect(maitre);
+        src.start(t);
+        src.stop(t + 0.1);
+      }
+
+      // Joue tout ce qui tombe sur un pas donné
+      function jouerPas(pas, t) {
+        const mesure = Math.floor(pas / 8);
+        const dansMesure = pas % 8;
+        const accords = ACCORDS[mesure].split(" ");
+        const accord = NOTES_ACCORD[accords[dansMesure < 4 ? 0 : accords.length - 1]];
+
+        // Mélodie : un son de clochette (deux ondes, la 2e plus aiguë)
+        const n = notesParPas[pas];
+        if (n) {
+          const longueur = n.duree * DUREE_PAS + 0.25;
+          note("triangle", frequence(n.midi), t, longueur, 0.32);
+          note("sine", frequence(n.midi) * 3, t, 0.25, 0.05);
+        }
+        // Basse « oum-pa » : la fondamentale puis la quinte
+        if (dansMesure === 0 || dansMesure === 4) {
+          const basse = dansMesure === 0 || accords.length > 1 ? accord[0] : accord[2] - 12;
+          note("triangle", frequence(basse), t, 0.4, 0.45);
+        }
+        // Accords piqués sur les contretemps
+        if (dansMesure === 2 || dansMesure === 6) {
+          accord.forEach((m) => note("square", frequence(m + 12), t, 0.16, 0.035, 1600));
+        }
+        // Grelots de traîneau sur chaque croche, plus forts sur les contretemps
+        grelot(t, dansMesure % 2 ? 0.05 : 0.025);
+      }
+
+      function planifier() {
+        while (audio.prochain < audio.ctx.currentTime + 0.15) {
+          jouerPas(audio.pas, audio.prochain);
+          audio.prochain += DUREE_PAS;
+          audio.pas = (audio.pas + 1) % NB_PAS;
+        }
+      }
+
+      // Allume ou éteint la musique selon le bouton, l'onglet visible, etc.
+      function majMusique() {
+        const doitJouer = sonActif && joueurAAgi && !document.hidden;
+        if (doitJouer) {
+          if (!audio) audio = creerAudio();
+          if (!audio) return;
+          audio.ctx.resume();
+          if (!audio.minuterie) {
+            audio.prochain = audio.ctx.currentTime + 0.05;
+            audio.minuterie = setInterval(planifier, 25);
+            planifier();
+          }
+          audio.maitre.gain.cancelScheduledValues(audio.ctx.currentTime);
+          audio.maitre.gain.setTargetAtTime(0.22, audio.ctx.currentTime, 0.3);
+        } else if (audio && audio.minuterie) {
+          const a = audio;
+          a.maitre.gain.cancelScheduledValues(a.ctx.currentTime);
+          a.maitre.gain.setTargetAtTime(0, a.ctx.currentTime, 0.08);
+          clearInterval(a.minuterie);
+          a.minuterie = null;
+          setTimeout(() => {
+            if (!a.minuterie) a.ctx.suspend();
+          }, 400);
+        }
+      }
+
+      function majBoutonSon() {
+        el("btn-son").textContent = sonActif ? "🔊" : "🔇";
+        el("btn-son").setAttribute("aria-label", sonActif ? "Couper la musique" : "Remettre la musique");
+        el("btn-son").classList.toggle("actif", !sonActif);
+      }
+
+      function basculerSon() {
+        sonActif = !sonActif;
+        localStorage.setItem(SON_CLE, sonActif ? "1" : "0");
+        majBoutonSon();
+        majMusique();
+        toast(sonActif ? "🎵 Musique remise" : "🔇 Musique coupée");
+      }
+
+      // La première action du joueur (clic, toucher, touche) autorise le son
+      function premiereAction() {
+        if (joueurAAgi) return;
+        joueurAAgi = true;
+        majMusique();
+      }
+      ["pointerdown", "touchend", "keydown"].forEach((t) =>
+        document.addEventListener(t, premiereAction, { capture: true })
+      );
+      el("btn-son").addEventListener("click", basculerSon);
+      document.addEventListener("keydown", (ev) => {
+        if (ev.key === "m" || ev.key === "M") basculerSon();
+      });
+      majBoutonSon();
+
+      // =====================================================================
+      // 10. TRANSFÉRER SA PROGRESSION (lien + QR code)
+      //     La progression tient dans le lien : towerdefense.html#etat=...
+      //     Rien n'est envoyé sur Internet.
+      // =====================================================================
+
+      let minuterieToast;
+      function toast(texte) {
+        const t = el("toast");
+        t.textContent = texte;
+        t.classList.add("visible");
+        clearTimeout(minuterieToast);
+        minuterieToast = setTimeout(() => t.classList.remove("visible"), 2000);
+      }
+
+      const fenetreOuverte = () => !!document.querySelector(".voile.ouvert");
+      const points_ = (n) => n.toLocaleString("fr-FR") + " pts";
+
+      function encoderEtat() {
+        const r = lireRecord();
+        const paquet = { v: 1, r: { s: r.score, v: r.vague }, m: sonActif ? 1 : 0 };
+        return btoa(JSON.stringify(paquet)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+      }
+
+      function decoderEtat(texte) {
+        try {
+          let b64 = texte.replace(/-/g, "+").replace(/_/g, "/");
+          while (b64.length % 4) b64 += "=";
+          const p = JSON.parse(atob(b64));
+          const entier = (x, max) => (Number.isInteger(x) && x >= 0 && x <= max ? x : 0);
+          return {
+            score: entier(p.r && p.r.s, 1e9),
+            vague: entier(p.r && p.r.v, 1e5),
+            son: p.m === 0 ? false : p.m === 1 ? true : null,
+          };
+        } catch (e) {
+          return null;
+        }
+      }
+
+      function ouvrirPartage() {
+        if (jeu.etat === "vague" && !jeu.pause) {
+          jeu.pause = true;
+          majInterface(true);
+        }
+        const r = lireRecord();
+        const lien = location.href.split("#")[0] + "#etat=" + encoderEtat();
+        el("partage-resume").textContent = r.score
+          ? `Record : ${points_(r.score)} (vague ${r.vague}). Scanne ce code avec l'autre appareil pour l'y retrouver.`
+          : "Pas encore de record : joue une partie d'abord ! Ton réglage de musique sera quand même transféré.";
+        el("lien-partage").value = lien;
+        const zone = el("qr");
+        zone.replaceChildren();
+        if (typeof qrcode === "function") {
+          const qr = qrcode(0, "M");
+          qr.addData(lien);
+          qr.make();
+          const img = new Image();
+          img.src = qr.createDataURL(8, 2);
+          img.alt = "QR code du lien de transfert";
+          zone.append(img);
+        } else {
+          const p = document.createElement("p");
+          p.textContent = "QR code indisponible : copie le lien à la place.";
+          zone.append(p);
+        }
+        el("voile-partage").classList.add("ouvert");
+      }
+
+      function fermerFenetres() {
+        el("voile-partage").classList.remove("ouvert");
+        if (el("voile-import").classList.contains("ouvert")) el("import-ignorer").click();
+      }
+
+      el("btn-partager").addEventListener("click", ouvrirPartage);
+      el("fermer-partage").addEventListener("click", fermerFenetres);
+      document.querySelectorAll(".voile").forEach((v) =>
+        v.addEventListener("click", (ev) => ev.target === v && fermerFenetres())
+      );
+      document.addEventListener("keydown", (ev) => {
+        if (ev.key === "Escape") fermerFenetres();
+      });
+      el("copier-lien").addEventListener("click", () => {
+        const champ = el("lien-partage");
+        const fini = () => toast("Lien copié ✓");
+        const ancienne = () => {
+          champ.select();
+          document.execCommand("copy");
+          fini();
+        };
+        if (navigator.clipboard) navigator.clipboard.writeText(champ.value).then(fini, ancienne);
+        else ancienne();
+      });
+
+      // À l'ouverture d'un lien de transfert : on demande quoi faire
+      function verifierImport() {
+        const m = location.hash.match(/etat=([A-Za-z0-9_-]+)/);
+        if (!m) return;
+        const enlever = () => history.replaceState(null, "", location.pathname + location.search);
+        const recu = decoderEtat(m[1]);
+        if (!recu) {
+          enlever();
+          return toast("Lien de transfert illisible");
+        }
+        const ici = lireRecord();
+        el("import-recu").textContent = recu.score ? points_(recu.score) : "Aucun";
+        el("import-recu-vague").textContent = recu.score ? `vague ${recu.vague}` : "";
+        el("import-ici").textContent = ici.score ? points_(ici.score) : "Aucun";
+        el("import-ici-vague").textContent = ici.score ? `vague ${ici.vague}` : "";
+        el("voile-import").classList.add("ouvert");
+
+        const terminer = (record, message) => {
+          if (record.score) localStorage.setItem(RECORD_CLE, JSON.stringify(record));
+          else localStorage.removeItem(RECORD_CLE);
+          if (recu.son !== null && recu.son !== sonActif) {
+            sonActif = recu.son;
+            localStorage.setItem(SON_CLE, sonActif ? "1" : "0");
+            majBoutonSon();
+            majMusique();
+          }
+          el("voile-import").classList.remove("ouvert");
+          enlever();
+          majRecordAffiche();
+          toast(message);
+        };
+        el("import-meilleur").onclick = () =>
+          terminer(recu.score > ici.score ? { score: recu.score, vague: recu.vague } : ici, "Meilleur record gardé ✓");
+        el("import-remplacer").onclick = () =>
+          terminer({ score: recu.score, vague: recu.vague }, "Progression remplacée ✓");
+        el("import-ignorer").onclick = () => {
+          el("voile-import").classList.remove("ouvert");
+          enlever();
+        };
+      }
+
       // C'est parti !
       el("record-depart").textContent = texteRecord();
+      majRecordAffiche();
+      verifierImport();
       window.addEventListener("resize", redimensionner);
       redimensionner();
       majInterface();
