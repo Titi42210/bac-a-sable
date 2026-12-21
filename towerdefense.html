@@ -1,0 +1,1934 @@
+<!DOCTYPE html>
+<!--
+  TOWER DEFENSE : LES GARDIENS DU SAPIN
+
+  Des petites créatures gourmandes, les Grignous, descendent de la montagne
+  pour voler les cadeaux posés sous le sapin. Pose des tourelles le long du
+  chemin pour les arrêter avant qu'elles n'atteignent les cadeaux.
+
+  Comment ça marche :
+    - 4 tourelles : Lance-boules, Givreur (ralentit), Pétard (dégâts de zone),
+      Étoile filante (gros dégâts de loin). Chacune s'améliore 2 fois.
+    - Chaque Grignou arrêté rapporte des pièces ; chaque Grignou qui passe
+      coûte des vies (des cadeaux). Plus de cadeaux = partie terminée.
+    - Les vagues deviennent de plus en plus dures, sans fin : le but est
+      d'aller le plus loin possible. Le meilleur score est retenu par le navigateur.
+
+  Ce fichier contient les 3 langages du web :
+    - HTML (la structure), dans la partie <body>
+    - CSS (l'apparence), dans la balise <style>
+    - JavaScript (le jeu lui-même, dessiné dans un <canvas>), dans la balise <script>
+-->
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- Demande au navigateur de toujours recharger la dernière version de la page -->
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+    <meta http-equiv="Pragma" content="no-cache" />
+    <meta http-equiv="Expires" content="0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Bac à sable · Les Gardiens du Sapin</title>
+
+    <!-- Même police que la page d'accueil -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&display=swap"
+      rel="stylesheet"
+    />
+
+    <style>
+      /* ====== LES COULEURS : les mêmes que sur la page d'accueil ====== */
+      :root {
+        --accent: #e63946;        /* le rouge du site */
+        --accent-doux: #fde8ea;   /* rouge très clair, pour les fonds */
+        --fond: #fbf8f6;          /* blanc cassé chaud */
+        --carte: #ffffff;
+        --texte: #1d1d1f;
+        --texte-doux: #6b6b70;
+        --bordure: #ece7e3;
+        --or: #f5a524;            /* les pièces */
+        --vert: #16a34a;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+        background: var(--fond);
+        color: var(--texte);
+        line-height: 1.5;
+        -webkit-font-smoothing: antialiased;
+        overflow-x: clip;
+      }
+
+      .conteneur {
+        max-width: 920px;
+        margin: 0 auto;
+        padding: 0 20px 48px;
+      }
+
+      /* ---------- Barre du haut (comme l'accueil) ---------- */
+      nav {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 24px 0;
+      }
+      .logo {
+        font-weight: 800;
+        font-size: 1.1rem;
+        letter-spacing: -0.02em;
+        color: var(--texte);
+        text-decoration: none;
+      }
+      .logo span {
+        color: var(--accent);
+      }
+      nav a.retour {
+        color: var(--texte-doux);
+        text-decoration: none;
+        font-weight: 500;
+        font-size: 0.95rem;
+      }
+      nav a.retour:hover {
+        color: var(--accent);
+      }
+
+      /* ---------- Titre ---------- */
+      .etiquette {
+        color: var(--accent);
+        font-weight: 600;
+        font-size: 0.85rem;
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        margin-top: 8px;
+      }
+      h1 {
+        font-size: clamp(2rem, 6vw, 3rem);
+        line-height: 1.05;
+        letter-spacing: -0.04em;
+        font-weight: 800;
+        margin: 8px 0 10px;
+      }
+      h1 em {
+        font-style: normal;
+        color: var(--accent);
+      }
+      .intro {
+        color: var(--texte-doux);
+        margin: 0 0 22px;
+        max-width: 620px;
+      }
+
+      /* ---------- Compteurs : vies, pièces, vague, score ---------- */
+      .compteurs {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 8px;
+        margin-bottom: 10px;
+      }
+      .compteur {
+        background: var(--carte);
+        border: 1px solid var(--bordure);
+        border-radius: 14px;
+        padding: 8px 12px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+      }
+      .compteur .ico {
+        font-size: 1.15rem;
+      }
+      .compteur small {
+        display: block;
+        font-size: 0.7rem;
+        color: var(--texte-doux);
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        font-weight: 600;
+      }
+      .compteur b {
+        display: block;
+        font-size: 1.1rem;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      .compteur.alerte b {
+        color: var(--accent);
+      }
+      .compteur.bump {
+        animation: bump 0.35s ease;
+      }
+      @keyframes bump {
+        40% { transform: scale(1.08); }
+      }
+
+      /* ---------- Le plateau de jeu (le canvas) ---------- */
+      .plateau {
+        position: relative;
+        width: 100%;
+        aspect-ratio: 14 / 9;
+        border-radius: 20px;
+        overflow: hidden;
+        border: 1px solid var(--bordure);
+        box-shadow: 0 24px 60px -30px rgba(0, 0, 0, 0.35);
+        background: #eef3f9;
+        touch-action: manipulation;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+        cursor: pointer;
+      }
+
+      /* Bandeau qui annonce la vague, par-dessus le plateau */
+      .annonce {
+        position: absolute;
+        left: 50%;
+        top: 14%;
+        transform: translate(-50%, -10px);
+        background: rgba(29, 29, 31, 0.85);
+        color: white;
+        padding: 8px 18px;
+        border-radius: 999px;
+        font-weight: 700;
+        font-size: clamp(0.8rem, 2.4vw, 1rem);
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.3s, transform 0.3s;
+        white-space: nowrap;
+      }
+      .annonce.visible {
+        opacity: 1;
+        transform: translate(-50%, 0);
+      }
+
+      /* Écran de départ et écran de fin, posés sur le plateau */
+      .ecran {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        background: rgba(251, 248, 246, 0.78);
+        backdrop-filter: blur(4px);
+        -webkit-backdrop-filter: blur(4px);
+        padding: 12px;
+      }
+      .ecran[hidden] {
+        display: none;
+      }
+      .ecran .boite {
+        background: var(--carte);
+        border: 1px solid var(--bordure);
+        border-radius: 20px;
+        padding: clamp(16px, 4vw, 28px);
+        max-width: 420px;
+        text-align: center;
+        box-shadow: 0 20px 50px -24px rgba(0, 0, 0, 0.35);
+        animation: monte 0.35s ease;
+      }
+      @keyframes monte {
+        from { transform: translateY(12px); opacity: 0; }
+      }
+      .ecran h2 {
+        margin: 0 0 6px;
+        font-size: clamp(1.2rem, 4vw, 1.6rem);
+        letter-spacing: -0.03em;
+      }
+      .ecran p {
+        margin: 0 0 14px;
+        color: var(--texte-doux);
+        font-size: clamp(0.82rem, 2.4vw, 0.95rem);
+      }
+      .ecran .record {
+        font-weight: 600;
+        color: var(--texte);
+      }
+
+      /* ---------- Boutons ---------- */
+      .bouton {
+        font: inherit;
+        font-weight: 700;
+        border: none;
+        border-radius: 12px;
+        padding: 12px 20px;
+        cursor: pointer;
+        transition: transform 0.15s, box-shadow 0.15s, opacity 0.15s;
+      }
+      .bouton:hover {
+        transform: translateY(-2px);
+      }
+      .bouton:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+        transform: none;
+      }
+      .bouton-plein {
+        background: var(--accent);
+        color: white;
+        box-shadow: 0 8px 24px -8px var(--accent);
+      }
+      .bouton-vide {
+        background: var(--carte);
+        color: var(--texte);
+        border: 1px solid var(--bordure);
+      }
+
+      /* ---------- Commandes sous le plateau ---------- */
+      .commandes {
+        display: flex;
+        gap: 8px;
+        margin: 12px 0;
+      }
+      .commandes .bouton-plein {
+        flex: 1;
+      }
+      .commandes .bouton-vide {
+        min-width: 64px;
+      }
+      .commandes .bouton-vide.actif {
+        background: var(--accent-doux);
+        border-color: var(--accent);
+        color: var(--accent);
+      }
+
+      /* La boutique : 4 tourelles */
+      .boutique {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 8px;
+      }
+      .tourelle {
+        font: inherit;
+        background: var(--carte);
+        border: 2px solid var(--bordure);
+        border-radius: 16px;
+        padding: 10px 6px 8px;
+        cursor: pointer;
+        text-align: center;
+        transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s, opacity 0.15s;
+        color: var(--texte);
+        min-width: 0;
+      }
+      .tourelle:hover {
+        transform: translateY(-2px);
+      }
+      .tourelle canvas {
+        width: 44px;
+        height: 44px;
+        margin: 0 auto 2px;
+        pointer-events: none;
+      }
+      .tourelle .nom {
+        display: block;
+        font-weight: 700;
+        font-size: clamp(0.72rem, 2.2vw, 0.9rem);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .tourelle .prix {
+        display: block;
+        font-size: 0.8rem;
+        font-weight: 600;
+        color: #b7791f;
+      }
+      .tourelle.choisie {
+        border-color: var(--accent);
+        background: var(--accent-doux);
+        box-shadow: 0 10px 24px -14px var(--accent);
+      }
+      .tourelle.trop-cher {
+        opacity: 0.5;
+      }
+      .tourelle .touche {
+        display: none;
+      }
+      @media (hover: hover) and (min-width: 700px) {
+        .tourelle .touche {
+          display: inline-block;
+          font-size: 0.7rem;
+          color: var(--texte-doux);
+          border: 1px solid var(--bordure);
+          border-radius: 6px;
+          padding: 0 5px;
+          margin-left: 4px;
+        }
+      }
+
+      /* Le panneau d'information (tourelle choisie / sélectionnée) */
+      .panneau {
+        margin-top: 10px;
+        background: var(--carte);
+        border: 1px solid var(--bordure);
+        border-radius: 16px;
+        padding: 12px 14px;
+        min-height: 64px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      .panneau .texte {
+        flex: 1 1 220px;
+        font-size: 0.92rem;
+        color: var(--texte-doux);
+      }
+      .panneau .texte b {
+        color: var(--texte);
+      }
+      .panneau .actions {
+        display: flex;
+        gap: 8px;
+      }
+      .panneau .bouton {
+        padding: 10px 14px;
+        font-size: 0.9rem;
+      }
+      .niveau-pastilles {
+        display: inline-flex;
+        gap: 3px;
+        vertical-align: middle;
+        margin-left: 6px;
+      }
+      .niveau-pastilles i {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--bordure);
+      }
+      .niveau-pastilles i.on {
+        background: var(--accent);
+      }
+
+      /* Bestiaire : qui sont les Grignous ? */
+      .bestiaire {
+        margin-top: 36px;
+      }
+      .bestiaire h2 {
+        font-size: 1.3rem;
+        letter-spacing: -0.02em;
+        margin: 6px 0 14px;
+      }
+      .bestiaire .grille {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 10px;
+      }
+      .bestiaire .bete {
+        background: var(--carte);
+        border: 1px solid var(--bordure);
+        border-radius: 16px;
+        padding: 12px;
+        display: flex;
+        gap: 10px;
+        align-items: center;
+      }
+      .bestiaire canvas {
+        width: 48px;
+        height: 48px;
+        flex-shrink: 0;
+      }
+      .bestiaire b {
+        display: block;
+        font-size: 0.9rem;
+      }
+      .bestiaire span {
+        font-size: 0.8rem;
+        color: var(--texte-doux);
+      }
+
+      footer {
+        text-align: center;
+        color: var(--texte-doux);
+        font-size: 0.85rem;
+        margin-top: 40px;
+      }
+
+      /* Sur téléphone : on resserre un peu */
+      @media (max-width: 560px) {
+        .conteneur {
+          padding: 0 12px 40px;
+        }
+        nav {
+          padding: 16px 4px;
+        }
+        .compteur {
+          padding: 6px 8px;
+          gap: 5px;
+        }
+        .compteur .ico {
+          display: none;
+        }
+        .tourelle .nom {
+          font-size: 0.7rem;
+          letter-spacing: -0.02em;
+        }
+        .commandes .bouton-plein {
+          font-size: 0.9rem;
+          padding: 12px 10px;
+        }
+        .compteur small {
+          font-size: 0.6rem;
+        }
+        .compteur b {
+          font-size: 0.95rem;
+        }
+        .plateau {
+          border-radius: 14px;
+        }
+        .tourelle {
+          padding: 8px 2px 6px;
+          border-radius: 14px;
+        }
+        .tourelle canvas {
+          width: 36px;
+          height: 36px;
+        }
+      }
+    </style>
+  </head>
+
+  <body>
+    <div class="conteneur">
+      <nav>
+        <a class="logo" href="index.html">Bac à sable<span>.</span></a>
+        <a class="retour" href="index.html">← Retour à l'accueil</a>
+      </nav>
+
+      <div class="etiquette">Tower defense</div>
+      <h1>Les Gardiens du <em>Sapin</em></h1>
+      <p class="intro">
+        Les Grignous descendent de la montagne pour chiper les cadeaux sous le sapin.
+        Pose des tourelles le long du chemin, améliore-les, et tiens le plus de vagues possible.
+      </p>
+
+      <!-- Compteurs -->
+      <div class="compteurs">
+        <div class="compteur" id="c-vies"><span class="ico">🎁</span><div><small>Cadeaux</small><b id="vies">20</b></div></div>
+        <div class="compteur" id="c-argent"><span class="ico">🪙</span><div><small>Pièces</small><b id="argent">180</b></div></div>
+        <div class="compteur"><span class="ico">🌊</span><div><small>Vague</small><b id="vague">0</b></div></div>
+        <div class="compteur"><span class="ico">⭐</span><div><small>Score</small><b id="score">0</b></div></div>
+      </div>
+
+      <!-- Le plateau : tout le jeu est dessiné dans ce canvas -->
+      <div class="plateau" id="plateau">
+        <canvas id="jeu"></canvas>
+        <div class="annonce" id="annonce"></div>
+
+        <div class="ecran" id="ecran-depart">
+          <div class="boite">
+            <h2>Prêt à défendre le sapin ? 🎄</h2>
+            <p>
+              Choisis une tourelle en bas, puis touche une case enneigée pour la poser.
+              Touche une tourelle pour l'améliorer ou la vendre.
+            </p>
+            <p class="record" id="record-depart"></p>
+            <button class="bouton bouton-plein" id="btn-jouer">Jouer</button>
+          </div>
+        </div>
+
+        <div class="ecran" id="ecran-fin" hidden>
+          <div class="boite">
+            <h2 id="fin-titre">Les cadeaux sont partis !</h2>
+            <p id="fin-texte"></p>
+            <p class="record" id="fin-record"></p>
+            <button class="bouton bouton-plein" id="btn-rejouer">Rejouer</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Commandes -->
+      <div class="commandes">
+        <button class="bouton bouton-plein" id="btn-vague">Lancer la vague 1 ▶</button>
+        <button class="bouton bouton-vide" id="btn-vitesse" title="Vitesse">×1</button>
+        <button class="bouton bouton-vide" id="btn-pause" title="Pause">❚❚</button>
+      </div>
+
+      <!-- La boutique : les boutons sont créés par le JavaScript -->
+      <div class="boutique" id="boutique"></div>
+
+      <!-- Le panneau d'info : son contenu change selon ce qui est choisi -->
+      <div class="panneau" id="panneau"></div>
+
+      <!-- Le bestiaire : présentation des ennemis -->
+      <section class="bestiaire">
+        <div class="etiquette">Bestiaire</div>
+        <h2>Qui sont les Grignous ?</h2>
+        <div class="grille" id="bestiaire"></div>
+      </section>
+
+      <footer>Fait avec curiosité (et un peu d'IA) · 2026</footer>
+    </div>
+
+    <script>
+      // =====================================================================
+      // 1. LES RÉGLAGES DU JEU
+      //    Change ces nombres pour rendre le jeu plus facile ou plus dur.
+      // =====================================================================
+
+      const COLONNES = 14;            // largeur de la carte, en cases
+      const LIGNES = 9;               // hauteur de la carte, en cases
+      const ARGENT_DEPART = 180;
+      const VIES_DEPART = 20;         // nombre de cadeaux sous le sapin
+      const PART_REVENTE = 0.7;       // on récupère 70 % du prix en vendant
+
+      // Le chemin suivi par les Grignous : une liste de points (colonne, ligne).
+      // Le premier point est hors de la carte (à gauche), le dernier est le sapin.
+      const CHEMIN = [
+        [-1, 1], [3, 1], [3, 7], [7, 7], [7, 2], [10, 2], [10, 6], [13, 6],
+      ];
+
+      // Décor : cases où l'on ne peut pas construire (sapins et rochers)
+      const DECOR = [
+        { c: 0, r: 4, type: "pin" }, { c: 1, r: 8, type: "rocher" },
+        { c: 5, r: 4, type: "pin" }, { c: 9, r: 8, type: "pin" },
+        { c: 12, r: 1, type: "rocher" }, { c: 12, r: 3, type: "pin" },
+        { c: 5, r: 0, type: "rocher" }, { c: 13, r: 0, type: "pin" },
+      ];
+
+      // Les 4 tourelles. Chaque tableau a 3 valeurs : niveau 1, 2 et 3.
+      //   portee : en cases   cadence : secondes entre deux tirs
+      const TOURELLES = {
+        boule: {
+          nom: "Lance-boules", couleur: "#e63946", touche: "1",
+          prix: [50, 40, 70],
+          degats: [10, 17, 28], portee: [2.3, 2.6, 2.9], cadence: [0.6, 0.5, 0.4],
+          info: "Tire des boules de neige, rapide et pas cher.",
+        },
+        givre: {
+          nom: "Givreur", couleur: "#3b82f6", touche: "2",
+          prix: [70, 60, 90],
+          degats: [3, 5, 8], portee: [1.8, 2.1, 2.4], cadence: [1.0, 0.9, 0.8],
+          ralenti: [0.4, 0.5, 0.6],
+          info: "Souffle un vent glacé qui ralentit tous les Grignous autour.",
+        },
+        petard: {
+          nom: "Pétard", couleur: "#f59e0b", touche: "3",
+          prix: [100, 80, 120],
+          degats: [22, 38, 62], portee: [2.8, 3.1, 3.4], cadence: [1.6, 1.4, 1.2],
+          zone: [0.9, 1.05, 1.25],
+          info: "Lance une fusée qui explose sur un groupe.",
+        },
+        etoile: {
+          nom: "Étoile filante", couleur: "#8b5cf6", touche: "4",
+          prix: [140, 110, 160],
+          degats: [65, 110, 180], portee: [4, 4.6, 5.2], cadence: [2.0, 1.8, 1.5],
+          info: "Un rayon très puissant, de très loin. Vise le plus costaud.",
+        },
+      };
+
+      // Les ennemis. vitesse : en cases par seconde. armure : retirée à chaque coup.
+      const GRIGNOUS = {
+        grignou: { nom: "Grignou", pluriel: "Grignous", couleur: "#4caf7a", pv: 38, vitesse: 1.0, armure: 0, gain: 5, taille: 0.27, vies: 1,
+                   info: "Le Grignou de base, gourmand mais pas bien malin." },
+        filou:   { nom: "Filou", pluriel: "Filous", couleur: "#f2c94c", pv: 24, vitesse: 1.9, armure: 0, gain: 5, taille: 0.22, vies: 1,
+                   info: "Petit et très rapide." },
+        miette:  { nom: "Miettes", pluriel: "Miettes", couleur: "#f08fb5", pv: 13, vitesse: 1.35, armure: 0, gain: 2, taille: 0.17, vies: 1,
+                   info: "Arrivent en essaim serré." },
+        bourru:  { nom: "Bourru", pluriel: "Bourrus", couleur: "#8e7cc3", pv: 115, vitesse: 0.65, armure: 4, gain: 12, taille: 0.33, vies: 2,
+                   info: "Lent, avec un casque : les petits coups lui font peu." },
+        glouton: { nom: "Grand Glouton", pluriel: "Grands Gloutons", couleur: "#c0392b", pv: 500, vitesse: 0.5, armure: 6, gain: 80, taille: 0.42, vies: 5,
+                   info: "Le chef. Arrive toutes les 5 vagues." },
+      };
+
+      // Plus la vague est avancée, plus les Grignous sont résistants.
+      // Après la vague 10, ils gagnent en plus 10 % de vie à chaque vague :
+      // tôt ou tard, ils finissent toujours par passer !
+      function multiplicateurPV(vague) {
+        const v = vague - 1;
+        const base = 1 + 0.2 * v + 0.016 * v * v;
+        return vague > 10 ? base * Math.pow(1.1, vague - 10) : base;
+      }
+
+      // =====================================================================
+      // 2. L'ÉTAT DE LA PARTIE
+      // =====================================================================
+
+      const jeu = {
+        etat: "accueil",       // "accueil", "pret" (entre deux vagues), "vague", "fin"
+        argent: ARGENT_DEPART,
+        vies: VIES_DEPART,
+        vague: 0,
+        score: 0,
+        vitesse: 1,
+        pause: false,
+        tourelles: [],
+        ennemis: [],
+        projectiles: [],
+        effets: [],            // explosions, textes « +5 », éclats…
+        aApparaitre: [],       // les Grignous de la vague qui ne sont pas encore sortis
+        chrono: 0,             // temps qui passe (pour les animations)
+        choix: "boule",        // tourelle choisie dans la boutique
+        selection: null,       // tourelle posée sélectionnée
+        survol: null,          // case sous la souris
+        apercu: null,          // case touchée une première fois (sur téléphone)
+        secousseSapin: 0,
+      };
+
+      const RECORD_CLE = "td-sapin-record";
+      function lireRecord() {
+        try {
+          return JSON.parse(localStorage.getItem(RECORD_CLE)) || { score: 0, vague: 0 };
+        } catch (e) {
+          return { score: 0, vague: 0 };
+        }
+      }
+
+      // ---------- Le chemin, en détail ----------
+      // On calcule les points au centre des cases, et la longueur totale.
+      const points = CHEMIN.map(([c, r]) => ({ x: c + 0.5, y: r + 0.5 }));
+      const longueurs = [];
+      let longueurTotale = 0;
+      for (let i = 1; i < points.length; i++) {
+        const l = Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y);
+        longueurs.push(l);
+        longueurTotale += l;
+      }
+
+      // Position (x, y) quand on a parcouru une distance d sur le chemin
+      function positionSurChemin(d) {
+        for (let i = 0; i < longueurs.length; i++) {
+          if (d <= longueurs[i]) {
+            const t = d / longueurs[i];
+            const a = points[i], b = points[i + 1];
+            return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, dx: Math.sign(b.x - a.x), dy: Math.sign(b.y - a.y) };
+          }
+          d -= longueurs[i];
+        }
+        const fin = points[points.length - 1];
+        return { x: fin.x, y: fin.y, dx: 1, dy: 0 };
+      }
+
+      // Les cases du chemin (on ne peut pas construire dessus)
+      const casesInterdites = new Set();
+      for (let i = 1; i < CHEMIN.length; i++) {
+        const [c1, r1] = CHEMIN[i - 1], [c2, r2] = CHEMIN[i];
+        const pas = Math.max(Math.abs(c2 - c1), Math.abs(r2 - r1));
+        for (let k = 0; k <= pas; k++) {
+          const c = c1 + Math.sign(c2 - c1) * k, r = r1 + Math.sign(r2 - r1) * k;
+          if (c >= 0) casesInterdites.add(c + "," + r);
+        }
+      }
+      DECOR.forEach((d) => casesInterdites.add(d.c + "," + d.r));
+
+      // =====================================================================
+      // 3. LE DESSIN : canvas net sur tous les écrans
+      // =====================================================================
+
+      const canvas = document.getElementById("jeu");
+      const ctx = canvas.getContext("2d");
+      const plateau = document.getElementById("plateau");
+      let T = 40;                 // taille d'une case en pixels (recalculée)
+      let fondPret = null;        // le décor fixe, dessiné une seule fois
+
+      function redimensionner() {
+        const ratio = window.devicePixelRatio || 1;
+        const largeur = plateau.clientWidth;
+        T = largeur / COLONNES;
+        canvas.width = Math.round(largeur * ratio);
+        canvas.height = Math.round(T * LIGNES * ratio);
+        ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+        fondPret = dessinerFond(ratio);
+      }
+
+      // Petit générateur de hasard « fixe », pour que le décor soit toujours le même
+      function hasardFixe(graine) {
+        let s = graine;
+        return () => ((s = (s * 9301 + 49297) % 233280) / 233280);
+      }
+
+      function dessinerFond(ratio) {
+        const fond = document.createElement("canvas");
+        fond.width = canvas.width;
+        fond.height = canvas.height;
+        const f = fond.getContext("2d");
+        f.setTransform(ratio, 0, 0, ratio, 0, 0);
+
+        // Neige en damier très léger
+        for (let c = 0; c < COLONNES; c++) {
+          for (let r = 0; r < LIGNES; r++) {
+            f.fillStyle = (c + r) % 2 ? "#f1f5fa" : "#f7f9fc";
+            f.fillRect(c * T, r * T, T, T);
+          }
+        }
+        // Quelques bosses de neige
+        const h = hasardFixe(7);
+        for (let i = 0; i < 26; i++) {
+          f.fillStyle = "rgba(255,255,255,0.9)";
+          f.beginPath();
+          f.ellipse(h() * COLONNES * T, h() * LIGNES * T, T * (0.25 + h() * 0.35), T * (0.1 + h() * 0.1), 0, 0, Math.PI * 2);
+          f.fill();
+        }
+
+        // Le chemin : un gros trait arrondi (bord, puis intérieur)
+        f.lineCap = "round";
+        f.lineJoin = "round";
+        const trace = () => {
+          f.beginPath();
+          points.forEach((p, i) => (i ? f.lineTo(p.x * T, p.y * T) : f.moveTo(p.x * T, p.y * T)));
+        };
+        f.strokeStyle = "#dcc4a3";
+        f.lineWidth = T * 0.86;
+        trace();
+        f.stroke();
+        f.strokeStyle = "#efe0c9";
+        f.lineWidth = T * 0.7;
+        trace();
+        f.stroke();
+        // Petits cailloux sur le chemin
+        for (let d = 0.3; d < longueurTotale - 0.6; d += 0.55) {
+          const p = positionSurChemin(d);
+          f.fillStyle = "rgba(180,150,110,0.35)";
+          f.beginPath();
+          f.arc((p.x + (h() - 0.5) * 0.5) * T, (p.y + (h() - 0.5) * 0.5) * T, T * 0.035, 0, Math.PI * 2);
+          f.fill();
+        }
+
+        // L'entrée : une grotte dans la montagne, à gauche
+        const e = points[0];
+        f.fillStyle = "#cfd6e0";
+        f.beginPath();
+        f.ellipse(0, e.y * T, T * 0.75, T * 0.75, 0, -Math.PI / 2, Math.PI / 2);
+        f.fill();
+        f.fillStyle = "#3c3f4a";
+        f.beginPath();
+        f.ellipse(0, e.y * T, T * 0.42, T * 0.45, 0, -Math.PI / 2, Math.PI / 2);
+        f.fill();
+
+        // Le décor
+        DECOR.forEach((d) => (d.type === "pin" ? dessinerPin(f, d.c + 0.5, d.r + 0.5, 0.42) : dessinerRocher(f, d.c + 0.5, d.r + 0.55)));
+
+        // Une fine grille, pour voir les cases
+        f.strokeStyle = "rgba(120,140,170,0.07)";
+        f.lineWidth = 1;
+        for (let c = 1; c < COLONNES; c++) {
+          f.beginPath();
+          f.moveTo(c * T, 0);
+          f.lineTo(c * T, LIGNES * T);
+          f.stroke();
+        }
+        for (let r = 1; r < LIGNES; r++) {
+          f.beginPath();
+          f.moveTo(0, r * T);
+          f.lineTo(COLONNES * T, r * T);
+          f.stroke();
+        }
+        return fond;
+      }
+
+      function dessinerPin(g, x, y, taille) {
+        const s = taille * T;
+        g.fillStyle = "rgba(60,80,110,0.12)";
+        g.beginPath();
+        g.ellipse(x * T, y * T + s * 0.95, s * 0.7, s * 0.22, 0, 0, Math.PI * 2);
+        g.fill();
+        g.fillStyle = "#7a5a3a";
+        g.fillRect(x * T - s * 0.1, y * T + s * 0.55, s * 0.2, s * 0.35);
+        for (let i = 0; i < 3; i++) {
+          const haut = y * T - s * 1.0 + i * s * 0.42;
+          const larg = s * (0.45 + i * 0.2);
+          g.fillStyle = i % 2 ? "#2f7d57" : "#2a6f4e";
+          g.beginPath();
+          g.moveTo(x * T, haut);
+          g.lineTo(x * T + larg, haut + s * 0.75);
+          g.lineTo(x * T - larg, haut + s * 0.75);
+          g.closePath();
+          g.fill();
+          g.fillStyle = "rgba(255,255,255,0.9)";
+          g.beginPath();
+          g.moveTo(x * T, haut);
+          g.lineTo(x * T + larg * 0.35, haut + s * 0.26);
+          g.lineTo(x * T - larg * 0.35, haut + s * 0.26);
+          g.closePath();
+          g.fill();
+        }
+      }
+
+      function dessinerRocher(g, x, y) {
+        g.fillStyle = "rgba(60,80,110,0.12)";
+        g.beginPath();
+        g.ellipse(x * T, y * T + T * 0.2, T * 0.34, T * 0.1, 0, 0, Math.PI * 2);
+        g.fill();
+        g.fillStyle = "#a9b2bf";
+        g.beginPath();
+        g.moveTo(x * T - T * 0.32, y * T + T * 0.2);
+        g.lineTo(x * T - T * 0.2, y * T - T * 0.12);
+        g.lineTo(x * T + T * 0.05, y * T - T * 0.22);
+        g.lineTo(x * T + T * 0.3, y * T - T * 0.02);
+        g.lineTo(x * T + T * 0.33, y * T + T * 0.2);
+        g.closePath();
+        g.fill();
+        g.fillStyle = "#fff";
+        g.beginPath();
+        g.ellipse(x * T - T * 0.04, y * T - T * 0.15, T * 0.16, T * 0.06, -0.2, 0, Math.PI * 2);
+        g.fill();
+      }
+
+      // Le sapin aux cadeaux, au bout du chemin (avec guirlande qui clignote)
+      function dessinerSapin() {
+        const fin = points[points.length - 1];
+        const sec = jeu.secousseSapin > 0 ? Math.sin(jeu.chrono * 60) * jeu.secousseSapin * 4 : 0;
+        ctx.save();
+        ctx.translate(sec, 0);
+        dessinerPin(ctx, fin.x, fin.y - 0.2, 0.62);
+        // guirlande
+        const couleurs = ["#e63946", "#f5a524", "#3b82f6", "#ffffff"];
+        for (let i = 0; i < 7; i++) {
+          const a = i / 6;
+          const x = fin.x + (a - 0.5) * 0.5 * (0.5 + a * 0.6);
+          const y = fin.y - 0.55 + a * 0.6;
+          const allume = Math.sin(jeu.chrono * 4 + i * 1.7) > 0;
+          ctx.fillStyle = allume ? couleurs[i % 4] : "rgba(255,255,255,0.4)";
+          ctx.beginPath();
+          ctx.arc(x * T, y * T, T * 0.04, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // étoile au sommet
+        dessinerEtoile(ctx, fin.x * T, (fin.y - 0.72) * T, T * 0.1, "#f5a524", jeu.chrono);
+        ctx.restore();
+        // les cadeaux restants (un petit paquet pour 4 vies)
+        const nb = Math.ceil(Math.max(0, jeu.vies) / 4);
+        const teintes = ["#e63946", "#3b82f6", "#16a34a", "#f5a524", "#8b5cf6"];
+        for (let i = 0; i < nb; i++) {
+          const x = fin.x - 0.36 + i * 0.18;
+          const y = fin.y + 0.33;
+          ctx.fillStyle = teintes[i % 5];
+          ctx.fillRect((x - 0.07) * T, (y - 0.08) * T, 0.14 * T, 0.12 * T);
+          ctx.fillStyle = "rgba(255,255,255,0.85)";
+          ctx.fillRect((x - 0.012) * T, (y - 0.08) * T, 0.024 * T, 0.12 * T);
+        }
+      }
+
+      function dessinerEtoile(g, x, y, r, couleur, rotation) {
+        g.save();
+        g.translate(x, y);
+        g.rotate(rotation || 0);
+        g.fillStyle = couleur;
+        g.beginPath();
+        for (let i = 0; i < 10; i++) {
+          const rr = i % 2 ? r * 0.45 : r;
+          const a = (i * Math.PI) / 5 - Math.PI / 2;
+          g.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+        }
+        g.closePath();
+        g.fill();
+        g.restore();
+      }
+
+      // ---------- Dessin d'une tourelle ----------
+      function dessinerTourelle(g, type, x, y, taille, niveau, angle, eclat) {
+        const def = TOURELLES[type];
+        const s = taille;
+        g.save();
+        g.translate(x, y);
+        // ombre
+        g.fillStyle = "rgba(40,60,90,0.16)";
+        g.beginPath();
+        g.ellipse(0, s * 0.32, s * 0.4, s * 0.14, 0, 0, Math.PI * 2);
+        g.fill();
+        // socle
+        g.fillStyle = "#ffffff";
+        g.strokeStyle = def.couleur;
+        g.lineWidth = s * 0.06;
+        g.beginPath();
+        g.arc(0, 0, s * 0.36, 0, Math.PI * 2);
+        g.fill();
+        g.stroke();
+
+        g.save();
+        g.rotate(angle);
+        if (type === "boule") {
+          g.fillStyle = def.couleur;
+          roundRect(g, s * 0.02, -s * 0.08, s * 0.32, s * 0.16, s * 0.05);
+          g.fill();
+          g.beginPath();
+          g.arc(0, 0, s * 0.2, 0, Math.PI * 2);
+          g.fill();
+          g.fillStyle = "#fff";
+          g.beginPath();
+          g.arc(-s * 0.05, -s * 0.05, s * 0.07, 0, Math.PI * 2);
+          g.fill();
+        } else if (type === "givre") {
+          g.strokeStyle = def.couleur;
+          g.lineWidth = s * 0.06;
+          g.lineCap = "round";
+          for (let i = 0; i < 6; i++) {
+            g.rotate(Math.PI / 3);
+            g.beginPath();
+            g.moveTo(0, 0);
+            g.lineTo(0, -s * 0.24);
+            g.moveTo(0, -s * 0.14);
+            g.lineTo(s * 0.07, -s * 0.2);
+            g.moveTo(0, -s * 0.14);
+            g.lineTo(-s * 0.07, -s * 0.2);
+            g.stroke();
+          }
+          g.fillStyle = "#dbeafe";
+          g.beginPath();
+          g.arc(0, 0, s * 0.07, 0, Math.PI * 2);
+          g.fill();
+        } else if (type === "petard") {
+          g.fillStyle = def.couleur;
+          roundRect(g, -s * 0.2, -s * 0.2, s * 0.4, s * 0.4, s * 0.08);
+          g.fill();
+          g.fillStyle = "#c2410c";
+          roundRect(g, s * 0.05, -s * 0.06, s * 0.28, s * 0.12, s * 0.04);
+          g.fill();
+          g.fillStyle = "#e63946";
+          g.beginPath();
+          g.moveTo(s * 0.33, -s * 0.06);
+          g.lineTo(s * 0.42, 0);
+          g.lineTo(s * 0.33, s * 0.06);
+          g.fill();
+        } else if (type === "etoile") {
+          g.fillStyle = def.couleur;
+          g.beginPath();
+          g.arc(0, 0, s * 0.22, 0, Math.PI * 2);
+          g.fill();
+          dessinerEtoile(g, 0, 0, s * 0.18, "#fcd34d", 0);
+          g.fillStyle = "#6d28d9";
+          roundRect(g, s * 0.16, -s * 0.04, s * 0.2, s * 0.08, s * 0.03);
+          g.fill();
+        }
+        g.restore();
+
+        // éclat quand elle tire
+        if (eclat > 0) {
+          g.globalAlpha = eclat;
+          g.strokeStyle = def.couleur;
+          g.lineWidth = s * 0.04;
+          g.beginPath();
+          g.arc(0, 0, s * (0.36 + (1 - eclat) * 0.15), 0, Math.PI * 2);
+          g.stroke();
+          g.globalAlpha = 1;
+        }
+        // pastilles de niveau
+        for (let i = 0; i < niveau; i++) {
+          g.fillStyle = "#f5a524";
+          g.strokeStyle = "#fff";
+          g.lineWidth = s * 0.025;
+          g.beginPath();
+          g.arc((i - (niveau - 1) / 2) * s * 0.15, -s * 0.42, s * 0.06, 0, Math.PI * 2);
+          g.fill();
+          g.stroke();
+        }
+        g.restore();
+      }
+
+      function roundRect(g, x, y, w, h, r) {
+        g.beginPath();
+        g.moveTo(x + r, y);
+        g.arcTo(x + w, y, x + w, y + h, r);
+        g.arcTo(x + w, y + h, x, y + h, r);
+        g.arcTo(x, y + h, x, y, r);
+        g.arcTo(x, y, x + w, y, r);
+        g.closePath();
+      }
+
+      // ---------- Dessin d'un Grignou ----------
+      function dessinerGrignou(g, type, x, y, rayon, opts) {
+        const def = GRIGNOUS[type];
+        const o = opts || {};
+        const pas = o.pas || 0;
+        const dx = o.dx ?? 1, dy = o.dy ?? 0;
+        g.save();
+        g.translate(x, y);
+        // ombre
+        g.fillStyle = "rgba(40,60,90,0.18)";
+        g.beginPath();
+        g.ellipse(0, rayon * 0.9, rayon * 0.9, rayon * 0.28, 0, 0, Math.PI * 2);
+        g.fill();
+        // pieds qui trottinent
+        g.fillStyle = shade(def.couleur, -0.25);
+        const b = Math.sin(pas) * rayon * 0.18;
+        g.beginPath();
+        g.ellipse(-rayon * 0.4, rayon * 0.78 + b, rayon * 0.22, rayon * 0.14, 0, 0, Math.PI * 2);
+        g.ellipse(rayon * 0.4, rayon * 0.78 - b, rayon * 0.22, rayon * 0.14, 0, 0, Math.PI * 2);
+        g.fill();
+        // corps
+        const saut = Math.abs(Math.sin(pas)) * rayon * 0.1;
+        g.translate(0, -saut);
+        const grad = g.createRadialGradient(-rayon * 0.3, -rayon * 0.4, rayon * 0.1, 0, 0, rayon * 1.1);
+        grad.addColorStop(0, shade(def.couleur, 0.25));
+        grad.addColorStop(1, def.couleur);
+        g.fillStyle = grad;
+        g.beginPath();
+        g.ellipse(0, 0, rayon, rayon * 0.92, 0, 0, Math.PI * 2);
+        g.fill();
+        // oreilles pointues
+        g.fillStyle = def.couleur;
+        g.beginPath();
+        g.moveTo(-rayon * 0.7, -rayon * 0.45);
+        g.lineTo(-rayon * 0.55, -rayon * 1.15);
+        g.lineTo(-rayon * 0.2, -rayon * 0.8);
+        g.moveTo(rayon * 0.7, -rayon * 0.45);
+        g.lineTo(rayon * 0.55, -rayon * 1.15);
+        g.lineTo(rayon * 0.2, -rayon * 0.8);
+        g.fill();
+        // yeux qui regardent dans le sens de la marche
+        const ox = dx * rayon * 0.12, oy = dy * rayon * 0.12;
+        g.fillStyle = "#fff";
+        g.beginPath();
+        g.arc(-rayon * 0.32, -rayon * 0.15, rayon * 0.27, 0, Math.PI * 2);
+        g.arc(rayon * 0.32, -rayon * 0.15, rayon * 0.27, 0, Math.PI * 2);
+        g.fill();
+        g.fillStyle = "#1d1d1f";
+        g.beginPath();
+        g.arc(-rayon * 0.32 + ox, -rayon * 0.15 + oy, rayon * 0.13, 0, Math.PI * 2);
+        g.arc(rayon * 0.32 + ox, -rayon * 0.15 + oy, rayon * 0.13, 0, Math.PI * 2);
+        g.fill();
+        // petite bouche gourmande
+        g.strokeStyle = "rgba(0,0,0,0.45)";
+        g.lineWidth = Math.max(1, rayon * 0.08);
+        g.beginPath();
+        g.arc(0, rayon * 0.25, rayon * 0.2, 0.15 * Math.PI, 0.85 * Math.PI);
+        g.stroke();
+        // casque du Bourru
+        if (type === "bourru") {
+          g.fillStyle = "#9aa3ad";
+          g.beginPath();
+          g.ellipse(0, -rayon * 0.5, rayon * 0.85, rayon * 0.5, 0, Math.PI, 0);
+          g.fill();
+          g.fillStyle = "#c7ced6";
+          g.fillRect(-rayon * 0.85, -rayon * 0.55, rayon * 1.7, rayon * 0.14);
+        }
+        // couronne du Grand Glouton
+        if (type === "glouton") {
+          g.fillStyle = "#f5a524";
+          g.beginPath();
+          g.moveTo(-rayon * 0.5, -rayon * 0.75);
+          g.lineTo(-rayon * 0.5, -rayon * 1.2);
+          g.lineTo(-rayon * 0.25, -rayon * 0.95);
+          g.lineTo(0, -rayon * 1.3);
+          g.lineTo(rayon * 0.25, -rayon * 0.95);
+          g.lineTo(rayon * 0.5, -rayon * 1.2);
+          g.lineTo(rayon * 0.5, -rayon * 0.75);
+          g.closePath();
+          g.fill();
+        }
+        // givre : un voile bleu quand il est ralenti
+        if (o.gele) {
+          g.fillStyle = "rgba(147,197,253,0.45)";
+          g.beginPath();
+          g.ellipse(0, 0, rayon * 1.05, rayon * 0.97, 0, 0, Math.PI * 2);
+          g.fill();
+        }
+        // flash blanc quand il est touché
+        if (o.touche > 0) {
+          g.fillStyle = `rgba(255,255,255,${o.touche * 0.7})`;
+          g.beginPath();
+          g.ellipse(0, 0, rayon, rayon * 0.92, 0, 0, Math.PI * 2);
+          g.fill();
+        }
+        g.restore();
+      }
+
+      // Éclaircit (+) ou assombrit (-) une couleur #rrggbb
+      function shade(hex, k) {
+        const n = parseInt(hex.slice(1), 16);
+        let r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+        const cible = k > 0 ? 255 : 0;
+        const a = Math.abs(k);
+        r = Math.round(r + (cible - r) * a);
+        g = Math.round(g + (cible - g) * a);
+        b = Math.round(b + (cible - b) * a);
+        return `rgb(${r},${g},${b})`;
+      }
+
+      // =====================================================================
+      // 4. LES VAGUES
+      // =====================================================================
+
+      // Compose la liste des Grignous d'une vague. Chaque vague a sa « couleur ».
+      function composerVague(n) {
+        const liste = [];
+        const ajoute = (type, nombre, ecart) => {
+          for (let i = 0; i < nombre; i++) liste.push({ type, ecart });
+        };
+        const base = 6 + Math.floor(n * 1.5);
+        const ecart = Math.max(0.38, 0.95 - n * 0.02);
+
+        if (n % 5 === 0) {
+          // Vague de chef : une escorte, puis le(s) Grand(s) Glouton(s)
+          ajoute("grignou", Math.floor(base * 0.6), ecart);
+          if (n >= 10) ajoute("bourru", Math.floor(n / 5), ecart * 1.4);
+          ajoute("glouton", Math.max(1, Math.floor(n / 10) + 1), 2.2);
+        } else if (n % 4 === 2) {
+          // Vague rapide
+          ajoute("grignou", Math.floor(base * 0.4), ecart);
+          ajoute("filou", Math.floor(base * 0.8), ecart * 0.7);
+        } else if (n % 4 === 3) {
+          // Vague essaim
+          ajoute("grignou", Math.floor(base * 0.5), ecart);
+          ajoute("miette", Math.floor(base * 1.5), 0.26);
+        } else if (n % 4 === 0) {
+          // Vague blindée
+          ajoute("grignou", Math.floor(base * 0.5), ecart);
+          ajoute("bourru", Math.max(2, Math.floor(base * 0.35)), ecart * 1.5);
+          if (n >= 8) ajoute("filou", Math.floor(base * 0.4), ecart * 0.7);
+        } else {
+          ajoute("grignou", base, ecart);
+          if (n >= 6) ajoute("bourru", Math.floor(n / 3), ecart * 1.4);
+          if (n >= 9) ajoute("miette", base, 0.26);
+        }
+        return liste;
+      }
+
+      function resumerVague(liste) {
+        const compte = {};
+        liste.forEach((e) => (compte[e.type] = (compte[e.type] || 0) + 1));
+        return Object.entries(compte)
+          .map(([t, nb]) => `${nb} ${nb > 1 ? GRIGNOUS[t].pluriel : GRIGNOUS[t].nom}`)
+          .join(" · ");
+      }
+
+      function lancerVague() {
+        if (jeu.etat !== "pret") return;
+        jeu.vague++;
+        jeu.aApparaitre = composerVague(jeu.vague);
+        jeu.prochaineSortie = 0.3;
+        jeu.etat = "vague";
+        annoncer(`Vague ${jeu.vague} : ${resumerVague(jeu.aApparaitre)}`);
+        majInterface(true);
+      }
+
+      function faireApparaitre(type) {
+        const def = GRIGNOUS[type];
+        const pv = Math.round(def.pv * multiplicateurPV(jeu.vague));
+        jeu.ennemis.push({
+          type, pv, pvMax: pv,
+          vitesse: def.vitesse * Math.min(1.35, 1 + jeu.vague * 0.01),
+          armure: def.armure + Math.floor(jeu.vague / 8),
+          gain: Math.round(def.gain * (1 + 0.04 * (jeu.vague - 1))),
+          d: -0.4 - Math.random() * 0.2,
+          decalage: (Math.random() - 0.5) * 0.28, // pour qu'ils ne marchent pas tous en file indienne
+          ralentiT: 0, ralentiF: 0, touche: 0,
+          pas: Math.random() * 6,
+          x: 0, y: 0,
+        });
+      }
+
+      function finDeVague() {
+        jeu.etat = "pret";
+        const bonus = 20 + jeu.vague * 5;
+        jeu.argent += bonus;
+        jeu.score += jeu.vague * 100;
+        annoncer(`Vague ${jeu.vague} repoussée ! +${bonus} 🪙`);
+        sauverRecord();
+        majInterface(true);
+      }
+
+      // =====================================================================
+      // 5. LA MISE À JOUR (appelée 60 fois par seconde)
+      // =====================================================================
+
+      function mettreAJour(dt) {
+        jeu.chrono += dt;
+        jeu.secousseSapin = Math.max(0, jeu.secousseSapin - dt * 2);
+
+        // --- Sortie des Grignous ---
+        if (jeu.etat === "vague" && jeu.aApparaitre.length) {
+          jeu.prochaineSortie -= dt;
+          while (jeu.prochaineSortie <= 0 && jeu.aApparaitre.length) {
+            const e = jeu.aApparaitre.shift();
+            faireApparaitre(e.type);
+            jeu.prochaineSortie += jeu.aApparaitre.length ? jeu.aApparaitre[0].ecart : 0;
+          }
+        }
+
+        // --- Déplacement des Grignous ---
+        for (const e of jeu.ennemis) {
+          if (e.ralentiT > 0) e.ralentiT -= dt;
+          const v = e.vitesse * (e.ralentiT > 0 ? 1 - e.ralentiF : 1);
+          e.d += v * dt;
+          e.pas += v * dt * 9;
+          e.touche = Math.max(0, e.touche - dt * 6);
+          const p = positionSurChemin(Math.max(0, e.d));
+          // petit décalage perpendiculaire au chemin
+          e.x = p.x + -p.dy * e.decalage;
+          e.y = p.y + p.dx * e.decalage;
+          e.dx = p.dx;
+          e.dy = p.dy;
+          if (e.d >= longueurTotale - 0.35) {
+            e.arrive = true;
+          }
+        }
+        // Ceux qui atteignent le sapin volent des cadeaux
+        for (const e of jeu.ennemis) {
+          if (e.arrive && e.pv > 0) {
+            jeu.vies -= GRIGNOUS[e.type].vies;
+            jeu.secousseSapin = 1;
+            e.pv = 0;
+            texteFlottant(e.x, e.y - 0.3, `-${GRIGNOUS[e.type].vies} 🎁`, "#e63946");
+            sursaut("c-vies");
+          }
+        }
+        jeu.ennemis = jeu.ennemis.filter((e) => e.pv > 0);
+
+        if (jeu.vies <= 0 && jeu.etat !== "fin") {
+          jeu.vies = 0;
+          finDePartie();
+          return;
+        }
+
+        // --- Les tourelles tirent ---
+        for (const t of jeu.tourelles) {
+          const def = TOURELLES[t.type];
+          const n = t.niveau;
+          t.recharge -= dt;
+          t.eclat = Math.max(0, t.eclat - dt * 3);
+          if (t.type === "givre") t.angle += dt * 0.8;
+          const portee = def.portee[n];
+          const cible = choisirCible(t, portee);
+          if (cible && t.type !== "givre") {
+            const viser = Math.atan2(cible.y - t.y, cible.x - t.x);
+            t.angle = tournerVers(t.angle, viser, dt * 10);
+          }
+          if (t.recharge > 0 || !cible) continue;
+          t.recharge = def.cadence[n];
+          t.eclat = 1;
+
+          if (t.type === "boule") {
+            jeu.projectiles.push({ sorte: "boule", x: t.x, y: t.y, cible, degats: def.degats[n], vitesse: 9 });
+          } else if (t.type === "givre") {
+            for (const e of jeu.ennemis) {
+              if (Math.hypot(e.x - t.x, e.y - t.y) <= portee) {
+                blesser(e, def.degats[n]);
+                // si un ralenti plus fort est déjà actif, on le garde
+                e.ralentiF = e.ralentiT > 0 ? Math.max(e.ralentiF, def.ralenti[n]) : def.ralenti[n];
+                e.ralentiT = 1.3;
+              }
+            }
+            jeu.effets.push({ sorte: "onde", x: t.x, y: t.y, r: portee, t: 0, duree: 0.5, couleur: "147,197,253" });
+          } else if (t.type === "petard") {
+            const duree = 0.55;
+            const v = cible.vitesse * (cible.ralentiT > 0 ? 1 - cible.ralentiF : 1);
+            const futur = positionSurChemin(Math.max(0, cible.d + v * duree));
+            jeu.projectiles.push({
+              sorte: "fusee", x0: t.x, y0: t.y, tx: futur.x, ty: futur.y, t: 0, duree,
+              degats: def.degats[n], zone: def.zone[n],
+            });
+          } else if (t.type === "etoile") {
+            blesser(cible, def.degats[n]);
+            jeu.effets.push({ sorte: "rayon", x: t.x, y: t.y, x2: cible.x, y2: cible.y, t: 0, duree: 0.3 });
+            for (let i = 0; i < 6; i++) eclat(cible.x, cible.y, "#fcd34d");
+          }
+        }
+
+        // --- Les projectiles avancent ---
+        for (const p of jeu.projectiles) {
+          if (p.sorte === "boule") {
+            const cx = p.cible.x, cy = p.cible.y;
+            const dist = Math.hypot(cx - p.x, cy - p.y);
+            const pasP = p.vitesse * dt;
+            if (dist <= pasP || dist < 0.15) {
+              if (p.cible.pv > 0) blesser(p.cible, p.degats);
+              for (let i = 0; i < 3; i++) eclat(cx, cy, "#ffffff");
+              p.fini = true;
+            } else {
+              p.x += ((cx - p.x) / dist) * pasP;
+              p.y += ((cy - p.y) / dist) * pasP;
+            }
+          } else if (p.sorte === "fusee") {
+            p.t += dt;
+            if (p.t >= p.duree) {
+              p.fini = true;
+              for (const e of jeu.ennemis) {
+                if (Math.hypot(e.x - p.tx, e.y - p.ty) <= p.zone) blesser(e, p.degats);
+              }
+              jeu.effets.push({ sorte: "boum", x: p.tx, y: p.ty, r: p.zone, t: 0, duree: 0.45 });
+              for (let i = 0; i < 12; i++) eclat(p.tx, p.ty, ["#f59e0b", "#e63946", "#fcd34d"][i % 3]);
+            }
+          }
+        }
+        jeu.projectiles = jeu.projectiles.filter((p) => !p.fini);
+
+        // --- Les Grignous vaincus rapportent des pièces ---
+        for (const e of jeu.ennemis) {
+          if (e.pv <= 0) {
+            jeu.argent += e.gain;
+            jeu.score += e.gain * 10;
+            texteFlottant(e.x, e.y - 0.3, `+${e.gain}`, "#b7791f");
+            for (let i = 0; i < 8; i++) eclat(e.x, e.y, GRIGNOUS[e.type].couleur);
+          }
+        }
+        jeu.ennemis = jeu.ennemis.filter((e) => e.pv > 0);
+
+        // --- Les effets visuels vieillissent ---
+        for (const f of jeu.effets) {
+          f.t += dt;
+          if (f.sorte === "eclat") {
+            f.x += f.vx * dt;
+            f.y += f.vy * dt;
+            f.vy += 3 * dt;
+          } else if (f.sorte === "texte") {
+            f.y -= 0.6 * dt;
+          }
+        }
+        jeu.effets = jeu.effets.filter((f) => f.t < f.duree);
+
+        // --- Fin de la vague ? ---
+        if (jeu.etat === "vague" && !jeu.aApparaitre.length && !jeu.ennemis.length) {
+          finDeVague();
+        }
+      }
+
+      // La tourelle choisit qui viser : le plus avancé sur le chemin
+      // (l'Étoile filante, elle, préfère le plus résistant)
+      function choisirCible(t, portee) {
+        let meilleur = null;
+        for (const e of jeu.ennemis) {
+          if (e.d < 0) continue;
+          if (Math.hypot(e.x - t.x, e.y - t.y) > portee) continue;
+          if (!meilleur) meilleur = e;
+          else if (t.type === "etoile" ? e.pv > meilleur.pv : e.d > meilleur.d) meilleur = e;
+        }
+        return meilleur;
+      }
+
+      function tournerVers(a, b, vitesse) {
+        let diff = ((b - a + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+        return a + Math.max(-vitesse, Math.min(vitesse, diff));
+      }
+
+      function blesser(e, degats) {
+        e.pv -= Math.max(1, degats - e.armure);
+        e.touche = 1;
+      }
+
+      function eclat(x, y, couleur) {
+        const a = Math.random() * Math.PI * 2, v = 0.8 + Math.random() * 1.6;
+        jeu.effets.push({ sorte: "eclat", x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 1, t: 0, duree: 0.45 + Math.random() * 0.3, couleur });
+      }
+
+      function texteFlottant(x, y, texte, couleur) {
+        jeu.effets.push({ sorte: "texte", x, y, texte, couleur, t: 0, duree: 0.9 });
+      }
+
+      // =====================================================================
+      // 6. L'AFFICHAGE (appelé à chaque image)
+      // =====================================================================
+
+      // Flocons de neige qui tombent doucement, juste pour l'ambiance
+      const flocons = Array.from({ length: 40 }, () => ({
+        x: Math.random() * COLONNES, y: Math.random() * LIGNES, v: 0.2 + Math.random() * 0.35, r: 0.02 + Math.random() * 0.03, p: Math.random() * 6,
+      }));
+
+      function afficher() {
+        const W = COLONNES * T, H = LIGNES * T;
+        ctx.clearRect(0, 0, W, H);
+        if (fondPret) ctx.drawImage(fondPret, 0, 0, W, H);
+
+        // Case survolée / aperçu de construction
+        const caseVisee = jeu.apercu || jeu.survol;
+        if (caseVisee && jeu.etat !== "fin" && jeu.etat !== "accueil") {
+          const occupee = tourelleSur(caseVisee.c, caseVisee.r);
+          const libre = !occupee && !casesInterdites.has(caseVisee.c + "," + caseVisee.r);
+          if (libre && jeu.choix) {
+            const def = TOURELLES[jeu.choix];
+            const assez = jeu.argent >= def.prix[0];
+            cercleDePortee(caseVisee.c + 0.5, caseVisee.r + 0.5, def.portee[0], assez ? "230,57,70" : "120,120,120");
+            ctx.globalAlpha = assez ? 0.7 : 0.35;
+            dessinerTourelle(ctx, jeu.choix, (caseVisee.c + 0.5) * T, (caseVisee.r + 0.5) * T, T, 0, -Math.PI / 2, 0);
+            ctx.globalAlpha = 1;
+          } else if (!occupee) {
+            ctx.fillStyle = "rgba(230,57,70,0.12)";
+            ctx.fillRect(caseVisee.c * T, caseVisee.r * T, T, T);
+          }
+        }
+
+        // Portée de la tourelle sélectionnée
+        if (jeu.selection) {
+          const t = jeu.selection;
+          cercleDePortee(t.x, t.y, TOURELLES[t.type].portee[t.niveau], "230,57,70");
+        }
+
+        // Ondes de givre et explosions (sous les personnages)
+        for (const f of jeu.effets) {
+          const k = f.t / f.duree;
+          if (f.sorte === "onde") {
+            ctx.strokeStyle = `rgba(${f.couleur},${0.8 * (1 - k)})`;
+            ctx.fillStyle = `rgba(${f.couleur},${0.18 * (1 - k)})`;
+            ctx.lineWidth = T * 0.06;
+            ctx.beginPath();
+            ctx.arc(f.x * T, f.y * T, f.r * T * (0.3 + 0.7 * k), 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          } else if (f.sorte === "boum") {
+            ctx.fillStyle = `rgba(245,158,11,${0.45 * (1 - k)})`;
+            ctx.beginPath();
+            ctx.arc(f.x * T, f.y * T, f.r * T * (0.4 + 0.6 * k), 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        // Les tourelles (de haut en bas pour que le relief soit juste)
+        for (const t of jeu.tourelles) {
+          dessinerTourelle(ctx, t.type, t.x * T, t.y * T, T, t.niveau + 1, t.angle, t.eclat);
+          if (t === jeu.selection) {
+            ctx.strokeStyle = "#e63946";
+            ctx.lineWidth = 2;
+            ctx.setLineDash([4, 4]);
+            ctx.strokeRect((t.x - 0.5) * T + 2, (t.y - 0.5) * T + 2, T - 4, T - 4);
+            ctx.setLineDash([]);
+          }
+        }
+
+        dessinerSapin();
+
+        // Les Grignous, triés de haut en bas
+        const tries = [...jeu.ennemis].sort((a, b) => a.y - b.y);
+        for (const e of tries) {
+          if (e.d < -0.05) continue;
+          const def = GRIGNOUS[e.type];
+          const r = def.taille * T;
+          dessinerGrignou(ctx, e.type, e.x * T, e.y * T, r, { pas: e.pas, dx: e.dx, dy: e.dy, gele: e.ralentiT > 0, touche: e.touche });
+          // barre de vie (seulement s'il est blessé)
+          if (e.pv < e.pvMax) {
+            const w = Math.max(T * 0.5, r * 2);
+            const bx = e.x * T - w / 2, by = e.y * T - r * 1.55 - (e.type === "glouton" ? r * 0.3 : 0);
+            ctx.fillStyle = "rgba(29,29,31,0.35)";
+            roundRect(ctx, bx, by, w, T * 0.08, T * 0.04);
+            ctx.fill();
+            const part = Math.max(0, e.pv / e.pvMax);
+            ctx.fillStyle = part > 0.5 ? "#16a34a" : part > 0.25 ? "#f5a524" : "#e63946";
+            roundRect(ctx, bx, by, Math.max(T * 0.04, w * part), T * 0.08, T * 0.04);
+            ctx.fill();
+          }
+        }
+
+        // Projectiles
+        for (const p of jeu.projectiles) {
+          if (p.sorte === "boule") {
+            ctx.fillStyle = "#ffffff";
+            ctx.strokeStyle = "#b9c6d8";
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.arc(p.x * T, p.y * T, T * 0.08, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          } else if (p.sorte === "fusee") {
+            const k = p.t / p.duree;
+            const x = p.x0 + (p.tx - p.x0) * k;
+            const y = p.y0 + (p.ty - p.y0) * k - Math.sin(k * Math.PI) * 0.9;
+            ctx.fillStyle = "rgba(245,158,11,0.35)";
+            ctx.beginPath();
+            ctx.arc(x * T, y * T, T * 0.13, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = "#e63946";
+            ctx.beginPath();
+            ctx.arc(x * T, y * T, T * 0.07, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        // Rayons, éclats et textes
+        for (const f of jeu.effets) {
+          const k = f.t / f.duree;
+          if (f.sorte === "rayon") {
+            ctx.strokeStyle = `rgba(139,92,246,${1 - k})`;
+            ctx.lineWidth = T * 0.12 * (1 - k);
+            ctx.lineCap = "round";
+            ctx.beginPath();
+            ctx.moveTo(f.x * T, f.y * T);
+            ctx.lineTo(f.x2 * T, f.y2 * T);
+            ctx.stroke();
+            ctx.strokeStyle = `rgba(252,211,77,${1 - k})`;
+            ctx.lineWidth = T * 0.04 * (1 - k);
+            ctx.stroke();
+          } else if (f.sorte === "eclat") {
+            ctx.globalAlpha = 1 - k;
+            ctx.fillStyle = f.couleur;
+            ctx.beginPath();
+            ctx.arc(f.x * T, f.y * T, T * 0.045, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.globalAlpha = 1;
+          } else if (f.sorte === "texte") {
+            ctx.globalAlpha = 1 - k * k;
+            ctx.font = `800 ${Math.max(11, T * 0.3)}px Inter, system-ui, sans-serif`;
+            ctx.textAlign = "center";
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = "#fff";
+            ctx.strokeText(f.texte, f.x * T, f.y * T);
+            ctx.fillStyle = f.couleur;
+            ctx.fillText(f.texte, f.x * T, f.y * T);
+            ctx.globalAlpha = 1;
+          }
+        }
+
+        // Neige qui tombe
+        ctx.fillStyle = "rgba(255,255,255,0.85)";
+        for (const s of flocons) {
+          s.y += s.v / 60;
+          if (s.y > LIGNES) s.y = -0.1;
+          ctx.beginPath();
+          ctx.arc((s.x + Math.sin(jeu.chrono + s.p) * 0.15) * T, s.y * T, s.r * T, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      function cercleDePortee(x, y, portee, rgb) {
+        ctx.fillStyle = `rgba(${rgb},0.08)`;
+        ctx.strokeStyle = `rgba(${rgb},0.55)`;
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([6, 5]);
+        ctx.beginPath();
+        ctx.arc(x * T, y * T, portee * T, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // =====================================================================
+      // 7. LA BOUCLE DE JEU
+      // =====================================================================
+
+      let dernierTemps = performance.now();
+      let minuterieUI = 0;
+      function boucle(maintenant) {
+        let dt = Math.min(0.05, (maintenant - dernierTemps) / 1000);
+        dernierTemps = maintenant;
+        if (!jeu.pause && (jeu.etat === "vague" || jeu.etat === "pret")) {
+          // En vitesse ×2, on fait deux petits pas au lieu d'un grand (plus précis)
+          for (let i = 0; i < jeu.vitesse; i++) mettreAJour(dt);
+        } else {
+          jeu.chrono += dt * 0.3;
+        }
+        afficher();
+        minuterieUI -= dt;
+        if (minuterieUI <= 0) {
+          majInterface();
+          minuterieUI = 0.12;
+        }
+        requestAnimationFrame(boucle);
+      }
+
+      // =====================================================================
+      // 8. L'INTERFACE : boutique, panneau, boutons
+      // =====================================================================
+
+      const el = (id) => document.getElementById(id);
+      const boutique = el("boutique");
+
+      // Fabrique les 4 boutons de la boutique, avec un petit dessin de chaque tourelle
+      Object.entries(TOURELLES).forEach(([type, def]) => {
+        const b = document.createElement("button");
+        b.className = "tourelle";
+        b.dataset.type = type;
+        const mini = document.createElement("canvas");
+        mini.width = mini.height = 88;
+        const g = mini.getContext("2d");
+        dessinerTourelle(g, type, 44, 46, 80, 0, -Math.PI / 4, 0);
+        b.appendChild(mini);
+        const nom = document.createElement("span");
+        nom.className = "nom";
+        nom.textContent = def.nom;
+        const prix = document.createElement("span");
+        prix.className = "prix";
+        prix.textContent = `${def.prix[0]} 🪙`;
+        const touche = document.createElement("span");
+        touche.className = "touche";
+        touche.textContent = def.touche;
+        prix.appendChild(touche);
+        b.append(nom, prix);
+        b.addEventListener("click", () => choisirTourelle(type));
+        boutique.appendChild(b);
+      });
+
+      // Bestiaire
+      Object.entries(GRIGNOUS).forEach(([type, def]) => {
+        const d = document.createElement("div");
+        d.className = "bete";
+        const mini = document.createElement("canvas");
+        mini.width = mini.height = 96;
+        dessinerGrignou(mini.getContext("2d"), type, 48, 54, 14 + def.taille * 50, { dx: 0, dy: 0.5 });
+        const txt = document.createElement("div");
+        const b = document.createElement("b");
+        b.textContent = def.nom;
+        const s = document.createElement("span");
+        s.textContent = def.info;
+        txt.append(b, s);
+        d.append(mini, txt);
+        el("bestiaire").appendChild(d);
+      });
+
+      function choisirTourelle(type) {
+        jeu.choix = jeu.choix === type && !jeu.selection ? null : type;
+        jeu.selection = null;
+        jeu.apercu = null;
+        majInterface(true);
+      }
+
+      function tourelleSur(c, r) {
+        return jeu.tourelles.find((t) => t.c === c && t.r === r);
+      }
+
+      function construire(c, r) {
+        const def = TOURELLES[jeu.choix];
+        if (jeu.argent < def.prix[0]) {
+          annoncer("Pas assez de pièces 🪙");
+          sursaut("c-argent");
+          return;
+        }
+        jeu.argent -= def.prix[0];
+        jeu.tourelles.push({
+          type: jeu.choix, c, r, x: c + 0.5, y: r + 0.5,
+          niveau: 0, recharge: 0, angle: -Math.PI / 2, eclat: 1, investi: def.prix[0],
+        });
+        for (let i = 0; i < 8; i++) eclat(c + 0.5, r + 0.5, "#ffffff");
+        jeu.apercu = null;
+        majInterface(true);
+      }
+
+      function ameliorer() {
+        const t = jeu.selection;
+        if (!t || t.niveau >= 2) return;
+        const cout = TOURELLES[t.type].prix[t.niveau + 1];
+        if (jeu.argent < cout) return;
+        jeu.argent -= cout;
+        t.investi += cout;
+        t.niveau++;
+        t.eclat = 1;
+        for (let i = 0; i < 10; i++) eclat(t.x, t.y, "#f5a524");
+        majInterface(true);
+      }
+
+      function vendre() {
+        const t = jeu.selection;
+        if (!t) return;
+        const gain = Math.floor(t.investi * PART_REVENTE);
+        jeu.argent += gain;
+        jeu.tourelles = jeu.tourelles.filter((x) => x !== t);
+        texteFlottant(t.x, t.y, `+${gain}`, "#b7791f");
+        jeu.selection = null;
+        majInterface(true);
+      }
+
+      // Clic ou toucher sur le plateau
+      function caseDepuisEvenement(ev) {
+        const rect = canvas.getBoundingClientRect();
+        const c = Math.floor(((ev.clientX - rect.left) / rect.width) * COLONNES);
+        const r = Math.floor(((ev.clientY - rect.top) / rect.height) * LIGNES);
+        if (c < 0 || r < 0 || c >= COLONNES || r >= LIGNES) return null;
+        return { c, r };
+      }
+
+      canvas.addEventListener("pointermove", (ev) => {
+        if (ev.pointerType === "mouse") jeu.survol = caseDepuisEvenement(ev);
+      });
+      canvas.addEventListener("pointerleave", () => (jeu.survol = null));
+      canvas.addEventListener("click", (ev) => {
+        if (jeu.etat === "fin" || jeu.etat === "accueil") return;
+        const cs = caseDepuisEvenement(ev);
+        if (!cs) return;
+        const t = tourelleSur(cs.c, cs.r);
+        if (t) {
+          // On sélectionne une tourelle (ou on la désélectionne)
+          jeu.selection = jeu.selection === t ? null : t;
+          jeu.apercu = null;
+        } else if (casesInterdites.has(cs.c + "," + cs.r)) {
+          jeu.selection = null;
+          jeu.apercu = null;
+        } else if (jeu.choix) {
+          jeu.selection = null;
+          // À la souris : on pose tout de suite.
+          // Au doigt : premier toucher = aperçu de la portée, deuxième toucher = on pose.
+          const auDoigt = ev.pointerType === "touch" || (jeu.dernierPointeur === "touch");
+          if (!auDoigt || (jeu.apercu && jeu.apercu.c === cs.c && jeu.apercu.r === cs.r)) {
+            construire(cs.c, cs.r);
+          } else {
+            jeu.apercu = cs;
+          }
+        } else {
+          jeu.selection = null;
+        }
+        majInterface(true);
+      });
+      // Certains navigateurs ne disent pas si le clic vient d'un doigt : on le retient ici
+      canvas.addEventListener("pointerdown", (ev) => (jeu.dernierPointeur = ev.pointerType));
+
+      // Le panneau d'information, mis à jour selon la situation
+      let dernierPanneau = "";
+      function majPanneau() {
+        const p = el("panneau");
+        let html = "";
+        const t = jeu.selection;
+        if (t) {
+          const def = TOURELLES[t.type];
+          const n = t.niveau;
+          const pastilles = [0, 1, 2].map((i) => `<i class="${i <= n ? "on" : ""}"></i>`).join("");
+          let stats = `Dégâts ${def.degats[n]} · Portée ${def.portee[n]}`;
+          if (def.ralenti) stats += ` · Ralentit de ${Math.round(def.ralenti[n] * 100)} %`;
+          if (def.zone) stats += ` · Zone ${def.zone[n]}`;
+          let suite = "";
+          if (n < 2) suite = ` → <b>${def.degats[n + 1]}</b> dégâts au niveau ${n + 2}`;
+          const cout = n < 2 ? def.prix[n + 1] : null;
+          const revente = Math.floor(t.investi * PART_REVENTE);
+          html = `<div class="texte"><b>${def.nom}</b><span class="niveau-pastilles">${pastilles}</span><br>${stats}${suite}</div>
+            <div class="actions">
+              ${cout ? `<button class="bouton bouton-plein" data-action="ameliorer" ${jeu.argent < cout ? "disabled" : ""}>Améliorer · ${cout} 🪙</button>` : `<button class="bouton bouton-vide" disabled>Niveau max</button>`}
+              <button class="bouton bouton-vide" data-action="vendre">Vendre +${revente}</button>
+            </div>`;
+        } else if (jeu.choix) {
+          const def = TOURELLES[jeu.choix];
+          const consigne = jeu.apercu ? "Touche à nouveau la case pour la poser." : "Touche une case enneigée pour la poser.";
+          html = `<div class="texte"><b>${def.nom}</b> · ${def.prix[0]} 🪙<br>${def.info} ${consigne}</div>`;
+        } else {
+          html = `<div class="texte">Choisis une tourelle ci-dessus, ou touche une tourelle posée pour l'améliorer.</div>`;
+        }
+        if (html !== dernierPanneau) {
+          p.innerHTML = html;
+          dernierPanneau = html;
+        }
+      }
+      el("panneau").addEventListener("click", (ev) => {
+        const b = ev.target.closest("button[data-action]");
+        if (!b) return;
+        if (b.dataset.action === "ameliorer") ameliorer();
+        if (b.dataset.action === "vendre") vendre();
+      });
+
+      function majInterface() {
+        el("vies").textContent = Math.max(0, jeu.vies);
+        el("argent").textContent = jeu.argent;
+        el("vague").textContent = jeu.vague;
+        el("score").textContent = jeu.score.toLocaleString("fr-FR");
+        el("c-vies").classList.toggle("alerte", jeu.vies <= 5);
+
+        document.querySelectorAll(".tourelle").forEach((b) => {
+          const def = TOURELLES[b.dataset.type];
+          b.classList.toggle("choisie", jeu.choix === b.dataset.type && !jeu.selection);
+          b.classList.toggle("trop-cher", jeu.argent < def.prix[0]);
+        });
+
+        const bv = el("btn-vague");
+        if (jeu.etat === "vague") {
+          bv.disabled = true;
+          const restants = jeu.aApparaitre.length + jeu.ennemis.length;
+          bv.textContent = `Vague ${jeu.vague} · ${restants} restant${restants > 1 ? "s" : ""}`;
+        } else {
+          bv.disabled = jeu.etat !== "pret";
+          bv.textContent = `Lancer la vague ${jeu.vague + 1} ▶`;
+        }
+        el("btn-vitesse").textContent = `×${jeu.vitesse}`;
+        el("btn-vitesse").classList.toggle("actif", jeu.vitesse > 1);
+        el("btn-pause").textContent = jeu.pause ? "▶" : "❚❚";
+        el("btn-pause").classList.toggle("actif", jeu.pause);
+        majPanneau();
+      }
+
+      let minuterieAnnonce;
+      function annoncer(texte) {
+        const a = el("annonce");
+        a.textContent = texte;
+        a.classList.add("visible");
+        clearTimeout(minuterieAnnonce);
+        minuterieAnnonce = setTimeout(() => a.classList.remove("visible"), 2200);
+      }
+
+      function sursaut(id) {
+        const c = el(id);
+        c.classList.remove("bump");
+        void c.offsetWidth; // relance l'animation
+        c.classList.add("bump");
+      }
+
+      // ---------- Début, fin, record ----------
+      function sauverRecord() {
+        const r = lireRecord();
+        if (jeu.score > r.score) {
+          localStorage.setItem(RECORD_CLE, JSON.stringify({ score: jeu.score, vague: jeu.vague }));
+          return true;
+        }
+        return false;
+      }
+
+      function texteRecord() {
+        const r = lireRecord();
+        return r.score ? `🏆 Record : ${r.score.toLocaleString("fr-FR")} points (vague ${r.vague})` : "";
+      }
+
+      function nouvellePartie() {
+        Object.assign(jeu, {
+          etat: "pret", argent: ARGENT_DEPART, vies: VIES_DEPART, vague: 0, score: 0,
+          tourelles: [], ennemis: [], projectiles: [], effets: [], aApparaitre: [],
+          selection: null, apercu: null, pause: false, choix: "boule",
+        });
+        jeu.recordDebut = lireRecord(); // le record d'avant cette partie
+        el("ecran-depart").hidden = true;
+        el("ecran-fin").hidden = true;
+        annoncer("Pose tes premières tourelles, puis lance la vague !");
+        majInterface(true);
+      }
+
+      function finDePartie() {
+        jeu.etat = "fin";
+        const ancien = jeu.recordDebut;
+        sauverRecord();
+        const battu = jeu.score > ancien.score;
+        const vaguesTenues = Math.max(0, jeu.vague - 1);
+        el("fin-titre").textContent = battu ? "Nouveau record ! 🏆" : "Les cadeaux sont partis ! 🎁";
+        el("fin-texte").textContent = `Tu as tenu ${vaguesTenues} vague${vaguesTenues > 1 ? "s" : ""} et marqué ${jeu.score.toLocaleString("fr-FR")} points.`;
+        el("fin-record").textContent = battu && ancien.score ? `Ancien record : ${ancien.score.toLocaleString("fr-FR")} points` : texteRecord();
+        el("ecran-fin").hidden = false;
+        majInterface(true);
+      }
+
+      el("btn-jouer").addEventListener("click", nouvellePartie);
+      el("btn-rejouer").addEventListener("click", nouvellePartie);
+      el("btn-vague").addEventListener("click", lancerVague);
+      el("btn-vitesse").addEventListener("click", () => {
+        jeu.vitesse = jeu.vitesse === 1 ? 2 : jeu.vitesse === 2 ? 3 : 1;
+        majInterface(true);
+      });
+      el("btn-pause").addEventListener("click", () => {
+        jeu.pause = !jeu.pause;
+        majInterface(true);
+      });
+
+      // Raccourcis clavier sur ordinateur : 1 à 4, Espace, Échap
+      document.addEventListener("keydown", (ev) => {
+        if (jeu.etat === "accueil" || jeu.etat === "fin") return;
+        const type = Object.keys(TOURELLES).find((k) => TOURELLES[k].touche === ev.key);
+        if (type) choisirTourelle(type);
+        if (ev.key === " ") {
+          ev.preventDefault();
+          lancerVague();
+        }
+        if (ev.key === "Escape") {
+          jeu.selection = null;
+          jeu.choix = null;
+          jeu.apercu = null;
+          majInterface(true);
+        }
+        if (ev.key === "p") el("btn-pause").click();
+      });
+
+      // Met le jeu en pause si on change d'onglet
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden && jeu.etat === "vague") {
+          jeu.pause = true;
+          majInterface(true);
+        }
+      });
+
+      // C'est parti !
+      el("record-depart").textContent = texteRecord();
+      window.addEventListener("resize", redimensionner);
+      redimensionner();
+      majInterface();
+      requestAnimationFrame(boucle);
+    </script>
+  </body>
+</html>
