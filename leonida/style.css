@@ -242,3 +242,4 @@ form input, textarea { background: var(--nuit); border: 1px solid var(--trait); 
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 .debloque { color: #8ff0dc; }
+.guide code { overflow-wrap: anywhere; font-size: .85em; }
