@@ -1,6 +1,6 @@
 (async function () {
   'use strict';
-  const VERSION = 4;
+  const VERSION = 5;
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const e = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const norme = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’`]/g, "'").toLowerCase();
@@ -288,7 +288,8 @@
   function creer() {
     const code = ETAT.lire('leonida-code', null) || ETAT.nouveauCode(); ETAT.ecrire('leonida-code', code);
     const regle = `"${code}": { ".read": true, ".write": true },`;
-    feuille(`<h2>Activer la synchro</h2><p class="intro">Tu peux reprendre la base de Popote ou de Ma Biblio. Rien ne s'y mélange, chaque appli a son propre code.</p><ol class="guide"><li>Ouvre <a href="https://console.firebase.google.com/" target="_blank" rel="noopener">la console Firebase</a>, ton projet, « Realtime Database », puis l'onglet « Règles ».</li><li>Juste après <code>"foyers": {</code>, colle cette ligne et touche « Publier ».<pre>${e(regle)}</pre><button class="bouton" data-act="copier" data-v="${e(regle)}">${ic('copy')}Copier la ligne</button></li><li>Dans l'onglet « Données », copie l'adresse de la base et colle-la ici.</li></ol><form id="flien"><label>Adresse de la base<input name="u" required placeholder="https://….firebasedatabase.app" autocomplete="off" autocapitalize="off" spellcheck="false"></label><p id="lien-etat" role="status"></p><button class="bouton vif">Activer</button></form>`);
+    const neuve = JSON.stringify({ rules: { foyers: { [code]: { '.read': true, '.write': true } } } }, null, 2);
+    feuille(`<h2>Activer la synchro</h2><p class="intro">Tu peux créer une base neuve, ou reprendre celle de Popote ou de Ma Biblio : rien ne s'y mélange.</p><ol class="guide"><li>Ouvre <a href="https://console.firebase.google.com/" target="_blank" rel="noopener">la console Firebase</a>, ton projet, « Realtime Database », puis l'onglet « Règles ».</li><li><strong>Base neuve :</strong> remplace tout le texte par celui-ci.<pre>${e(neuve)}</pre><button class="bouton" data-act="copier" data-v="${e(neuve)}">${ic('copy')}Copier les règles</button></li><li><strong>Base déjà utilisée par une autre appli :</strong> n'efface rien. Ajoute seulement cette ligne juste après <code>"foyers": {</code>.<pre>${e(regle)}</pre><button class="bouton" data-act="copier" data-v="${e(regle)}">${ic('copy')}Copier la ligne</button></li><li>Touche « Publier ».</li><li>Dans l'onglet « Données », copie l'adresse de la base et colle-la ici.</li></ol><form id="flien"><label>Adresse de la base<input name="u" required placeholder="https://….firebasedatabase.app" autocomplete="off" autocapitalize="off" spellcheck="false"></label><p id="lien-etat" role="status"></p><button class="bouton vif">Activer</button></form>`);
     $('#flien').onsubmit = ev => { ev.preventDefault(); lierA({ u: ev.target.u.value, c: code }, ev.submitter); };
   }
   function rejoindre(p) {
