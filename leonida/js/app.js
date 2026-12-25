@@ -1,6 +1,6 @@
 (async function () {
   'use strict';
-  const VERSION = 3;
+  const VERSION = 4;
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const e = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const norme = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’`]/g, "'").toLowerCase();
@@ -277,7 +277,7 @@
     const p = ETAT.partage;
     return [banniere('reglages') + '<div class="cadre">', `<section class="bloc"><div class="tete"><h2>PC et téléphone ensemble</h2></div><p class="statut ${ETAT.statut}">${ic(dire()[1])}<span>${dire()[0]}</span></p>
       ${p ? `<div class="boutons"><button class="bouton vif" data-act="inviter">${ic('smartphone')}Ajouter un appareil</button><button class="bouton" data-act="detacher">Détacher cet appareil</button></div>` : `<p class="intro">Tes coches, notes et compteurs restent sur cet appareil. Pour les retrouver partout, relie-le à ta base Firebase : c'est gratuit et à faire une seule fois.</p><div class="boutons"><button class="bouton vif" data-act="creer">Activer la synchro</button><button class="bouton" data-act="rejoindre">J'ai déjà un lien</button></div>`}</section>
-      <section class="bloc"><div class="tete"><h2>Ma partie GTA 6</h2></div><p class="intro">Coche d'un coup ce que tu as déjà fait dans le jeu, grâce au fichier de progression de Save Garage.</p><ol class="guide"><li>Dans Save Garage, ouvre ta sauvegarde, puis l'onglet d'achèvement à 100 %.</li><li>Ouvre « Exporter la progression » et prends le format JSON.</li><li>Choisis ce fichier ici. Rien n'est envoyé ailleurs, et rien n'est modifié dans ta partie.</li></ol><div class="boutons"><label class="bouton vif">${ic('gamepad-2')}Lire ma progression<input type="file" id="partie" accept=".json,application/json" class="cache"></label></div></section>
+      <section class="bloc"><div class="tete"><h2>Ma partie GTA 6</h2></div><p class="intro">Coche d'un coup ce que tu as déjà fait dans le jeu, grâce au fichier de progression de Save Garage.</p><ol class="guide"><li>Dans Save Garage, ouvre ta sauvegarde, puis l'onglet d'achèvement à 100 %.</li><li>Ouvre « Exporter la progression » et prends le format JSON.</li><li>Pour les véhicules, armes et animaux, ajoute aussi le fichier détaillé, avec l'adresse <code>127.0.0.1:7283/api/completion?file=sdimg_SAVEDATASARC00NN</code>. NN est le numéro de ta sauvegarde manuelle moins un, sur deux chiffres. Enregistre la page avec Ctrl + S.</li><li>Choisis ces fichiers ici, l'un après l'autre. Rien n'est envoyé ailleurs, et rien n'est modifié dans ta partie.</li></ol><div class="boutons"><label class="bouton vif">${ic('gamepad-2')}Lire ma progression<input type="file" id="partie" accept=".json,application/json" class="cache"></label></div></section>
       <section class="bloc"><div class="tete"><h2>Sauvegarde</h2></div><p class="intro">Un fichier à garder de côté, ou à ouvrir sur un autre appareil.</p><div class="boutons"><button class="bouton" data-act="exporter">${ic('download')}Enregistrer un fichier</button><label class="bouton">${ic('upload')}Ouvrir un fichier<input type="file" id="importer" accept=".json,application/json" class="cache"></label></div></section>
       <section class="bloc credits"><div class="tete"><h2>À propos</h2></div><p>Guide de fan gratuit, sans lien avec Rockstar Games ni Take-Two. Grand Theft Auto est leur marque. Les décors sont des créations originales.</p>
       <p><strong>Précision de la carte.</strong> Les repères utilisent les coordonnées du jeu, relevées par la communauté. Le fond de carte est une reconstitution de fans : il peut y avoir quelques mètres d'écart. Une zone est indiquée quand le point exact n'est pas publié.</p>
@@ -337,7 +337,53 @@
   };
   // Le fichier donne un total pour ces collections, sans dire lesquelles.
   const TOTAUX = { cards: 'Cartes', magazines: 'Magazines et livres', watches: 'Montres', 'street-art': 'Street art', meteorites: 'Météorites', underwater: 'Découvertes sous-marines', waink: 'Lieux WAiNK' };
+  const compteursDe = o => {
+    const parTitre = Object.fromEntries(plat(G.cent, 'l').map(c => [c.nom, c]));
+    return Object.entries(COMPTEURS).flatMap(([k, [nom, div = 1]]) => (parTitre[nom] && Number.isFinite(o[k]?.value) ? [[parTitre[nom], Math.floor(o[k].value / div)]] : []));
+  };
+
+  // Fichier détaillé (page « completion » de Save Garage) : il nomme les découvertes, avec les noms anglais du jeu.
+  const NOMS_JEU = {
+    'Leonida Cottonmouth Snake': 'Leonida Cottonmouth', 'BASEBALL BAT': 'Batte de baseball', 'Brass Knuckles': 'Poing américain', 'Claw Hammer': 'Marteau', 'Golf Club': 'Club de golf', 'Hunting Knife': 'Couteau', 'Pool Cue': 'Queue de billard', Switchblade: 'Cran d\'arrêt',
+    'Frag Grenade': 'Grenade à fragmentation', 'Sticky Bomb': 'Bombe collante', Molotov: 'Cocktail Molotov', 'FLASH GRENADE': 'Grenade aveuglante',
+  };
+  // Modèles que leur nom seul ne suffit pas à reconnaître ; null : trop incertain pour être coché.
+  const MODELES = { blade500: 'Blade 500', bus2: 'Whiffler Bus', bus2_frag: null, bison4: null, ambulance: null, ambulance2: null };
+  const CLES = { '1eec0540': 'Calder CB69', '0df7de53': 'Rental Bus', '35d92731': 'Stanley Furrow TC 2350', '2a083060': 'Willard Lasso' };
+  const COFFRES_JEU = {
+    'Avery Pawn': 'Avery Pawn', 'Casa de Empeño': 'Casa de Empeño (pawn shop)', 'Richardson Jewelry & Diamonds': 'Richardson Jewelry & Diamonds', 'Donovan Banks & Co.': 'Donovan Banks & Co.', 'Uncle Jack\'s Liquor - Bayside': 'Uncle Jack\'s Liquor (Bayside)', Covgari: 'Covgari jewelry store (Decor District)',
+    'Fast Cash': 'Fast Cash pawn shop (Little Cuba)', 'Pawn City': 'Pawn City pawn shop', 'White Sand Jewelry Pawn': 'White Sands Jewelry Pawn', 'ShoreFront - Watson Bay': 'Shorefront Bank (Watson Bay)', Kowalski: 'Kowalski jewelry store', Skala: 'Skala Diamonds', 'Victoria Lee Jeweler': 'Victoria Lee Jeweler',
+    'Roval Jewelry': 'Roval Jewelry (Decor District)', 'Legendary Custom Jewelry': 'Legendary Custom Jewelry (Ocean Beach mall)', 'Ayoka Jewelers': 'Ayoka Jewelers', Plush: 'Plush Jewelry (Tequesta)', 'ICEGEM Diamonds & Watches': 'Icegem Diamonds & Watches (Downtown)', 'Fleeca - Downtown': 'Fleeca bank, Downtown',
+    'Fleeca - VCIA': 'Fleeca bank, Vice City International Airport', 'Fleeca - Tequesta': 'Fleeca bank, Tequesta', 'Fleeca - Key Lento': 'Fleeca bank, Key Lento', 'Fleeca - Peacock Bay': 'Fleeca bank, Peacock Bay', 'Lombank - Downtown': 'Lombank, Downtown', 'Lombank - Bayside': 'Lombank, Bayside',
+    'Gibson Brothers Bank': 'Gibson Brothers Bank (Capri)', 'Druthers State Bank': 'Druthers State Bank (Belville)', 'Dorado Pawn Shop': 'Dorado Pawn (Vice City)', 'Vice City Gun & Pawn': 'Vice City Gun & Pawn', 'Buck\'s Jewelry & Pawn': 'Buck\'s Pawn Shop (Port Gellhorn)',
+  };
+  // Le jeu écrit « Zorrusso » ou « '07 Buffalo », le guide « Granforma Zorrusso » avec l'année à part.
+  function trouverModele(x) {
+    if (CLES[x.id]) return G.vehicules.find(v => v.nom === CLES[x.id]);
+    if (x.name in MODELES) return G.vehicules.find(v => v.nom === MODELES[x.name]);
+    const [, an, nom] = /^(?:'(\d\d) )?(.*)$/.exec(x.label || x.name || ''), k = simple(nom); if (!k) return null;
+    const c = G.vehicules.filter(v => { const m = v.nom.split(' '); return m.some((_, i) => simple(m.slice(i).join(' ')) === k); });
+    if (c.length < 2) return c[0];
+    const b = c.filter(v => (an ? v.an.slice(-2) === an : !v.an)); return b.length === 1 ? b[0] : null;
+  }
+  function lireDetail(d) {
+    const types = Object.fromEntries(d.compendium.types.map(t => [t.group, t])), ids = new Set(), res = [];
+    const vus = g => [...(types[g]?.entries || []).filter(x => x.discovered === true), ...(types[g]?.otherListed || [])];
+    const table = (l, nom, id = o => o.id) => new Map(l.map(o => [simple(nom(o)), id(o)]));
+    const jeu = x => simple(NOMS_JEU[x.label] || x.label || '');
+    const ajoute = (titre, l) => { const u = new Set(l.filter(Boolean)); u.forEach(i => ids.add(i)); res.push({ titre, faits: u.size, trouve: u.size }); };
+    const animaux = table(plat(G.animaux, 'l'), a => a.en), armes = table(G.armes, a => a.nom), uniques = table(G.uniques, a => a.nom), outils = table(G.equipement, a => a.en), rares = table(G.standouts, v => v.nom, cle);
+    const sansNom = vus('vehicles').filter(x => !x.name && !rares.has(jeu(x)) && !trouverModele(x)).length;
+    ajoute('Véhicules', vus('vehicles').map(x => { const v = !rares.has(jeu(x)) && trouverModele(x); return v && cle(v); }));
+    ajoute('Véhicules d\'exception', vus('vehicles').map(x => rares.get(jeu(x))));
+    ajoute('Armes', vus('weapons').map(x => armes.get(jeu(x)))); ajoute('Armes uniques', vus('weapons').map(x => uniques.get(jeu(x))));
+    ajoute('Équipement', (d.compendium.equipment || []).map(x => outils.get(jeu(x)))); ajoute('Animaux', vus('animals').map(x => animaux.get(jeu(x))));
+    const coffres = table(G.coffres, c => c.nom); ajoute('Coffres de magasins et banques', (d.robberies?.locations || []).filter(l => l.safe === true && COFFRES_JEU[l.label]).map(l => coffres.get(simple(COFFRES_JEU[l.label]))));
+    const lignes = Object.fromEntries((d.checklist?.lines || []).map(l => [l.key, l]));
+    return { res, ids: [...ids], compteurs: compteursDe(lignes), totaux: [], sansNom, pourcent: d.activities?.overall };
+  }
   function lirePartie(d) {
+    if (Array.isArray(d?.compendium?.types)) return lireDetail(d);
     if (d?.format !== 'save-garage-progress' || !Array.isArray(d.items)) throw new Error('format');
     const res = [], ids = new Set(), cats = Object.fromEntries((d.categories || []).map(c => [c.id, c])), objectifs = Object.fromEntries((d.checklist || []).map(c => [c.id, c]));
     for (const [k, [titre, vers]] of Object.entries(PARTIE)) {
@@ -359,16 +405,14 @@
     }
     // Histoire à 100 % : toutes ses missions sont faites, même celles que le fichier nomme autrement.
     const finie = objectifs.story?.done === true; if (finie) IDS.histoire.forEach(i => ids.add(i));
-    const parTitre = Object.fromEntries(plat(G.cent, 'l').map(c => [c.nom, c])), compteurs = [];
-    for (const [k, [nom, div = 1]] of Object.entries(COMPTEURS)) { const o = objectifs[k], c = parTitre[nom]; if (c && Number.isFinite(o?.value)) compteurs.push([c, Math.floor(o.value / div)]); }
     const totaux = Object.entries(TOTAUX).filter(([k]) => cats[k]?.done > 0).map(([k, n]) => `${n} : ${nb(cats[k].done)} sur ${nb(cats[k].total)}`);
-    return { res, ids: [...ids], finie, compteurs, totaux, pourcent: d.overall?.percent };
+    return { res, ids: [...ids], finie, compteurs: compteursDe(objectifs), totaux, pourcent: d.overall?.percent };
   }
   function montrerPartie(r) {
     const neufs = r.ids.filter(i => !fait(i)), monte = r.compteurs.filter(([c, v]) => v > valeur(c)), rates = r.res.reduce((n, x) => n + x.faits - x.trouve, 0);
     const quoi = [neufs.length && plur(neufs.length, 'coche'), monte.length && plur(monte.length, 'compteur')].filter(Boolean).join(' et ');
-    feuille(`<h2>Ta progression</h2>${Number.isFinite(r.pourcent) ? `<p class="intro">Le jeu indique ${String(r.pourcent).replace('.', ',')} % d'achèvement.</p>` : ''}<dl class="infos partie">${r.res.map(x => `<div><dt>${x.titre}</dt><dd>${x.trouve === x.faits ? nb(x.faits) : `${nb(x.trouve)} retrouvés sur ${nb(x.faits)}`}</dd></div>`).join('')}</dl>
-      ${r.finie ? '<p class="note">Ton histoire est à 100 % : toutes ses missions seront cochées.</p>' : ''}${rates ? `<p class="note">${plur(rates, 'élément')} du fichier sans nom reconnaissable ou absent${rates > 1 ? 's' : ''} du guide. Rien n'est coché au hasard, mais les compteurs du 100 % en tiennent compte.</p>` : ''}${r.totaux.length ? `<p class="note">À cocher à la main, car le fichier ne dit pas lesquels. ${r.totaux.join(', ')}.</p>` : ''}
+    feuille(`<h2>Ta progression</h2>${Number.isFinite(r.pourcent) ? `<p class="intro">Le jeu indique ${r.pourcent.toFixed(2).replace('.', ',')} % d'achèvement.</p>` : ''}<dl class="infos partie">${r.res.map(x => `<div><dt>${x.titre}</dt><dd>${x.trouve === x.faits ? nb(x.faits) : `${nb(x.trouve)} retrouvés sur ${nb(x.faits)}`}</dd></div>`).join('')}</dl>
+      ${r.sansNom ? `<p class="note">${plur(r.sansNom, 'véhicule')} de ta partie sans nom dans le fichier, surtout des véhicules d\'exception : à cocher à la main.</p>` : ''}${r.finie ? '<p class="note">Ton histoire est à 100 % : toutes ses missions seront cochées.</p>' : ''}${rates ? `<p class="note">${plur(rates, 'élément')} du fichier sans nom reconnaissable ou absent${rates > 1 ? 's' : ''} du guide. Rien n'est coché au hasard, mais les compteurs du 100 % en tiennent compte.</p>` : ''}${r.totaux.length ? `<p class="note">À cocher à la main, car le fichier ne dit pas lesquels. ${r.totaux.join(', ')}.</p>` : ''}
       <div class="boutons">${quoi ? `<button class="bouton vif" id="partie-ok">Ajouter ${quoi}</button>` : '<p>Tout est déjà coché ici.</p>'}</div>`);
     if (quoi) $('#partie-ok').onclick = () => { ETAT.modifier(Object.fromEntries([...neufs.map(i => ['f/' + i, 1]), ...monte.map(([c, v]) => ['c/' + c.id, v])])); fermerFeuille(); annoncer('Progression ajoutée'); };
   }
