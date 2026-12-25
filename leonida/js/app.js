@@ -1,6 +1,6 @@
 (async function () {
   'use strict';
-  const VERSION = 1;
+  const VERSION = 2;
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const e = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const norme = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’`]/g, "'").toLowerCase();
@@ -277,10 +277,11 @@
     const p = ETAT.partage;
     return [banniere('reglages') + '<div class="cadre">', `<section class="bloc"><div class="tete"><h2>PC et téléphone ensemble</h2></div><p class="statut ${ETAT.statut}">${ic(dire()[1])}<span>${dire()[0]}</span></p>
       ${p ? `<div class="boutons"><button class="bouton vif" data-act="inviter">${ic('smartphone')}Ajouter un appareil</button><button class="bouton" data-act="detacher">Détacher cet appareil</button></div>` : `<p class="intro">Tes coches, notes et compteurs restent sur cet appareil. Pour les retrouver partout, relie-le à ta base Firebase : c'est gratuit et à faire une seule fois.</p><div class="boutons"><button class="bouton vif" data-act="creer">Activer la synchro</button><button class="bouton" data-act="rejoindre">J'ai déjà un lien</button></div>`}</section>
+      <section class="bloc"><div class="tete"><h2>Ma partie GTA 6</h2></div><p class="intro">Coche d'un coup ce que tu as déjà fait dans le jeu, grâce au fichier de progression de Save Garage.</p><ol class="guide"><li>Dans Save Garage, ouvre ta sauvegarde, puis l'onglet d'achèvement à 100 %.</li><li>Ouvre « Exporter la progression » et prends le format JSON.</li><li>Choisis ce fichier ici. Rien n'est envoyé ailleurs, et rien n'est modifié dans ta partie.</li></ol><div class="boutons"><label class="bouton vif">${ic('gamepad-2')}Lire ma progression<input type="file" id="partie" accept=".json,application/json" class="cache"></label></div></section>
       <section class="bloc"><div class="tete"><h2>Sauvegarde</h2></div><p class="intro">Un fichier à garder de côté, ou à ouvrir sur un autre appareil.</p><div class="boutons"><button class="bouton" data-act="exporter">${ic('download')}Enregistrer un fichier</button><label class="bouton">${ic('upload')}Ouvrir un fichier<input type="file" id="importer" accept=".json,application/json" class="cache"></label></div></section>
       <section class="bloc credits"><div class="tete"><h2>À propos</h2></div><p>Guide de fan gratuit, sans lien avec Rockstar Games ni Take-Two. Grand Theft Auto est leur marque. Les décors sont des créations originales.</p>
       <p><strong>Précision de la carte.</strong> Les repères utilisent les coordonnées du jeu, relevées par la communauté. Le fond de carte est une reconstitution de fans : il peut y avoir quelques mètres d'écart. Une zone est indiquée quand le point exact n'est pas publié.</p>
-      <p><strong>Sources.</strong> Lieux : <a href="https://gta6help.com/map/data/" target="_blank" rel="noopener">GTA6Help</a> (CC BY 4.0), <a href="https://jeanropke.github.io/GTAVIMap/" target="_blank" rel="noopener">GTAVIMap de jeanropke</a>, <a href="https://map.gtadb.org" target="_blank" rel="noopener">GTA VI Landmarks Data</a> (CC BY 4.0), Open GTA 6 Map de fbritoferreira (CC BY 4.0). Fond de carte : carte communautaire de Yanis v16, via <a href="https://map.gtadb.org" target="_blank" rel="noopener">gtadb.org</a> (CC BY 4.0), recolorée. Coffres : <a href="https://gta6safecode.com/" target="_blank" rel="noopener">GTA6SafeCode</a> (CC BY 4.0), textes traduits. Icônes <a href="https://lucide.dev" target="_blank" rel="noopener">Lucide</a>, police Archivo.</p><p class="note">Version ${VERSION}. Secrets mis à jour le ${S.derniere_maj ? new Date(S.derniere_maj + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : 'jour inconnu'}.</p></section>`];
+      <p><strong>Sources.</strong> Lieux : <a href="https://gta6help.com/map/data/" target="_blank" rel="noopener">GTA6Help</a> (CC BY 4.0), <a href="https://jeanropke.github.io/GTAVIMap/" target="_blank" rel="noopener">GTAVIMap de jeanropke</a>, <a href="https://map.gtadb.org" target="_blank" rel="noopener">GTA VI Landmarks Data</a> (CC BY 4.0), Open GTA 6 Map de fbritoferreira (CC BY 4.0). Fond de carte : carte communautaire de Yanis v16, via <a href="https://map.gtadb.org" target="_blank" rel="noopener">gtadb.org</a> (CC BY 4.0), recolorée. Coffres : <a href="https://gta6safecode.com/" target="_blank" rel="noopener">GTA6SafeCode</a> (CC BY 4.0), textes traduits. Lecture de la progression : format d'export de <a href="https://github.com/NotHGM/save-garage" target="_blank" rel="noopener">Save Garage</a>. Icônes <a href="https://lucide.dev" target="_blank" rel="noopener">Lucide</a>, police Archivo.</p><p class="note">Version ${VERSION}. Secrets mis à jour le ${S.derniere_maj ? new Date(S.derniere_maj + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : 'jour inconnu'}.</p></section>`];
   };
   const ERR = { adresse: 'Cette adresse n\'est pas complète. Elle finit par firebasedatabase.app.', refus: 'La base refuse l\'accès. Vérifie que la règle est bien publiée.', reseau: 'La base ne répond pas. Vérifie ta connexion.' };
   const lierA = async (p, b) => { b.disabled = true; $('#lien-etat').textContent = 'Connexion…'; try { await ETAT.connecter(p); localStorage.removeItem('leonida-code'); fermerFeuille(); annoncer('Appareil relié'); aller('#/reglages'); rendre(); } catch (x) { b.disabled = false; $('#lien-etat').textContent = ERR[x.message] || ERR.reseau; } };
@@ -299,6 +300,44 @@
     const n = q.getModuleCount(), k = Math.ceil(600 / (n + 8)), c = document.createElement('canvas'), x = c.getContext('2d'); c.width = c.height = (n + 8) * k; x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.width); x.fillStyle = '#000';
     for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (q.isDark(i, j)) x.fillRect((j + 4) * k, (i + 4) * k, k, k);
     feuille(`<h2>Ajouter un appareil</h2><p class="intro">Scanne ce code avec ton téléphone, ou envoie-toi le lien.</p><img class="qr" src="${c.toDataURL()}" alt="Code à scanner"><p class="note">Garde ce lien pour toi : il donne accès à ta progression.</p><div class="boutons"><button class="bouton vif" data-act="copier" data-v="${e(l)}">${ic('copy')}Copier le lien</button></div>`);
+  }
+
+  // ---- Progression exportée par Save Garage (format « save-garage-progress », version 1).
+  // On ne fait qu'ajouter des coches : ce qui est coché ici ne se perd jamais.
+  const simple = t => norme(t).replace(/[^a-z0-9]+/g, '');
+  const parNom = l => new Map(l.map(o => [simple(o.nom), o.id]));
+  const PARTIE = {
+    'stunt-jumps': ['Tremplins', 'stunt-jumps'], 'under-bridges': ['Vols sous les ponts', 'under-the-bridge'], 'knife-flights': ['Vols entre immeubles', 'knife-flights'],
+    hoops: ['Paniers de basket', 'basketball'], doubloons: ['Doublons', 'doubloons'], 'story-missions': ['Missions de l\'histoire', () => parNom(plat(G.histoire, 'm'))],
+    'side-missions': ['Missions annexes', () => parNom(plat(G.annexes, 'm'))], challenges: ['Défis', () => parNom(plat(G.defis, 'l'))],
+    meditations: ['Lieux de méditation', () => parNom(CAT.meditations.lieux)], 'gang-operations': ['Opérations illégales', () => new Map(CAT['illegal-operations'].lieux.map(l => [simple(l.nom.split(': ').pop()), l.id]))],
+  };
+  function lirePartie(d) {
+    if (d?.format !== 'save-garage-progress' || !Array.isArray(d.items)) throw new Error('format');
+    const res = [], ids = new Set(), noms = Object.fromEntries((d.categories || []).map(c => [c.id, c]));
+    for (const [k, [titre, vers]] of Object.entries(PARTIE)) {
+      const faits = d.items.filter(i => i.category === k && i.done === true); if (!noms[k] && !faits.length) continue;
+      const trouve = new Set(), table = typeof vers === 'function' ? vers() : null;
+      for (const i of faits) {
+        let id = null;
+        if (table) id = table.get(simple(i.name));
+        else if (Number.isFinite(i.x) && Number.isFinite(i.y)) {
+          // Même point du jeu : on accepte au plus 5 mètres d'écart.
+          let m = 5; for (const l of CAT[vers].lieux) { const q = Math.hypot(l.x - i.x, l.y - i.y); if (q < m) { m = q; id = l.id; } }
+        }
+        if (id) trouve.add(id);
+      }
+      trouve.forEach(i => ids.add(i)); res.push({ titre, faits: faits.length, trouve: trouve.size });
+    }
+    const manuel = (d.categories || []).filter(c => !PARTIE[c.id] && c.done > 0);
+    return { res, ids: [...ids], manuel, pourcent: d.overall?.percent };
+  }
+  function montrerPartie(r) {
+    const neufs = r.ids.filter(i => !fait(i)), rates = r.res.reduce((n, x) => n + x.faits - x.trouve, 0);
+    feuille(`<h2>Ta progression</h2>${Number.isFinite(r.pourcent) ? `<p class="intro">Le jeu indique ${String(r.pourcent).replace('.', ',')} % d'achèvement.</p>` : ''}<dl class="infos partie">${r.res.map(x => `<div><dt>${x.titre}</dt><dd>${x.trouve === x.faits ? nb(x.faits) : `${nb(x.trouve)} retrouvés sur ${nb(x.faits)}`}</dd></div>`).join('')}</dl>
+      ${rates ? `<p class="note">${plur(rates, 'élément')} du fichier sans équivalent sûr dans le guide. Je préfère ne rien cocher au hasard.</p>` : ''}${r.manuel.length ? '<p class="note">Pour les cartes, magazines, montres et météorites, le fichier donne seulement un total, sans dire lesquels. Ils restent à cocher à la main.</p>' : ''}
+      <div class="boutons">${neufs.length ? `<button class="bouton vif" id="partie-ok">Ajouter ${plur(neufs.length, 'coche')}</button>` : '<p>Tout est déjà coché ici.</p>'}</div>`);
+    if (neufs.length) $('#partie-ok').onclick = () => { cocher(neufs, true); fermerFeuille(); annoncer(`${plur(neufs.length, 'coche')} ajoutée${neufs.length > 1 ? 's' : ''}`); };
   }
 
   // ================= Recherche partout =================
@@ -471,6 +510,7 @@
     const t = ev.target;
     if (t.matches('[data-tri]')) { filtre('armes').t = t.value; relister(); }
     else if (t.dataset.compteur) compteur(t.dataset.compteur, 0, Math.floor(+t.value) || 0);
+    else if (t.id === 'partie' && t.files[0]) { try { montrerPartie(lirePartie(JSON.parse(await t.files[0].text()))); } catch { annoncer('Ce fichier ne vient pas de l\'export de progression'); } t.value = ''; }
     else if (t.id === 'importer' && t.files[0]) { try { const d = JSON.parse(await t.files[0].text()); if (d.appli !== 'leonida' || typeof d.etat !== 'object') throw 0; const lot = {}; for (const g of ['f', 'e', 'c', 'k', 'm']) for (const k in d.etat[g] || {}) if (/^[\w-]+$/.test(k) && ETAT.lit(g, k) === undefined) lot[g + '/' + k] = d.etat[g][k]; ETAT.modifier(lot); rendre(true); annoncer('Fichier ajouté à ta progression'); } catch { annoncer('Ce fichier n\'est pas une sauvegarde de Leonida'); } }
   });
   document.addEventListener('submit', ev => { const f = ev.target.closest('[data-moncode]'); if (!f) return; ev.preventDefault(); ETAT.modifier({ ['k/' + f.dataset.moncode]: f.c.value.trim() || null }); rendre(true); annoncer('Code enregistré'); });
