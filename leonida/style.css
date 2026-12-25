@@ -241,3 +241,4 @@ form input, textarea { background: var(--nuit); border: 1px solid var(--trait); 
   #carte-panneau { inset: 0 0 0 auto; width: 430px; max-height: none; border-radius: 0; } 
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+.debloque { color: #8ff0dc; }

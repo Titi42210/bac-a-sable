@@ -1,6 +1,6 @@
 (async function () {
   'use strict';
-  const VERSION = 2;
+  const VERSION = 3;
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const e = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const norme = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’`]/g, "'").toLowerCase();
@@ -204,16 +204,16 @@
   const SENS = { U: ['up', 'haut'], D: ['down', 'bas'], L: ['left', 'gauche'], R: ['right', 'droite'] };
   const fleches = s => `<span class="fleches" role="img" aria-label="${[...s].map(x => SENS[x][1]).join(', ')}">${[...s].map(x => `<i class="${SENS[x][0]}">${ic('arrow-' + SENS[x][0])}</i>`).join('')}</span>`;
   VUES.codes = () => {
-    const F = filtre('codes'), xb = ETAT.lire('leonida-manette', 'ps') === 'xbox', f = F.f;
+    const F = filtre('codes'), xb = ETAT.lire('leonida-manette', 'xbox') === 'xbox', f = F.f;
     const mes = Object.entries(ETAT.tout.m || {}).filter(([, n]) => n.g === 'code');
-    const l = G.codes.filter(g => !f || g.nom === f).map(g => { const x = g.l.filter(c => garde({ q: F.q }, c.id, c.nom, c.deb)); return x.length ? `<section class="bloc"><div class="tete"><h2>${e(g.nom)}</h2></div>${x.map(c => `<button class="code" data-act="lecteur" data-v="${c.id}"><span class="noms"><strong>${e(c.nom)}</strong><small>À débloquer : ${e(c.deb)}</small></span>${fleches(c.s)}</button>`).join('')}</section>` : ''; }).join('');
+    const l = G.codes.filter(g => !f || g.nom === f).map(g => { const x = g.l.filter(c => garde({ q: F.q }, c.id, c.nom, c.deb)); return x.length ? `<section class="bloc"><div class="tete"><h2>${e(g.nom)}</h2></div>${x.map(c => `<button class="code" data-act="lecteur" data-v="${c.id}"><span class="noms"><strong>${e(c.nom)}</strong><small>${fait(c.id) ? '<b class="debloque">Débloqué</b>' : `À débloquer : ${e(c.deb)}`}</small></span>${fleches(c.s)}</button>`).join('')}</section>` : ''; }).join('');
     return [banniere('codes', 'Touche un code pour l\'afficher en grand, flèche après flèche.') + `<div class="cadre"><section class="mode"><div class="onglets"><button data-act="manette" data-v="ps" aria-pressed="${!xb}">PlayStation</button><button data-act="manette" data-v="xbox" aria-pressed="${xb}">Xbox</button></div>
       <ol><li>Finis l'histoire, puis débloque le code voulu.</li><li>Sors le téléphone avec ${ic('arrow-up')}.</li><li>Garde <kbd>${xb ? 'LB' : 'L1'}</kbd> et <kbd>${xb ? 'RB' : 'R1'}</kbd> enfoncés.</li><li>Fais la suite de flèches.</li></ol><p class="note">Sauvegarde et trophées sont coupés jusqu'à la fin de la session : sauvegarde avant.</p></section>
       ${outils(F, 'Chercher un code', '', false)}${puces([['', 'Tous'], ...G.codes.map(g => [g.nom, g.nom])], f)}`,
       (f || F.q ? '' : `<section class="bloc"><div class="tete"><h2>Mes codes à moi</h2><button class="lien" data-act="note" data-g="code">Ajouter</button></div>${mes.length ? mes.map(([i, n]) => ligneNote(i, n)).join('') : '<p class="intro">Garde ici les codes que tu trouves dans ta partie.</p>'}</section>`) + l || rien()];
   };
   function lecteur(id) {
-    const c = plat(G.codes, 'l').find(x => x.id === id); let i = 0; const xb = ETAT.lire('leonida-manette', 'ps') === 'xbox';
+    const c = plat(G.codes, 'l').find(x => x.id === id); let i = 0; const xb = ETAT.lire('leonida-manette', 'xbox') === 'xbox';
     const dessine = () => {
       const fini = i >= c.s.length, s = fini ? '' : SENS[c.s[i]][0];
       $('#lect').innerHTML = `<button class="croix ${s}" data-act="pas" aria-label="${fini ? 'Recommencer' : 'Flèche ' + SENS[c.s[i]][1] + ', touche pour la suivante'}">${['up', 'left', 'right', 'down'].map(d => `<i class="${d}${d === s ? ' vif' : ''}">${ic('arrow-' + d)}</i>`).join('')}<b>${fini ? ic('check') : i + 1}</b></button>
@@ -305,39 +305,72 @@
   // ---- Progression exportée par Save Garage (format « save-garage-progress », version 1).
   // On ne fait qu'ajouter des coches : ce qui est coché ici ne se perd jamais.
   const simple = t => norme(t).replace(/[^a-z0-9]+/g, '');
-  const parNom = l => new Map(l.map(o => [simple(o.nom), o.id]));
+  // Plusieurs lieux peuvent porter le même nom dans le jeu (« Fleeca - Ocean Beach ») : on garde alors tous les candidats.
+  const parNom = (l, nom = o => o.nom) => l.reduce((m, o) => { const k = simple(nom(o)); return m.set(k, [...(m.get(k) || []), o.id]); }, new Map());
+  const missions = () => parNom([...plat(G.histoire, 'm'), ...plat(G.annexes, 'm')]);
+  const lieuxDe = (...cats) => cats.flatMap(c => CAT[c].lieux);
   const PARTIE = {
     'stunt-jumps': ['Tremplins', 'stunt-jumps'], 'under-bridges': ['Vols sous les ponts', 'under-the-bridge'], 'knife-flights': ['Vols entre immeubles', 'knife-flights'],
-    hoops: ['Paniers de basket', 'basketball'], doubloons: ['Doublons', 'doubloons'], 'story-missions': ['Missions de l\'histoire', () => parNom(plat(G.histoire, 'm'))],
-    'side-missions': ['Missions annexes', () => parNom(plat(G.annexes, 'm'))], challenges: ['Défis', () => parNom(plat(G.defis, 'l'))],
-    meditations: ['Lieux de méditation', () => parNom(CAT.meditations.lieux)], 'gang-operations': ['Opérations illégales', () => new Map(CAT['illegal-operations'].lieux.map(l => [simple(l.nom.split(': ').pop()), l.id]))],
+    hoops: ['Paniers de basket', 'basketball'], doubloons: ['Doublons', 'doubloons'], 'story-missions': ['Missions de l\'histoire', missions], 'side-missions': ['Missions annexes', missions],
+    challenges: ['Défis', () => parNom(plat(G.defis, 'l'))], meditations: ['Lieux de méditation', () => parNom(lieuxDe('meditations'))],
+    'gang-operations': ['Opérations illégales', () => parNom(lieuxDe('illegal-operations', 'criminal-compounds'), l => l.nom.split(': ').pop())],
+    robberies: ['Braquages', () => parNom(lieuxDe('banks', 'jewelry-stores', 'payday-loans'), l => l.nom.replace(/ \d$/, ''))], cheats: ['Codes débloqués', () => parNom(plat(G.codes, 'l'))],
   };
+  // Noms du fichier qui diffèrent de ceux du guide.
+  const AUTRES = {
+    'side-missions': { 'Maritime Disputes': 'Maritime Dispute', 'The Last Mile: Passing the Torch': 'Passing the Torch' },
+    'gang-operations': { 'Backroom Weed Front': 'Barbershop Weed Front', 'Cigar Import Front': 'Cigar Import' },
+    cheats: {
+      'Body Armor': 'Gilet pare-balles', 'Unlimited Focus': 'Focus illimité', 'Super Jump': 'Super saut', 'No Fall Damage': 'Aucun dégât de chute', Drunk: 'Ivre', 'Raise Heat Level': 'Augmenter la pression policière', 'Raise Wanted Level': 'Augmenter l\'indice de recherche',
+      'Repair Vehicle': 'Réparer le véhicule', 'Unlimited Nitrous': 'Nitro illimitée', 'Max Ammo': 'Munitions max', 'Infinite Ammo': 'Munitions infinies', 'No Reload': 'Sans recharger', 'All Explosive Weapons': 'Toutes les armes explosives', 'Hauners H-AT': 'Lance-roquettes H-AT',
+      'Incendiary Ammo': 'Munitions incendiaires', 'Explosive Shotgun': 'Fusil à pompe explosif', 'Exploding Bottles': 'Bouteilles explosives', 'Exploding Balls': 'Balles explosives (Exploding Balls)', 'Attack Force': 'Coups surpuissants', 'Vehicle Force': 'Véhicule bélier',
+      'MTL Pumper': 'MTL Pumper (pompiers)', 'Inflatable Flamingo': 'Flamant gonflable', 'Cycle Weather': 'Changer la météo', 'Move Time Forward': 'Avancer l\'heure', 'Pause Time of Day': 'Figer l\'heure',
+    },
+  };
+  // Lignes de la page « Progrès » du jeu et compteurs du 100 % ; un diviseur quand le guide compte en milliers.
+  const COMPTEURS = {
+    story: ['Histoire terminée', 100], optionaltasks: ['Missions facultatives'], gangs: ['Opérations illégales'], bankjobs: ['Braquages de banques'], paydayloans: ['Boutiques Payday Loans'], smashngrabs: ['Vols à l\'arraché (bijouteries, prêteurs)'], stickups: ['Braquages de magasins'],
+    narcotics: ['Stupéfiants revendus (milliers de $)', 1000], jewelry: ['Bijoux revendus (milliers de $)', 1000], markedbills: ['Billets marqués blanchis (milliers de $)', 1000], vehiclesfenced: ['Véhicules revendus (milliers de $)', 1000], vaults: ['Chambres fortes'],
+    kenton: ['Séries de Kenton'], cardsets: ['Séries de cartes'], waink: ['Lieux WAiNK'], underwater: ['Découvertes sous-marines'], magazines: ['Magazines, livres et BD'], meditation: ['Lieux de méditation'], styles: ['Styles découverts'], races: ['Courses uniques gagnées'],
+    racechallenges: ['Médailles d\'or en défis de course'], shootingranges: ['Médailles d\'or au stand de tir'], videogames: ['Jeux d\'arcade'], pool: ['Adversaires au billard'], minigolf: ['Mini-golfs'], hoops: ['Paniers de basket'], drones: ['Contre-la-montre de drones'],
+    stunts: ['Cascades'], challenges: ['Défis'], bret: ['Cibles de Bret'], vehicles: ['Modèles de véhicules'], weapons: ['Armes de série'], animals: ['Animaux étudiés'],
+  };
+  // Le fichier donne un total pour ces collections, sans dire lesquelles.
+  const TOTAUX = { cards: 'Cartes', magazines: 'Magazines et livres', watches: 'Montres', 'street-art': 'Street art', meteorites: 'Météorites', underwater: 'Découvertes sous-marines', waink: 'Lieux WAiNK' };
   function lirePartie(d) {
     if (d?.format !== 'save-garage-progress' || !Array.isArray(d.items)) throw new Error('format');
-    const res = [], ids = new Set(), noms = Object.fromEntries((d.categories || []).map(c => [c.id, c]));
+    const res = [], ids = new Set(), cats = Object.fromEntries((d.categories || []).map(c => [c.id, c])), objectifs = Object.fromEntries((d.checklist || []).map(c => [c.id, c]));
     for (const [k, [titre, vers]] of Object.entries(PARTIE)) {
-      const faits = d.items.filter(i => i.category === k && i.done === true); if (!noms[k] && !faits.length) continue;
-      const trouve = new Set(), table = typeof vers === 'function' ? vers() : null;
+      const tous = d.items.filter(i => i.category === k), faits = tous.filter(i => i.done === true); if (!cats[k] && !faits.length) continue;
+      const cle = i => simple(AUTRES[k]?.[i.name] || i.name), table = typeof vers === 'function' ? vers() : null;
+      let trouve = 0;
       for (const i of faits) {
-        let id = null;
-        if (table) id = table.get(simple(i.name));
-        else if (Number.isFinite(i.x) && Number.isFinite(i.y)) {
+        let bons = [];
+        if (table) {
+          // Un nom partagé par plusieurs lieux ne sert que s'ils sont tous faits.
+          const c = table.get(cle(i)) || []; if (c.length < 2 || tous.filter(x => cle(x) === cle(i)).every(x => x.done === true)) bons = c;
+        } else if (Number.isFinite(i.x) && Number.isFinite(i.y)) {
           // Même point du jeu : on accepte au plus 5 mètres d'écart.
-          let m = 5; for (const l of CAT[vers].lieux) { const q = Math.hypot(l.x - i.x, l.y - i.y); if (q < m) { m = q; id = l.id; } }
+          let m = 5; for (const l of CAT[vers].lieux) { const q = Math.hypot(l.x - i.x, l.y - i.y); if (q < m) { m = q; bons = [l.id]; } }
         }
-        if (id) trouve.add(id);
+        if (bons.length) trouve++; bons.forEach(x => ids.add(x));
       }
-      trouve.forEach(i => ids.add(i)); res.push({ titre, faits: faits.length, trouve: trouve.size });
+      res.push({ titre, faits: faits.length, trouve });
     }
-    const manuel = (d.categories || []).filter(c => !PARTIE[c.id] && c.done > 0);
-    return { res, ids: [...ids], manuel, pourcent: d.overall?.percent };
+    // Histoire à 100 % : toutes ses missions sont faites, même celles que le fichier nomme autrement.
+    const finie = objectifs.story?.done === true; if (finie) IDS.histoire.forEach(i => ids.add(i));
+    const parTitre = Object.fromEntries(plat(G.cent, 'l').map(c => [c.nom, c])), compteurs = [];
+    for (const [k, [nom, div = 1]] of Object.entries(COMPTEURS)) { const o = objectifs[k], c = parTitre[nom]; if (c && Number.isFinite(o?.value)) compteurs.push([c, Math.floor(o.value / div)]); }
+    const totaux = Object.entries(TOTAUX).filter(([k]) => cats[k]?.done > 0).map(([k, n]) => `${n} : ${nb(cats[k].done)} sur ${nb(cats[k].total)}`);
+    return { res, ids: [...ids], finie, compteurs, totaux, pourcent: d.overall?.percent };
   }
   function montrerPartie(r) {
-    const neufs = r.ids.filter(i => !fait(i)), rates = r.res.reduce((n, x) => n + x.faits - x.trouve, 0);
+    const neufs = r.ids.filter(i => !fait(i)), monte = r.compteurs.filter(([c, v]) => v > valeur(c)), rates = r.res.reduce((n, x) => n + x.faits - x.trouve, 0);
+    const quoi = [neufs.length && plur(neufs.length, 'coche'), monte.length && plur(monte.length, 'compteur')].filter(Boolean).join(' et ');
     feuille(`<h2>Ta progression</h2>${Number.isFinite(r.pourcent) ? `<p class="intro">Le jeu indique ${String(r.pourcent).replace('.', ',')} % d'achèvement.</p>` : ''}<dl class="infos partie">${r.res.map(x => `<div><dt>${x.titre}</dt><dd>${x.trouve === x.faits ? nb(x.faits) : `${nb(x.trouve)} retrouvés sur ${nb(x.faits)}`}</dd></div>`).join('')}</dl>
-      ${rates ? `<p class="note">${plur(rates, 'élément')} du fichier sans équivalent sûr dans le guide. Je préfère ne rien cocher au hasard.</p>` : ''}${r.manuel.length ? '<p class="note">Pour les cartes, magazines, montres et météorites, le fichier donne seulement un total, sans dire lesquels. Ils restent à cocher à la main.</p>' : ''}
-      <div class="boutons">${neufs.length ? `<button class="bouton vif" id="partie-ok">Ajouter ${plur(neufs.length, 'coche')}</button>` : '<p>Tout est déjà coché ici.</p>'}</div>`);
-    if (neufs.length) $('#partie-ok').onclick = () => { cocher(neufs, true); fermerFeuille(); annoncer(`${plur(neufs.length, 'coche')} ajoutée${neufs.length > 1 ? 's' : ''}`); };
+      ${r.finie ? '<p class="note">Ton histoire est à 100 % : toutes ses missions seront cochées.</p>' : ''}${rates ? `<p class="note">${plur(rates, 'élément')} du fichier sans nom reconnaissable ou absent${rates > 1 ? 's' : ''} du guide. Rien n'est coché au hasard, mais les compteurs du 100 % en tiennent compte.</p>` : ''}${r.totaux.length ? `<p class="note">À cocher à la main, car le fichier ne dit pas lesquels. ${r.totaux.join(', ')}.</p>` : ''}
+      <div class="boutons">${quoi ? `<button class="bouton vif" id="partie-ok">Ajouter ${quoi}</button>` : '<p>Tout est déjà coché ici.</p>'}</div>`);
+    if (quoi) $('#partie-ok').onclick = () => { ETAT.modifier(Object.fromEntries([...neufs.map(i => ['f/' + i, 1]), ...monte.map(([c, v]) => ['c/' + c.id, v])])); fermerFeuille(); annoncer('Progression ajoutée'); };
   }
 
   // ================= Recherche partout =================
