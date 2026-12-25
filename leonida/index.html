@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Leonida, le guide GTA 6</title>
+<meta name="description" content="Guide de fan pour GTA 6 : carte détaillée, secrets, codes, armes, véhicules, collections et histoire, avec suivi de progression.">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#150b2a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icones/leonida-192.png">
+<link rel="apple-touch-icon" href="icones/leonida-192.png">
+<link rel="preload" href="polices/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav id="cote" aria-label="Rubriques"></nav>
+<main id="page" tabindex="-1"></main>
+<section id="vue-carte" aria-label="Carte de Leonida" hidden>
+  <canvas id="toile" tabindex="0" aria-label="Carte. Glisse pour te déplacer, pince ou molette pour zoomer."></canvas>
+  <div id="carte-haut">
+    <label class="champ"><span class="ic" data-ic="search"></span><input id="carte-cherche" type="search" placeholder="Un lieu, un quartier" autocomplete="off" aria-label="Chercher sur la carte"></label>
+    <button id="carte-filtres" class="bouton calques" data-act="filtres" aria-label="Choisir ce qui s'affiche"></button>
+    <div id="carte-trouve" hidden></div>
+  </div>
+  <div id="carte-zoom">
+    <button data-act="zoom" data-v="1.8" aria-label="Zoomer"><span class="ic" data-ic="plus"></span></button>
+    <button data-act="zoom" data-v="0.555" aria-label="Dézoomer"><span class="ic" data-ic="minus"></span></button>
+  </div>
+  <aside id="carte-fiche" hidden aria-live="polite"></aside>
+  <aside id="carte-panneau" hidden aria-label="Filtres de la carte"></aside>
+</section>
+<nav id="bas" aria-label="Navigation"></nav>
+<dialog id="feuille"></dialog>
+<div id="annonce" role="status"></div>
+<noscript>Ce guide a besoin de JavaScript.</noscript>
+<script src="js/icones.js"></script>
+<script src="js/etat.js"></script>
+<script src="js/carte.js"></script>
+<script src="js/qrcode.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
