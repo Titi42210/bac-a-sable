@@ -272,3 +272,4 @@ form input, textarea { background: var(--nuit); border: 1px solid var(--trait); 
 .pli summary .nb { margin-left: auto; color: var(--doux); font-weight: 500; font-variant-numeric: tabular-nums; }
 .pli summary .fleche { transition: transform .2s; } .pli[open] summary .fleche { transform: rotate(180deg); }
 .puces + #liste > .avance { margin-top: 20px; }
+.gain { color: var(--or); font-weight: 650; }
