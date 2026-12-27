@@ -244,3 +244,23 @@ form input, textarea { background: var(--nuit); border: 1px solid var(--trait); 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 .debloque { color: #8ff0dc; }
 .guide code { overflow-wrap: anywhere; font-size: .85em; }
+/* Véhicules blindés */
+.onglets.quatre button { padding: 0 4px; font-size: .92rem; }
+.detail .blindage { list-style: none; padding: 0; margin: 4px 0 16px; display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 10px; max-width: 520px; }
+.blindage li { display: grid; gap: 4px; justify-items: start; font-size: .84rem; color: var(--doux); }
+.compare { overflow-x: auto; margin-bottom: 14px; }
+.compare table { border-collapse: collapse; width: 100%; max-width: 720px; font-size: .92rem; }
+.compare th, .compare td { text-align: left; padding: 9px 10px 9px 0; border-bottom: 1px solid var(--trait); }
+.compare thead th { color: var(--doux); font-weight: 500; font-size: .84rem; }
+.compare .etiq .ic, .legende { display: none; }
+.sous-onglets { margin-top: 18px; }
+@media (max-width: 560px) {
+  .compare thead th { overflow-wrap: normal; } .compare tbody th { overflow-wrap: normal; width: 34%; }
+  .compare table { font-size: .88rem; } .compare thead th { font-size: .78rem; padding-right: 4px; } .compare td { padding-right: 4px; }
+  .compare .etiq, .legende .etiq { display: inline-grid; place-items: center; width: 32px; height: 28px; padding: 0; }
+  .compare .etiq .ic, .legende .ic { display: block; width: 17px; height: 17px; }
+  .compare .etiq span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .legende { display: flex; gap: 16px; margin-bottom: 14px; font-size: .84rem; color: var(--doux); } .legende span { display: flex; align-items: center; gap: 7px; }
+}
+.videos { display: grid; gap: 10px; }
+.pieces dd span { color: var(--doux); }
