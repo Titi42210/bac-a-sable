@@ -1,6 +1,6 @@
 (async function () {
   'use strict';
-  const VERSION = 7;
+  const VERSION = 8;
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const e = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const norme = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’`]/g, "'").toLowerCase();
@@ -12,8 +12,8 @@
 
   // ================= Données =================
   const charger = f => fetch(f).then(r => { if (!r.ok) throw new Error(f); return r.json(); });
-  let G, C, S, X;
-  try { [G, C, X, S] = await Promise.all([charger('data/guide.json'), charger('data/carte.json'), charger('data/lieux.json'), charger('../data/gta6-secrets.json').catch(() => ({ elements: [], sources: {}, absent: true }))]); }
+  let G, C, S, X, B;
+  try { [G, C, X, B, S] = await Promise.all([charger('data/guide.json'), charger('data/carte.json'), charger('data/lieux.json'), charger('data/blindes.json'), charger('../data/gta6-secrets.json').catch(() => ({ elements: [], sources: {}, absent: true }))]); }
   catch { $('#page').innerHTML = '<div class="vide"><h1>Le guide ne se charge pas</h1><p>Vérifie ta connexion, puis recharge la page.</p><button class="bouton vif" onclick="location.reload()">Recharger</button></div>'; return; }
 
   const CAT = {}, LIEU = {};
@@ -22,6 +22,7 @@
     const k = C.cats[c], l = { id, nom, x, y, zone: C.zones[z], note: note || '', cat: k, coul: k.co, icone: k.ic, tick: !!k.t };
     LIEU[id] = l; k.lieux.push(l);
   }
+  const BLINDE = Object.fromEntries(B.voitures.flatMap(g => g.l).map(o => [o.p, o.id]));
   const SECRETS = S.elements.map(s => ({ ...s, sid: s.id, id: 'se-' + s.id }));
 
   // Retrouve un quartier ou un lieu connu dans une phrase, pour l'ouvrir sur la carte.
@@ -51,16 +52,17 @@
     collections: idsGroupes(['coll', 'cartes']), activites: idsGroupes(['act', 'casc', 'crime']).filter(i => LIEU[i].cat.id !== 'safes'), coffres: G.coffres.map(c => c.id),
     animaux: plat(G.animaux, 'l').map(a => a.id), defis: plat(G.defis, 'l').map(d => d.id), trophees: G.trophees.map(t => t.id),
     lieux: [...plat(X.visiter, 'l'), ...plat(X.faire, 'l'), ...plat(X.epaves, 'l')].map(cle).concat(plat(X.wyman, 'l')),
+    blindes: [...plat(B.voitures, 'l'), ...plat(B.versions, 'l')].map(cle),
   };
   const SEC = {
     accueil: ['Accueil', 'house'], carte: ['Carte', 'map'],
     histoire: ['Histoire', 'book-open', 'histoire'], missions: ['Missions annexes', 'users', 'histoire'], defis: ['Défis', 'medal', 'activites'], trophees: ['Trophées', 'trophy', 'collection'], cent: ['Objectif 100 %', 'percent', 'hero'],
     secrets: ['Secrets', 'sparkles', 'secrets'], lieux: ['Lieux insolites', 'camera', 'activites'], collections: ['Collections', 'gem', 'collection'], animaux: ['Animaux', 'paw-print', 'animaux'],
-    armes: ['Armes', 'crosshair', 'armes'], vehicules: ['Véhicules', 'car-front', 'vehicules'],
+    armes: ['Armes', 'crosshair', 'armes'], vehicules: ['Véhicules', 'car-front', 'vehicules'], blindes: ['Véhicules blindés', 'shield-check', 'vehicules'],
     codes: ['Codes de triche', 'gamepad-2', 'codes'], coffres: ['Coffres et digicodes', 'vault', 'coffres'], activites: ['Activités', 'flag', 'activites'], radios: ['Radios', 'radio', 'vehicules'],
     notes: ['Mes notes', 'notebook-pen', 'hero'], reglages: ['Synchro et réglages', 'settings', 'hero'],
   };
-  const MENU = [['', ['accueil', 'carte']], ['Progresser', ['histoire', 'missions', 'defis', 'trophees', 'cent']], ['Chercher', ['secrets', 'lieux', 'collections', 'animaux']], ['S\'équiper', ['armes', 'vehicules']], ['Sous la main', ['codes', 'coffres', 'activites', 'radios', 'notes', 'reglages']]];
+  const MENU = [['', ['accueil', 'carte']], ['Progresser', ['histoire', 'missions', 'defis', 'trophees', 'cent']], ['Chercher', ['secrets', 'lieux', 'collections', 'animaux']], ['S\'équiper', ['armes', 'vehicules', 'blindes']], ['Sous la main', ['codes', 'coffres', 'activites', 'radios', 'notes', 'reglages']]];
   const total = () => { const s = new Set(Object.values(IDS).flat()); return compte([...s]); };
   const pc = ([a, b]) => b ? (a === b ? 100 : Math.min(99, Math.floor(a / b * 100))) : 0;
   const barre = c => `<span class="barre"><i style="--p:${c[1] ? c[0] / c[1] : 0}"></i></span>`;
@@ -103,7 +105,7 @@
       <div class="avance grande">${barre(t)}<span><b>${pc(t)} %</b> ${nb(t[0])} éléments cochés sur ${nb(t[1])}</span></div></div></header>
       <div class="cadre"><div class="recherche"><label class="champ grand">${ic('search')}<input id="partout" type="search" placeholder="Une arme, un lieu, un code…" aria-label="Chercher dans tout le guide" autocomplete="off"></label><div id="resultats"></div></div>
       <div id="sommaire"><a class="tuile carte" href="#/carte"><span><strong>Ouvrir la carte</strong><small>${nb(C.lieux.length)} lieux placés avec leurs coordonnées dans le jeu</small></span>${ic('map', 'geant')}</a>
-      <div class="tuiles">${['secrets', 'lieux', 'collections', 'vehicules', 'armes', 'histoire', 'animaux', 'activites', 'coffres'].map(k => tuile(k)).join('')}</div>
+      <div class="tuiles">${['secrets', 'lieux', 'collections', 'vehicules', 'blindes', 'armes', 'histoire', 'animaux', 'activites', 'coffres'].map(k => tuile(k)).join('')}</div>
       <div class="raccourcis">${lien('codes', plur(plat(G.codes, 'l').length, 'combinaison'))}${lien('missions', compte(IDS.missions).join(' sur '))}${lien('defis', compte(IDS.defis).join(' sur '))}${lien('trophees', compte(IDS.trophees).join(' sur '))}${lien('cent', 'Les compteurs du 100 %')}${lien('radios', plur(G.radios.length, 'station'))}${lien('notes', plur(Object.keys(ETAT.tout.m || {}).length, 'note'))}${lien('reglages', dire()[0])}</div></div></div>`;
   };
 
@@ -164,6 +166,26 @@
       l ? l + `<p class="sources">Sources : ${X.sources.map(([t, u]) => `<a href="${lienSur(u)}" target="_blank" rel="noopener">${e(t)}</a>`).join(', ')}</p>` : rien()];
   };
 
+  // ---- Véhicules blindés : voitures, versions des joueurs, règles, tutos
+  VUES.blindes = () => {
+    const F = filtre('blindes'), f = F.f || 'voitures'; LOTS.length = 0;
+    const PARTIES = ['Vitres', 'Pneus', 'Portes', 'Moteur', 'Toit'], TIENT = { o: ['Tient', 'ok'], m: ['Moyen', 'doute'], n: ['Faible', 'rumeur'] };
+    const prot = o => o.pr ? `<ul class="blindage">${[...o.pr].map((c, i) => `<li><span>${PARTIES[i]}</span><b class="etiq ${TIENT[c][1]}">${TIENT[c][0]}</b></li>`).join('')}</ul>` : '';
+    const jauges = s => s ? `<div class="jauges">${jauge('Vitesse', s[0])}${jauge('Accélération', s[1])}${jauge('Résistance aux chocs', s[2])}</div>` : '';
+    const pas = (o, t) => o.et ? `<h3>${t}</h3><ol class="etapes">${o.et.map((x, i) => `<li>${coche(`${o.id}-${i}`, 'Étape ' + (i + 1), 'data-etape')}<span>${e(x)}</span></li>`).join('')}</ol>` : '';
+    const etiq = o => o.risque ? '<span class="etiq rumeur">Risqué</span>' : o.dv ? '<span class="etiq doute">À vérifier</span>' : '';
+    const voiture = o => ligne({ ...o, titre: e(o.nom), sous: e(o.t), droite: etiq(o), detail: () => `${prot(o)}${jauges(o.st)}${info([['Essais et mesures', e(o.test)], ['Points faibles', e(o.faible)], ['Immatriculation', e(o.prix)], ['Traqueur', e(o.trk)]])}${pas(o, 'Comment l\'avoir')}${boutonsLieu(o)}` });
+    const version = o => ligne({ ...o, titre: e(o.nom), sous: e(o.t), droite: etiq(o), detail: () => `${o.risque ? '<p class="note">Cette version change les roues : elle peut faire perdre les pneus pare-balles. Garde une sauvegarde d\'avant.</p>' : ''}${jauges(o.st)}${pas(o, 'Étapes')}${o.gain ? `<h3>À savoir</h3><p>${e(o.gain)}</p>` : ''}<p class="note">Source : ${e(o.src)}</p><div class="boutons">${o.vs ? bCarte(o.vs, o.nom).replace(/Voir (les \d+ points )?sur la carte/, o.vs.length > 1 ? 'Les garages sur la carte' : 'Le garage sur la carte') : ''}${o.c ? `<button class="bouton" data-act="blinde" data-v="bl-${o.c}">${ic('car-front')}Fiche du véhicule</button>` : ''}</div>` });
+    const liste = (gs, un) => gs.map(g => bloc(e(g.nom), g.l.filter(o => garde(F, cle(o), o.nom, o.t, o.src, zoneL(o), ...(o.et || []))).map(un).join(''), g.l.map(cle), g.intro ? `<p class="intro">${e(g.intro)}</p>` : '')).join('');
+    const boite = (t, c) => `<section class="bloc"><div class="tete"><h2>${t}</h2></div>${c}</section>`, chercheable = f === 'voitures' || f === 'versions';
+    let l;
+    if (f === 'voitures') l = (F.q || F.m ? '' : boite('Laquelle choisir', `<div class="compare" tabindex="0" role="region" aria-label="Comparatif"><table><thead><tr><th scope="col">Voiture</th>${PARTIES.map(p => `<th scope="col">${p}</th>`).join('')}</tr></thead><tbody>${B.voitures[0].l.map(o => `<tr><th scope="row">${e(o.nom)}</th>${[...o.pr].map(c => `<td><b class="etiq ${TIENT[c][1]}">${ic({ o: 'check', m: 'minus', n: 'x' }[c])}<span>${TIENT[c][0]}</span></b></td>`).join('')}</tr>`).join('')}</tbody></table></div><p class="legende">${Object.entries(TIENT).map(([c, t]) => `<span><b class="etiq ${t[1]}">${ic({ o: 'check', m: 'minus', n: 'x' }[c])}</b>${t[0]}</span>`).join('')}</p><p class="intro">Pour tenir longtemps, prends la Stallion. Pour fuir vite, la Gauntlet. À quatre, la Windsor. Aucune ne survit aux explosifs.</p>`)) + liste(B.voitures, voiture);
+    else if (f === 'versions') l = liste(B.versions, version);
+    else if (f === 'regles') l = B.regles.map(([t, x]) => boite(e(t), `<ul class="guide">${x.map(y => `<li>${e(y)}</li>`).join('')}</ul>`)).join('') + boite('Les pièces qui renforcent contre les chocs', `<dl class="infos pieces">${B.pieces.map(([n, g, p, o]) => `<div><dt>${e(n)}</dt><dd><b>${e(g)}</b> <span>${e(p)}, ${e(o)}</span></dd></div>`).join('')}</dl>`);
+    else l = `<p class="intro sous-onglets">Ces vidéos ont été choisies d'après leur titre. Leur contenu n'a pas pu être vérifié, alors sauvegarde avant de copier un réglage.</p>` + B.videos.map(([t, x]) => boite(t, `<div class="videos">${x.map(([n, u]) => `<a class="raccourci" href="${lienSur(u)}" target="_blank" rel="noopener">${ic('play')}<span><strong>${e(n)}</strong></span>${ic('external-link', 'fleche')}</a>`).join('')}</div>`)).join('') + boite('Guides écrits', `<div class="videos">${B.sources.map(([n, u]) => `<a class="raccourci" href="${lienSur(u)}" target="_blank" rel="noopener">${ic('book-open')}<span><strong>${e(n)}</strong></span>${ic('external-link', 'fleche')}</a>`).join('')}</div>`);
+    return [banniere('blindes', 'Les voitures qui arrêtent les balles, et comment les rendre plus solides.', IDS.blindes) + `<div class="cadre">${chercheable ? outils(F, 'Chercher une voiture, une pièce') : ''}<div class="onglets quatre">${[['voitures', 'Voitures'], ['versions', 'Versions'], ['regles', 'Règles'], ['tutos', 'Tutos']].map(([k, t]) => `<button data-act="filtre" data-v="${k}" aria-pressed="${f === k}">${t}</button>`).join('')}</div>`, l || rien()];
+  };
+
   // Collections et activités partagent la même mécanique : des familles, puis leur liste.
   function familles(k, groupes) {
     return (sous) => {
@@ -208,7 +230,7 @@
   VUES.vehicules = () => {
     const F = filtre('vehicules'); LOTS.length = 0; const ex = F.f.startsWith('x:'), f = ex ? F.f.slice(2) : F.f, L = ex ? G.standouts : G.vehicules;
     const cl = [...new Set(L.map(v => v.cl))];
-    const un = v => ligne({ ...v, titre: `${e(v.nom)}${v.an ? ` <span class="an">${v.an}</span>` : ''}`, sous: v.lieu ? e(v.lieu) : v.p ? e(LIEU[v.p].zone) : '<i>Zone non publiée</i>', droite: v.st ? `<span class="mini"><b>${String(v.st[0]).replace('.', ',')}</b><small>Vitesse</small></span>` : '', carte: v.p ? bCarte([v.p], v.nom, true) : '', detail: () => `${v.st ? `<div class="jauges">${jauge('Vitesse', v.st[0])}${jauge('Maniabilité', v.st[1])}</div>` : ''}${info([['Catégorie', e(v.cl)], ['Année', v.an], ['Où en croiser', e(v.lieu)], ['Immatriculation', v.st && prix(v.st[2])]])}${v.st ? '' : '<p class="note">Aucune statistique fiable publiée pour ce modèle.</p>'}<div class="boutons">${v.p ? bCarte([v.p], v.nom) : bZone(v.lieu, v.nom)}</div>` });
+    const un = v => ligne({ ...v, titre: `${e(v.nom)}${v.an ? ` <span class="an">${v.an}</span>` : ''}`, sous: v.lieu ? e(v.lieu) : v.p ? e(LIEU[v.p].zone) : '<i>Zone non publiée</i>', droite: v.st ? `<span class="mini"><b>${String(v.st[0]).replace('.', ',')}</b><small>Vitesse</small></span>` : '', carte: v.p ? bCarte([v.p], v.nom, true) : '', detail: () => `${v.st ? `<div class="jauges">${jauge('Vitesse', v.st[0])}${jauge('Maniabilité', v.st[1])}</div>` : ''}${info([['Catégorie', e(v.cl)], ['Année', v.an], ['Où en croiser', e(v.lieu)], ['Immatriculation', v.st && prix(v.st[2])]])}${v.st ? '' : '<p class="note">Aucune statistique fiable publiée pour ce modèle.</p>'}<div class="boutons">${v.p ? bCarte([v.p], v.nom) : bZone(v.lieu, v.nom)}${BLINDE[cle(v)] ? `<a class="bouton" href="#/blindes//${BLINDE[cle(v)]}">${ic('shield-check')}Guide de résistance</a>` : ''}</div>` });
     const l = cl.filter(c => !f || c === f).map(c => bloc(e(c), L.filter(v => v.cl === c && garde(F, cle(v), v.nom, v.cl, v.lieu, v.an)).map(un).join(''), L.filter(v => v.cl === c).map(cle))).join('');
     return [banniere('vehicules', 'Tous les modèles, plus les véhicules d\'exception cachés dans Leonida.', IDS.vehicules) + `<div class="cadre">${outils(F, 'Chercher un véhicule, un quartier')}
       <div class="onglets"><button data-act="filtre" data-v="" aria-pressed="${!ex}">Modèles <b>${G.vehicules.length}</b></button><button data-act="filtre" data-v="x:" aria-pressed="${ex}">Exceptions <b>${G.standouts.length}</b></button></div>${puces([[ex ? 'x:' : '', 'Toutes'], ...cl.map(c => [(ex ? 'x:' : '') + c, c])], F.f)}`, l || rien()];
@@ -450,7 +472,7 @@
   let INDEX = null;
   function index() {
     const a = (t, s, r, id, k) => ({ t, s, r, id, k, c: norme(t + ' ' + s), n: norme(t) });
-    INDEX = [...SECRETS.map(s => a(s.nom, s.region, 'secrets', s.id)), ...['visiter', 'faire', 'epaves'].flatMap(k => plat(X[k], 'l').map(x => a(x.nom, x.en || zoneL(x), 'lieux', x.id, k === 'epaves' ? 'vehicules' : k))), ...G.armes.map(x => a(x.nom, x.type, 'armes', x.id, 'serie')), ...G.uniques.map(x => a(x.nom, x.lieu, 'armes', x.id, 'uniques')), ...G.equipement.map(x => a(x.nom, x.en, 'armes', x.id, 'equip')),
+    INDEX = [...SECRETS.map(s => a(s.nom, s.region, 'secrets', s.id)), ...['visiter', 'faire', 'epaves'].flatMap(k => plat(X[k], 'l').map(x => a(x.nom, x.en || zoneL(x), 'lieux', x.id, k === 'epaves' ? 'vehicules' : k))), ...['voitures', 'versions'].flatMap(k => plat(B[k], 'l').map(x => a(x.nom, x.t + (k === 'versions' ? ', version de joueurs' : ', blindé pare-balles'), 'blindes', x.id, k))), ...G.armes.map(x => a(x.nom, x.type, 'armes', x.id, 'serie')), ...G.uniques.map(x => a(x.nom, x.lieu, 'armes', x.id, 'uniques')), ...G.equipement.map(x => a(x.nom, x.en, 'armes', x.id, 'equip')),
       ...G.vehicules.map(x => a(x.nom, x.cl, 'vehicules', x.id, '')), ...G.standouts.map(x => a(x.nom, 'Véhicule d\'exception, ' + x.cl, 'vehicules', x.id, 'x:')), ...plat(G.codes, 'l').map(x => a(x.nom, x.deb, 'codes', x.id)), ...G.coffres.map(x => a(x.nom, x.zone, 'coffres', x.id)),
       ...plat(G.histoire, 'm').map(x => a(x.nom, x.qui, 'histoire', x.id)), ...plat(G.annexes, 'm').map(x => a(x.nom, 'Mission annexe', 'missions', x.id)), ...plat(G.animaux, 'l').map(x => a(x.nom, x.en, 'animaux', x.id)), ...plat(G.defis, 'l').map(x => a(x.nom, x.but, 'defis', x.id)), ...G.trophees.map(x => a(x.nom, x.but, 'trophees', x.id)),
       ...C.cats.map(c => a(c.nom, plur(c.lieux.length, 'lieu', 'lieux'), 'cat', c.id)), ...G.radios.map(x => a(x.nom, x.genre, 'radios', x.id)), ...NOMS.filter(n => !/^\d/.test(n.n)).map(n => ({ ...a(n.n, 'Lieu ou quartier', 'nom', n.n), x: n.x, y: n.y })), ...Object.values(LIEU).filter(l => !/ \d+$/.test(l.nom) && l.cat.id !== 'landmark-named').map(l => a(l.nom, `${l.cat.nom}${l.zone ? ', ' + l.zone : ''}`, 'lieu', l.id))];
@@ -535,6 +557,7 @@
     const carte = v === 'carte'; document.body.classList.toggle('sur-carte', carte); $('#page').hidden = carte;
     if (carte) return montrerCarte();
     if (moteur) { moteur.activer(false); } $('#vue-carte').hidden = true; $('#carte-panneau').hidden = true;
+    if (ouvre && !garderPosition && v === 'blindes') Object.assign(filtre(v), { q: '', m: false, f: ouvre.startsWith('bv-') ? 'versions' : 'voitures' });
     const h = scrollY, r = VUES[v](s), ouverts = garderPosition ? $$('.ligne.ouvert').map(x => x.dataset.ligne) : [];
     $('#page').innerHTML = Array.isArray(r) ? `${r[0]}<div id="liste">${r[1]}</div></div>` : r;
     ouverts.forEach(i => deplier(i, true));
@@ -569,6 +592,7 @@
   const ACT = {
     menu: () => feuille(`<h2>Toutes les rubriques</h2>${MENU.map(([t, l]) => `${t ? `<h3>${t}</h3>` : ''}<div class="grille-menu">${l.map(k => `<a href="#/${k}" ${k === vue ? 'aria-current="page"' : ''}>${ic(SEC[k][1])}<span>${SEC[k][0]}</span></a>`).join('')}</div>`).join('')}`, 'menu'),
     fermer: fermerFeuille,
+    blinde: b => { aller('#/blindes//' + b.dataset.v); rendre(); },
     filtre: b => { const F = filtre(sousVue ? vue + '/' + sousVue : vue); F.f = b.dataset.v; F.t = ''; const p = $('.puces')?.scrollLeft; rendre(true); if ($('.puces')) $('.puces').scrollLeft = p; },
     masquer: b => { const F = filtre(sousVue ? vue + '/' + sousVue : vue); F.m = !F.m; b.setAttribute('aria-pressed', F.m); b.querySelector('svg').outerHTML = ic(F.m ? 'eye-off' : 'eye'); relister(); },
     raz: () => { Object.assign(filtre(sousVue ? vue + '/' + sousVue : vue), { q: '', f: '', m: false }); rendre(true); },
