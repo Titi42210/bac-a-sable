@@ -72,7 +72,7 @@ input::placeholder { color: #a896c9; opacity: 1; }
 .tuile strong { font-size: 1.15rem; font-weight: 800; font-stretch: 112%; line-height: 1.1; }
 .tuile small { color: #eadffb; font-variant-numeric: tabular-nums; }
 .tuile .barre { margin-top: 6px; height: 4px; }
-.tuile.carte { min-height: 128px; background: linear-gradient(100deg, #2b1450f2 15%, #2b145099 60%, #2b145026), url(carte/3_9_9.webp) center / cover; margin-bottom: 12px; align-items: center; }
+.tuile.carte { min-height: 128px; background: linear-gradient(100deg, #2b1450f2 15%, #2b145099 60%, #2b145026), url(fond/3_9_9.webp) center / cover; margin-bottom: 12px; align-items: center; }
 .tuile.carte strong { font-size: 1.45rem; }
 .tuile.carte small { max-width: 26ch; }
 .geant { width: 46px; height: 46px; margin-right: 22px; stroke-width: 1.6; }
@@ -206,7 +206,7 @@ form input, textarea { background: var(--nuit); border: 1px solid var(--trait); 
 
 /* Carte */
 .sur-carte { overflow: hidden; }
-#vue-carte { position: fixed; inset: 0 0 var(--bas) var(--cote); z-index: 10; background: #0e0e32; }
+#vue-carte { position: fixed; inset: 0 0 var(--bas) var(--cote); z-index: 10; background: #2390b4; }
 #toile { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; outline-offset: -3px; } #toile:active { cursor: grabbing; }
 #carte-haut { position: absolute; z-index: 3; top: calc(12px + env(safe-area-inset-top)); left: 12px; right: 12px; display: grid; grid-template-columns: 1fr auto; gap: 10px; max-width: 440px; }
 #carte-haut .champ { box-shadow: 0 4px 16px #0a041680; } .bouton.calques { background: var(--texte); color: var(--nuit); box-shadow: 0 4px 16px #0a041680; padding: 8px 14px; }

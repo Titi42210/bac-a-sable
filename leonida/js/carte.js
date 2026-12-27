@@ -1,8 +1,8 @@
 // Moteur de la carte : tuiles, déplacement avec élan, zoom, regroupement des repères.
 // Les coordonnées sont celles du jeu, en mètres (x vers l'est, y vers le nord).
 (function () {
-  const ORIGINE_X = -10240, ORIGINE_Y = 10240, FOND = '#0e0e32', T = 512;
-  const S_MIN = 0.02, S_MAX = 4;
+  const ORIGINE_X = -10240, ORIGINE_Y = 10240, FOND = '#2390b4', T = 512;
+  const S_MIN = 0.02, S_MAX = 2.5;
   const borne = (v, a, b) => Math.max(a, Math.min(b, v));
 
   window.creerCarte = function (canvas, opt) {
@@ -29,7 +29,7 @@
         t.im.decoding = 'async';
         t.im.onload = () => { t.ok = true; redessiner(); };
         t.im.onerror = () => { setTimeout(() => images.delete(k), 4000); };
-        t.im.src = `carte/${z}_${x}_${y}.webp`;
+        t.im.src = `fond/${z}_${x}_${y}.webp`;
         if (images.size > 260) { const [vieux] = images.keys(); images.delete(vieux); }
       } else { images.delete(k); }
       images.set(k, t);
@@ -141,7 +141,7 @@
       limiter();
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.imageSmoothingQuality = 'high';
       ctx.fillStyle = FOND; ctx.fillRect(0, 0, L, H);
-      const voulu = borne(Math.ceil(4 + Math.log2(vue.s * Math.min(dpr, 2)) - 0.35), 0, 4);
+      const voulu = borne(Math.ceil(4 + Math.log2(vue.s * Math.min(dpr, 2)) - 0.35), 0, 5);
       if (voulu > 1) dessinerNiveau(1);
       if (voulu > 3) dessinerNiveau(voulu - 1);
       dessinerNiveau(voulu);
