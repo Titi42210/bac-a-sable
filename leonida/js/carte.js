@@ -13,7 +13,7 @@
     const images = new Map();
     const vue = { x: -2600, y: 1200, s: 0.05 };
     let L = 0, H = 0, dpr = 1, demande = 0, anim = null, elan = null, actif = false;
-    let points = [], choisi = null, grappes = [], cleGrappes = '', version = 0;
+    let points = [], choisi = null, rue = null, grappes = [], cleGrappes = '', version = 0;
 
     const redessiner = () => { if (!demande && actif) demande = requestAnimationFrame(image); };
     const ecran = (x, y) => [(x - vue.x) * vue.s + L / 2, (vue.y - y) * vue.s + H / 2];
@@ -124,6 +124,57 @@
       }
     }
 
+    // Noms de rues, posés le long du tracé et répétés à intervalle régulier.
+    const LONG = new WeakMap(), LARG = new Map();
+    function longueurs(t) {
+      let l = LONG.get(t); if (l) return l;
+      l = [0]; let a = 1e9, b = 1e9, c = -1e9, d = -1e9;
+      for (let i = 0; i < t.length; i += 2) {
+        if (i) l.push(l[l.length - 1] + Math.hypot(t[i] - t[i - 2], t[i + 1] - t[i - 1]));
+        a = Math.min(a, t[i]); b = Math.min(b, t[i + 1]); c = Math.max(c, t[i]); d = Math.max(d, t[i + 1]);
+      }
+      l.boite = [a, b, c, d]; LONG.set(t, l); return l;
+    }
+    const visible = t => { const [a, b, c, d] = longueurs(t).boite, w = L / 2 / vue.s, h = H / 2 / vue.s; return c > vue.x - w && a < vue.x + w && d > vue.y - h && b < vue.y + h; };
+    function surTrace(t, l, d) {
+      let i = 1; while (i < l.length - 1 && l[i] < d) i++;
+      const k = (d - l[i - 1]) / (l[i] - l[i - 1] || 1), j = i * 2;
+      return [t[j - 2] + (t[j] - t[j - 2]) * k, t[j - 1] + (t[j + 1] - t[j - 1]) * k];
+    }
+    function tracerRue() {
+      if (!rue) return;
+      ctx.lineCap = ctx.lineJoin = 'round';
+      for (const [w, c] of [[Math.max(9, 17 * vue.s), 'rgba(255,255,255,.75)'], [Math.max(5, 11 * vue.s), '#ff3d97']]) {
+        ctx.lineWidth = w; ctx.strokeStyle = c; ctx.beginPath();
+        for (const t of rue.l) for (let i = 0; i < t.length; i += 2) { const [x, y] = ecran(t[i], t[i + 1]); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+        ctx.stroke();
+      }
+    }
+    function dessinerRues() {
+      if (vue.s < 0.3) return;
+      const T = vue.s < 0.55 ? 10.5 : 12, pas = 320 / 2 ** (Math.round(Math.log2(vue.s) * 2) / 2), pris = [];
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; ctx.font = `600 ${T}px Archivo, sans-serif`;
+      for (const r of opt.rues || []) for (const t of r.l) {
+        if (!visible(t)) continue;
+        const k = r.c + T; let w = LARG.get(k); if (!w) LARG.set(k, w = ctx.measureText(r.c).width);
+        const l = longueurs(t), fin = l[l.length - 1], m = w / 2 / vue.s;
+        if (fin < m * 2.1) continue;
+        const n = Math.max(1, Math.floor(fin / pas));
+        for (let i = 0; i < n; i++) {
+          const d = fin * (i + 0.5) / n, a = surTrace(t, l, d - m), b = surTrace(t, l, d + m), c = surTrace(t, l, d);
+          const [x, y] = ecran(...c); if (x < -40 || y < -40 || x > L + 40 || y > H + 40) continue;
+          // Trop tournant pour un texte droit : on passe.
+          if (Math.hypot((a[0] + b[0]) / 2 - c[0], (a[1] + b[1]) / 2 - c[1]) * vue.s > 7) continue;
+          if (pris.some(p => Math.hypot(p[0] - x, p[1] - y) < (p[2] + w) / 2 * 0.8 + 6)) continue;
+          pris.push([x, y, w]);
+          let g = Math.atan2(-(b[1] - a[1]), b[0] - a[0]); if (g > Math.PI / 2) g -= Math.PI; else if (g < -Math.PI / 2) g += Math.PI;
+          ctx.save(); ctx.translate(x, y); ctx.rotate(g);
+          ctx.lineWidth = 3.5; ctx.strokeStyle = r === rue ? '#ff3d97' : 'rgba(255,255,255,.92)'; ctx.strokeText(r.c, 0, 0);
+          ctx.fillStyle = r === rue ? '#fff' : '#2b2546'; ctx.fillText(r.c, 0, 0); ctx.restore();
+        }
+      }
+    }
+
     function image(t) {
       demande = 0;
       if (anim) {
@@ -148,6 +199,7 @@
       // Sous le bord sud du monde, les tuiles les plus larges sont vides.
       const sud = ecran(0, -10200)[1];
       if (sud < H) { ctx.fillStyle = FOND; ctx.fillRect(0, sud, L, H - sud); }
+      tracerRue(); dessinerRues();
       dessinerNoms();
       dessinerReperes();
       if (opt.surVue) opt.surVue(vue);
@@ -255,6 +307,7 @@
       vue, aller, zoomer, cadrer, redessiner, ecran,
       activer(v) { actif = v; if (v) { taille(); redessiner(); } },
       points(l) { points = l; version++; redessiner(); },
+      rue(r) { rue = r || null; redessiner(); },
       choisir(p) { choisi = p; redessiner(); },
     };
   };

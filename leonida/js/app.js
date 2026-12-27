@@ -1,6 +1,6 @@
 (async function () {
   'use strict';
-  const VERSION = 13;
+  const VERSION = 14;
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const e = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const norme = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’`]/g, "'").toLowerCase();
@@ -12,8 +12,8 @@
 
   // ================= Données =================
   const charger = f => fetch(f).then(r => { if (!r.ok) throw new Error(f); return r.json(); });
-  let G, C, S, X, B, Z, A;
-  try { [G, C, X, B, Z, A, S] = await Promise.all([charger('data/guide.json'), charger('data/carte.json'), charger('data/lieux.json'), charger('data/blindes.json'), charger('data/secteurs.json'), charger('data/argent.json'), charger('../data/gta6-secrets.json').catch(() => ({ elements: [], sources: {}, absent: true }))]); }
+  let G, C, S, X, B, Z, A, R;
+  try { [G, C, X, B, Z, A, R, S] = await Promise.all([charger('data/guide.json'), charger('data/carte.json'), charger('data/lieux.json'), charger('data/blindes.json'), charger('data/secteurs.json'), charger('data/argent.json'), charger('data/rues.json'), charger('../data/gta6-secrets.json').catch(() => ({ elements: [], sources: {}, absent: true }))]); }
   catch { $('#page').innerHTML = '<div class="vide"><h1>Le guide ne se charge pas</h1><p>Vérifie ta connexion, puis recharge la page.</p><button class="bouton vif" onclick="location.reload()">Recharger</button></div>'; return; }
 
   const CAT = {}, LIEU = {};
@@ -61,10 +61,11 @@
     secrets: ['Secrets', 'sparkles', 'secrets'], lieux: ['Lieux insolites', 'camera', 'activites'], collections: ['Collections', 'gem', 'collection'], animaux: ['Animaux', 'paw-print', 'animaux'],
     armes: ['Armes', 'crosshair', 'armes'], vehicules: ['Véhicules', 'car-front', 'vehicules'], blindes: ['Véhicules blindés', 'shield-check', 'vehicules'],
     argent: ['Argent facile', 'banknote', 'coffres'],
+    rues: ['Rues', 'signpost', 'activites'],
     codes: ['Codes de triche', 'gamepad-2', 'codes'], coffres: ['Coffres et digicodes', 'vault', 'coffres'], activites: ['Activités', 'flag', 'activites'], radios: ['Radios', 'radio', 'vehicules'],
     notes: ['Mes notes', 'notebook-pen', 'hero'], reglages: ['Synchro et réglages', 'settings', 'hero'],
   };
-  const MENU = [['', ['accueil', 'carte', 'autour']], ['Progresser', ['histoire', 'missions', 'defis', 'trophees', 'cent']], ['Chercher', ['secrets', 'lieux', 'collections', 'animaux']], ['S\'équiper', ['argent', 'armes', 'vehicules', 'blindes']], ['Sous la main', ['codes', 'coffres', 'activites', 'radios', 'notes', 'reglages']]];
+  const MENU = [['', ['accueil', 'carte', 'autour', 'rues']], ['Progresser', ['histoire', 'missions', 'defis', 'trophees', 'cent']], ['Chercher', ['secrets', 'lieux', 'collections', 'animaux']], ['S\'équiper', ['argent', 'armes', 'vehicules', 'blindes']], ['Sous la main', ['codes', 'coffres', 'activites', 'radios', 'notes', 'reglages']]];
   const total = () => { const s = new Set(Object.values(IDS).flat()); return compte([...s]); };
   const pc = ([a, b]) => b ? (a === b ? 100 : Math.min(99, Math.floor(a / b * 100))) : 0;
   const barre = c => `<span class="barre"><i style="--p:${c[1] ? c[0] / c[1] : 0}"></i></span>`;
@@ -198,6 +199,46 @@
     const l = f === 'astuces' ? A.astuces.map(([t, x]) => `<section class="bloc"><div class="tete"><h2>${e(t)}</h2></div><ul class="guide">${x.map(y => `<li>${e(y)}</li>`).join('')}</ul></section>`).join('') : liste(A[f]);
     return [banniere('argent', 'Gagner vite, avec le moins de police possible.', IDS.argent) + `<div class="cadre">${f === 'astuces' ? '' : outils(F, 'Chercher un coup, un lieu', '', f !== 'coups')}<div class="onglets quatre">${[['coups', 'Coups'], ['butins', 'Butins'], ['autos', 'Voitures'], ['astuces', 'Astuces']].map(([k, t]) => `<button data-act="filtre" data-v="${k}" aria-pressed="${f === k}">${t}</button>`).join('')}</div>`,
       l ? l + `<p class="sources">Les gains varient selon la partie. Sources : ${A.sources.map(([t, u]) => `<a href="${lienSur(u)}" target="_blank" rel="noopener">${e(t)}</a>`).join(', ')}</p>` : rien()];
+  };
+
+  // ---- Rues : chaque lieu du guide retrouve la rue la plus proche
+  const RUES = R.rues.map((r, i) => ({ ...r, i, c: r.a ? r.c + ' ?' : r.c, lieux: null }));
+  const CASE = 90, GRILLE = new Map();
+  function rueDe(x, y, max = 130) {
+    if (!GRILLE.size) for (const r of RUES) for (const t of r.l) for (let i = 2; i < t.length; i += 2) {
+      const s = [t[i - 2], t[i - 1], t[i], t[i + 1], r], n = Math.ceil(Math.hypot(s[2] - s[0], s[3] - s[1]) / 45), vu = new Set();
+      for (let j = 0; j <= n; j++) { const k = Math.floor((s[0] + (s[2] - s[0]) * j / n) / CASE) + ':' + Math.floor((s[1] + (s[3] - s[1]) * j / n) / CASE); if (!vu.has(k)) { vu.add(k); GRILLE.has(k) ? GRILLE.get(k).push(s) : GRILLE.set(k, [s]); } }
+    }
+    let m = null, dm = max; const a = Math.floor(x / CASE), b = Math.floor(y / CASE);
+    for (let i = a - 2; i <= a + 2; i++) for (let j = b - 2; j <= b + 2; j++) for (const [x1, y1, x2, y2, r] of GRILLE.get(i + ':' + j) || []) {
+      const u = x2 - x1, v = y2 - y1, k = Math.max(0, Math.min(1, ((x - x1) * u + (y - y1) * v) / (u * u + v * v || 1))), d = Math.hypot(x1 + u * k - x, y1 + v * k - y);
+      if (d < dm) { dm = d; m = r; }
+    }
+    return m && { r: m, d: dm };
+  }
+  // Les lieux au bord de chaque rue, calculés une seule fois.
+  function relierRues() {
+    if (RUES[0].lieux) return;
+    RUES.forEach(r => { r.lieux = []; r.z = {}; });
+    for (const i in LIEU) { const l = LIEU[i], q = rueDe(l.x, l.y, 60); if (!q) continue; q.r.z[l.zone] = (q.r.z[l.zone] || 0) + 1; if (!l.cat.id.startsWith('landmark')) q.r.lieux.push(l); }
+    RUES.forEach(r => { r.zone = Object.entries(r.z).sort((a, b) => b[1] - a[1]).slice(0, 2).map(x => x[0]).join(', '); });
+  }
+  const bRue = q => `<button class="bouton" data-act="rue" data-v="${q.r.i}">${ic('signpost')}${q.r.a ? 'Sans doute ' : q.d > 45 ? 'Près de ' : ''}${e(q.r.n)}</button>`;
+  // Dans une fiche dépliée, ajoute les rues des points qu'elle montre.
+  function ruesDe(ligne) {
+    const pts = $$('[data-act=voir]', ligne).flatMap(b => b.dataset.ids.split(',')).filter((i, n, l) => LIEU[i] && l.indexOf(i) === n).map(i => LIEU[i]);
+    $$('[data-act=zone][data-nom="position approximative"]', ligne).forEach(b => pts.push({ x: +b.dataset.x, y: +b.dataset.y }));
+    if (!pts.length || pts.length > 12) return '';
+    const vus = new Map(); for (const p of pts) { const q = rueDe(p.x, p.y); if (q && (!vus.has(q.r) || vus.get(q.r).d > q.d)) vus.set(q.r, q); }
+    return vus.size ? `<div class="rues"><h3>${vus.size > 1 ? 'Rues les plus proches' : 'Rue la plus proche'}</h3><div class="boutons">${[...vus.values()].slice(0, 6).map(bRue).join('')}</div></div>` : '';
+  }
+  VUES.rues = () => {
+    relierRues(); const F = filtre('rues'), f = F.f || 'toutes'; LOTS.length = 0;
+    const un = r => ligne({ id: 'ru-' + r.i, tick: false, nom: r.n, titre: e(r.n), sous: [e(r.zone), r.a ? '<em>À confirmer</em>' : '', r.lieux.length ? plur(r.lieux.length, 'lieu du guide', 'lieux du guide') : ''].filter(Boolean).join('. '), carte: `<button class="voir" data-act="rue" data-v="${r.i}" aria-label="Voir la rue sur la carte">${ic('map-pin')}</button>`, detail: () => { const g = {}; r.lieux.forEach(l => (g[l.cat.nom] ||= []).push(l)); return `${Object.keys(g).length ? `<h3>Dans cette rue</h3>${info(Object.entries(g).sort((a, b) => b[1].length - a[1].length).map(([k, l]) => [e(k), l.length > 3 ? plur(l.length, 'lieu', 'lieux') : l.map(x => e(x.nom)).join(', ')]))}` : '<p class="note">Aucun lieu du guide au bord de cette rue.</p>'}<div class="boutons"><button class="bouton vif" data-act="rue" data-v="${r.i}">${ic('map-pin')}Voir la rue sur la carte</button></div>`; } });
+    const cat = r => /^(I|US|SR|CR)-?\s?\d/.test(r.n) || /Highway|Parkway|Causeway/.test(r.n) ? 'axes' : /\d(st|nd|rd|th)\b/.test(r.n) ? 'num' : 'noms';
+    const l = [['axes', 'Grands axes'], ['noms', 'Rues et avenues'], ['num', 'Rues numérotées']].filter(([k]) => f === 'toutes' || f === k).map(([k, t]) => bloc(t, RUES.filter(r => cat(r) === k && garde({ q: F.q }, '', r.n, r.c, r.zone)).map(un).join(''), null)).join('');
+    return [banniere('rues', `${RUES.length} rues à ouvrir sur la carte, avec ce qu'on y trouve.`) + `<div class="cadre">${outils(F, 'Chercher une rue, un quartier', '', false)}<div class="onglets quatre">${[['toutes', 'Toutes'], ['axes', 'Axes'], ['noms', 'Rues'], ['num', 'N°']].map(([k, t]) => `<button data-act="filtre" data-v="${k}" aria-pressed="${f === k}">${t}</button>`).join('')}</div>`,
+      (l || rien()) + `<p class="sources">Le jeu compte environ 400 noms de rues : les autres n'ont pas encore de position fiable. « À confirmer » : un seul indice situe la rue. Un tracé peut être incomplet. Positions tirées de la carte de Yanis v18 et des repères de <a href="https://map.gtadb.org" target="_blank" rel="noopener">gtadb.org</a> (CC BY 4.0), et de GTAVIMap par jeanropke.</p>`];
   };
 
   // ---- Autour de moi : tout ce qui se trouve dans un secteur, quelle que soit sa rubrique
@@ -558,7 +599,7 @@
   let INDEX = null;
   function index() {
     const a = (t, s, r, id, k) => ({ t, s, r, id, k, c: norme(t + ' ' + s), n: norme(t) });
-    INDEX = [...SECRETS.map(s => a(s.nom, s.region, 'secrets', s.id)), ...['visiter', 'faire', 'epaves'].flatMap(k => plat(X[k], 'l').map(x => a(x.nom, x.en || zoneL(x), 'lieux', x.id, k === 'epaves' ? 'vehicules' : k))), ...['coups', 'butins', 'autos'].flatMap(k => plat(A[k], 'l').map(x => a(x.nom, x.gain + ', argent', 'argent', x.id, k))), ...['voitures', 'versions'].flatMap(k => plat(B[k], 'l').map(x => a(x.nom, x.t + (k === 'versions' ? ', version de joueurs' : ', blindé pare-balles'), 'blindes', x.id, k))), ...G.armes.map(x => a(x.nom, x.type, 'armes', x.id, 'serie')), ...G.uniques.map(x => a(x.nom, x.lieu, 'armes', x.id, 'uniques')), ...G.equipement.map(x => a(x.nom, x.en, 'armes', x.id, 'equip')),
+    INDEX = [...SECRETS.map(s => a(s.nom, s.region, 'secrets', s.id)), ...['visiter', 'faire', 'epaves'].flatMap(k => plat(X[k], 'l').map(x => a(x.nom, x.en || zoneL(x), 'lieux', x.id, k === 'epaves' ? 'vehicules' : k))), ...RUES.map(r => a(r.n, 'Rue ' + r.c, 'rue', r.i)), ...['coups', 'butins', 'autos'].flatMap(k => plat(A[k], 'l').map(x => a(x.nom, x.gain + ', argent', 'argent', x.id, k))), ...['voitures', 'versions'].flatMap(k => plat(B[k], 'l').map(x => a(x.nom, x.t + (k === 'versions' ? ', version de joueurs' : ', blindé pare-balles'), 'blindes', x.id, k))), ...G.armes.map(x => a(x.nom, x.type, 'armes', x.id, 'serie')), ...G.uniques.map(x => a(x.nom, x.lieu, 'armes', x.id, 'uniques')), ...G.equipement.map(x => a(x.nom, x.en, 'armes', x.id, 'equip')),
       ...G.vehicules.map(x => a(x.nom, x.cl, 'vehicules', x.id, '')), ...G.standouts.map(x => a(x.nom, 'Véhicule d\'exception, ' + x.cl, 'vehicules', x.id, 'x:')), ...plat(G.codes, 'l').map(x => a(x.nom, x.deb, 'codes', x.id)), ...G.coffres.map(x => a(x.nom, x.zone, 'coffres', x.id)),
       ...plat(G.histoire, 'm').map(x => a(x.nom, x.qui, 'histoire', x.id)), ...plat(G.annexes, 'm').map(x => a(x.nom, 'Mission annexe', 'missions', x.id)), ...plat(G.animaux, 'l').map(x => a(x.nom, x.en, 'animaux', x.id)), ...plat(G.defis, 'l').map(x => a(x.nom, x.but, 'defis', x.id)), ...G.trophees.map(x => a(x.nom, x.but, 'trophees', x.id)),
       ...C.cats.map(c => a(c.nom, plur(c.lieux.length, 'lieu', 'lieux'), 'cat', c.id)), ...G.radios.map(x => a(x.nom, x.genre, 'radios', x.id)), ...SECTEURS.map(q => a('Autour de moi : ' + q.nom, q.z.join(', '), 'autour', q.id)), ...NOMS.filter(n => !/^\d/.test(n.n)).map(n => ({ ...a(n.n, 'Lieu ou quartier', 'nom', n.n), x: n.x, y: n.y })), ...Object.values(LIEU).filter(l => !/ \d+$/.test(l.nom) && l.cat.id !== 'landmark-named').map(l => a(l.nom, `${l.cat.nom}${l.zone ? ', ' + l.zone : ''}`, 'lieu', l.id))];
@@ -570,10 +611,11 @@
     r.sort((a, b) => a[0] - b[0] || a[1].t.length - b[1].t.length); r.total = r.length;
     return Object.assign(r.slice(0, max).map(x => x[1]), { total: r.length });
   }
-  const icR = x => x.r === 'cat' ? CAT[x.id].ic : x.r === 'lieu' ? LIEU[x.id].icone : x.r === 'nom' ? 'map-pin' : SEC[x.r][1];
+  const icR = x => x.r === 'cat' ? CAT[x.id].ic : x.r === 'rue' ? 'signpost' : x.r === 'lieu' ? LIEU[x.id].icone : x.r === 'nom' ? 'map-pin' : SEC[x.r][1];
   const resultat = x => `<button class="resultat" data-act="res" data-v="${INDEX.indexOf(x)}">${ic(icR(x))}<span class="noms"><strong>${e(x.t)}</strong><small>${x.r in SEC ? SEC[x.r][0] + (x.s ? '. ' : '') : ''}${e(x.s)}</small></span>${ic('chevron-right', 'fleche')}</button>`;
   function ouvrirResultat(x) {
     if (x.r === 'cat') return voirCat(x.id);
+    if (x.r === 'rue') return voirRue(RUES[x.id]);
     if (x.r === 'lieu') return voirPoints([LIEU[x.id]], x.t);
     if (x.r === 'nom') return voirZone(x.x, x.y, x.t, 'Lieu ou quartier', 0.45);
     if (x.r === 'autour') { aller('#/autour/' + x.id); return rendre(); }
@@ -594,7 +636,7 @@
     let l = [];
     if (focus) l = focus.pts.map(p => p.libre ? p : repere(p));
     else { for (const c of C.cats) if (visibles.has(c.id)) for (const x of c.lieux) { repere(x); if (!masquerFaits || !x.fait) l.push(x); } l.push(...mesPoints()); }
-    moteur.points(l); if (choix && !choix.libre && !choix.moi) repere(choix);
+    moteur.rue(focus?.rue); moteur.points(l); if (choix && !choix.libre && !choix.moi) repere(choix);
     $('#carte-filtres').innerHTML = `${ic('layers')}${focus ? '' : `<b>${visibles.size}</b>`}`;
   }
   function fiche() {
@@ -603,9 +645,9 @@
     if (!p && !focus) { f.hidden = true; return; }
     const pts = focus && focus.pts.length > 1, i = pts ? focus.pts.indexOf(p) : -1;
     f.hidden = false;
-    f.innerHTML = `${focus ? `<div class="focus"><span>${pts ? `${e(focus.titre)}, ${plur(focus.pts.length, 'point')}` : 'Affiché seul'}</span><button class="lien" data-act="fin-focus">Revenir à toute la carte</button></div>` : ''}
+    f.innerHTML = `${focus ? `<div class="focus"><span>${focus.rue ? `${e(focus.titre)}, ${focus.pts.length ? plur(focus.pts.length, 'lieu', 'lieux') : 'aucun lieu du guide'}` : pts ? `${e(focus.titre)}, ${plur(focus.pts.length, 'point')}` : 'Affiché seul'}</span><button class="lien" data-act="fin-focus">Revenir à toute la carte</button></div>` : ''}
       ${p ? `<div class="fiche-tete" style="--c:${p.coul}"><span class="rond">${ic(p.icone)}</span><span class="noms"><strong>${e(p.nom)}</strong><small>${e(p.cat.nom)}${p.zone ? '. ' + e(p.zone) : ''}</small></span><button class="rondb" data-act="fermer-fiche" aria-label="Fermer">${ic('x')}</button></div>${p.note ? `<p>${e(p.note)}</p>` : ''}
-      <div class="boutons">${p.tick ? `<button class="bouton ${p.fait ? '' : 'vif'}" data-act="coche-carte">${ic('check')}${p.fait ? 'Coché, annuler' : 'C\'est fait'}</button>` : ''}${p.moi ? `<button class="bouton" data-act="note" data-v="${p.id}">Modifier</button>` : ''}${p.libre || p.moi ? '' : `<button class="bouton" data-act="cat" data-v="${p.cat.id}">Toute la famille</button>`}</div><p class="coord">Position dans le jeu : x ${nb(Math.round(p.x))}, y ${nb(Math.round(p.y))}</p>` : ''}
+      <div class="boutons">${p.tick ? `<button class="bouton ${p.fait ? '' : 'vif'}" data-act="coche-carte">${ic('check')}${p.fait ? 'Coché, annuler' : 'C\'est fait'}</button>` : ''}${p.moi ? `<button class="bouton" data-act="note" data-v="${p.id}">Modifier</button>` : ''}${p.libre || p.moi ? '' : `<button class="bouton" data-act="cat" data-v="${p.cat.id}">Toute la famille</button>`}${focus?.rue || !rueDe(p.x, p.y) || p.id === 'z' ? '' : bRue(rueDe(p.x, p.y))}</div><p class="coord">Position dans le jeu : x ${nb(Math.round(p.x))}, y ${nb(Math.round(p.y))}</p>` : ''}
       ${pts ? `<div class="suivre"><button class="rondb" data-act="point" data-v="${(i - 1 + focus.pts.length) % focus.pts.length}" aria-label="Point précédent">${ic('chevron-left')}</button><span>${i >= 0 ? `${i + 1} sur ${focus.pts.length}` : 'Passer de l\'un à l\'autre'}</span><button class="rondb" data-act="point" data-v="${(i + 1) % focus.pts.length}" aria-label="Point suivant">${ic('chevron-right')}</button></div>` : ''}`;
   }
   function choisir(p, bouger) {
@@ -614,12 +656,13 @@
   }
   function preparerCarte() {
     if (moteur) return;
-    moteur = creerCarte($('#toile'), { tuiles: C.tuiles, noms: QUARTIERS.filter(n => C.noms[n]).map((n, i) => ({ n, x: C.noms[n][0], y: C.noms[n][1], grand: i < 9 })), surChoix: p => choisir(p), surTouche: (x, y) => { if (!pointage) return false; pointage = false; const s = secteurDe(x, y), m = ETAT.lire('leonida-autour', {}); for (const k in m) if (k.startsWith(s + '/')) delete m[k]; m[s] = { ici: [Math.round(x), Math.round(y)] }; ETAT.ecrire('leonida-autour', m); filtre('autour/' + s).f = ''; aller('#/autour/' + s); rendre(); return true; }, surAppuiLong: (x, y) => { navigator.vibrate?.(15); formNote(null, { x: Math.round(x), y: Math.round(y) }); }, surVue: v => { clearTimeout(minuteurVue); minuteurVue = setTimeout(() => ETAT.ecrire('leonida-vue', [v.x, v.y, v.s]), 400); } });
+    moteur = creerCarte($('#toile'), { tuiles: C.tuiles, rues: RUES, noms: QUARTIERS.filter(n => C.noms[n]).map((n, i) => ({ n, x: C.noms[n][0], y: C.noms[n][1], grand: i < 9 })), surChoix: p => choisir(p), surTouche: (x, y) => { if (!pointage) return false; pointage = false; const s = secteurDe(x, y), m = ETAT.lire('leonida-autour', {}); for (const k in m) if (k.startsWith(s + '/')) delete m[k]; m[s] = { ici: [Math.round(x), Math.round(y)] }; ETAT.ecrire('leonida-autour', m); filtre('autour/' + s).f = ''; aller('#/autour/' + s); rendre(); return true; }, surAppuiLong: (x, y) => { navigator.vibrate?.(15); formNote(null, { x: Math.round(x), y: Math.round(y) }); }, surVue: v => { clearTimeout(minuteurVue); minuteurVue = setTimeout(() => ETAT.ecrire('leonida-vue', [v.x, v.y, v.s]), 400); } });
     const v = ETAT.lire('leonida-vue', null);
     if (v) Object.assign(moteur.vue, { x: v[0], y: v[1], s: v[2] }); else moteur.vue.s = Math.min(innerWidth / 13500, innerHeight / 18500) * 1.15, Object.assign(moteur.vue, { x: -3300, y: 700 });
   }
   function voirPoints(pts, titre) { focus = { pts, titre }; aller('#/carte'); rendre(); if (pts.length === 1) choisir(pts[0], true); else { choisir(null); moteur.cadrer(pts, large.matches ? 120 : 60); } }
   function voirZone(x, y, titre, nom, s = 0.3) { voirPoints([{ id: 'z', nom: titre, note: nom, x: +x, y: +y, coul: '#ff5fa8', icone: 'locate', libre: true, zone: '', cat: { nom: 'Repère' } }], titre); moteur.aller(+x, +y, s); }
+  function voirRue(r) { relierRues(); focus = { pts: r.lieux, titre: r.n, rue: r }; aller('#/carte'); rendre(); choisir(null); moteur.cadrer(r.l.flatMap(t => t.flatMap((v, i) => i % 2 ? [] : [{ x: v, y: t[i + 1] }])), large.matches ? 130 : 80); }
   function voirCat(id) { visibles = new Set([id]); ETAT.ecrire('leonida-visibles', [id]); focus = null; aller('#/carte'); rendre(); choisir(null); moteur.cadrer(CAT[id].lieux, 60); }
   function montrerCarte() { preparerCarte(); $('#vue-carte').hidden = false; moteur.activer(true); majCarte(); fiche(); }
   function panneau() {
@@ -656,7 +699,7 @@
   const ligneDe = i => $(`[data-ligne="${CSS.escape(i)}"]`);
   function deplier(i, vrai) {
     const l = ligneDe(i); if (!l || !DETAIL[i]) return; const o = vrai ?? !l.classList.contains('ouvert'), d = $('.detail > div', l); if (!d) return;
-    if (o) d.innerHTML = DETAIL[i](); l.classList.toggle('ouvert', o); $('.corps', l).setAttribute('aria-expanded', o); d.parentElement.inert = !o;
+    if (o) { d.innerHTML = DETAIL[i](); if (vue !== 'rues') d.insertAdjacentHTML('beforeend', ruesDe(l)); } l.classList.toggle('ouvert', o); $('.corps', l).setAttribute('aria-expanded', o); d.parentElement.inert = !o;
   }
   function relister() { if (vue === 'autour' && sousVue) return majSecteur(); const r = VUES[vue](sousVue); if (Array.isArray(r) && $('#liste')) { $('#liste').innerHTML = r[1]; } }
   // Une coche ne redessine que ce qui change : la ligne et les compteurs.
@@ -688,6 +731,7 @@
     raz: () => { Object.assign(filtre(sousVue ? vue + '/' + sousVue : vue), { q: '', f: '', m: false }); rendre(true); },
     lot: b => { const ids = LOTS[+b.dataset.v], v = compte(ids)[0] !== ids.length; const avant = ids.filter(fait); cocher(ids, v); annoncer(v ? `${ids.length - avant.length} cochés d'un coup` : `${ids.length} décochés`); },
     voir: b => voirPoints(b.dataset.ids.split(',').map(i => LIEU[i]), b.dataset.titre),
+    rue: b => voirRue(RUES[+b.dataset.v]),
     zone: b => voirZone(b.dataset.x, b.dataset.y, b.dataset.titre, b.dataset.nom === 'position approximative' ? 'Position approximative' : `Zone approximative : ${b.dataset.nom}`, +b.dataset.s || 0.3),
     cat: b => voirCat(b.dataset.v), lecteur: b => lecteur(b.dataset.v), pas: () => FEUILLE.pas?.(),
     manette: b => { ETAT.ecrire('leonida-manette', b.dataset.v); rendre(true); },
@@ -724,7 +768,7 @@
     const t = ev.target;
     if (t.matches('[data-cherche]')) { filtre(sousVue ? vue + '/' + sousVue : vue).q = t.value; clearTimeout(attend); attend = setTimeout(relister, 90); }
     else if (t.id === 'partout') { const r = chercher(t.value), q = t.value.trim().length > 1; $('#sommaire').hidden = q; $('#resultats').innerHTML = !q ? '' : r.length ? r.map(resultat).join('') + (r.total > r.length ? `<p class="note">${nb(r.total - r.length)} autres résultats. Précise ta recherche.</p>` : '') : '<p class="note">Aucun résultat. Essaie le nom anglais du jeu.</p>'; }
-    else if (t.id === 'carte-cherche') { const r = chercher(t.value, 12, x => ['nom', 'lieu', 'cat'].includes(x.r)), b = $('#carte-trouve'); b.hidden = t.value.trim().length < 2; b.innerHTML = r.length ? r.map(resultat).join('') : '<p class="note">Aucun lieu à ce nom.</p>'; }
+    else if (t.id === 'carte-cherche') { const r = chercher(t.value, 12, x => ['nom', 'lieu', 'cat', 'rue'].includes(x.r)), b = $('#carte-trouve'); b.hidden = t.value.trim().length < 2; b.innerHTML = r.length ? r.map(resultat).join('') : '<p class="note">Aucun lieu à ce nom.</p>'; }
   });
   document.addEventListener('change', async ev => {
     const t = ev.target;
