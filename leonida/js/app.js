@@ -1,6 +1,6 @@
 (async function () {
   'use strict';
-  const VERSION = 10;
+  const VERSION = 11;
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const e = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const norme = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’`]/g, "'").toLowerCase();
@@ -12,8 +12,8 @@
 
   // ================= Données =================
   const charger = f => fetch(f).then(r => { if (!r.ok) throw new Error(f); return r.json(); });
-  let G, C, S, X, B, Z;
-  try { [G, C, X, B, Z, S] = await Promise.all([charger('data/guide.json'), charger('data/carte.json'), charger('data/lieux.json'), charger('data/blindes.json'), charger('data/secteurs.json'), charger('../data/gta6-secrets.json').catch(() => ({ elements: [], sources: {}, absent: true }))]); }
+  let G, C, S, X, B, Z, A;
+  try { [G, C, X, B, Z, A, S] = await Promise.all([charger('data/guide.json'), charger('data/carte.json'), charger('data/lieux.json'), charger('data/blindes.json'), charger('data/secteurs.json'), charger('data/argent.json'), charger('../data/gta6-secrets.json').catch(() => ({ elements: [], sources: {}, absent: true }))]); }
   catch { $('#page').innerHTML = '<div class="vide"><h1>Le guide ne se charge pas</h1><p>Vérifie ta connexion, puis recharge la page.</p><button class="bouton vif" onclick="location.reload()">Recharger</button></div>'; return; }
 
   const CAT = {}, LIEU = {};
@@ -52,6 +52,7 @@
     collections: idsGroupes(['coll', 'cartes']), activites: idsGroupes(['act', 'casc', 'crime']).filter(i => LIEU[i].cat.id !== 'safes'), coffres: G.coffres.map(c => c.id),
     animaux: plat(G.animaux, 'l').map(a => a.id), defis: plat(G.defis, 'l').map(d => d.id), trophees: G.trophees.map(t => t.id),
     lieux: [...plat(X.visiter, 'l'), ...plat(X.faire, 'l'), ...plat(X.epaves, 'l')].map(cle).concat(plat(X.wyman, 'l')),
+    argent: [...plat(A.butins, 'l'), ...plat(A.autos, 'l')].filter(o => !o.rep).map(cle),
     blindes: [...plat(B.voitures, 'l'), ...plat(B.versions, 'l')].map(cle),
   };
   const SEC = {
@@ -59,10 +60,11 @@
     histoire: ['Histoire', 'book-open', 'histoire'], missions: ['Missions annexes', 'users', 'histoire'], defis: ['Défis', 'medal', 'activites'], trophees: ['Trophées', 'trophy', 'collection'], cent: ['Objectif 100 %', 'percent', 'hero'],
     secrets: ['Secrets', 'sparkles', 'secrets'], lieux: ['Lieux insolites', 'camera', 'activites'], collections: ['Collections', 'gem', 'collection'], animaux: ['Animaux', 'paw-print', 'animaux'],
     armes: ['Armes', 'crosshair', 'armes'], vehicules: ['Véhicules', 'car-front', 'vehicules'], blindes: ['Véhicules blindés', 'shield-check', 'vehicules'],
+    argent: ['Argent facile', 'banknote', 'coffres'],
     codes: ['Codes de triche', 'gamepad-2', 'codes'], coffres: ['Coffres et digicodes', 'vault', 'coffres'], activites: ['Activités', 'flag', 'activites'], radios: ['Radios', 'radio', 'vehicules'],
     notes: ['Mes notes', 'notebook-pen', 'hero'], reglages: ['Synchro et réglages', 'settings', 'hero'],
   };
-  const MENU = [['', ['accueil', 'carte', 'autour']], ['Progresser', ['histoire', 'missions', 'defis', 'trophees', 'cent']], ['Chercher', ['secrets', 'lieux', 'collections', 'animaux']], ['S\'équiper', ['armes', 'vehicules', 'blindes']], ['Sous la main', ['codes', 'coffres', 'activites', 'radios', 'notes', 'reglages']]];
+  const MENU = [['', ['accueil', 'carte', 'autour']], ['Progresser', ['histoire', 'missions', 'defis', 'trophees', 'cent']], ['Chercher', ['secrets', 'lieux', 'collections', 'animaux']], ['S\'équiper', ['argent', 'armes', 'vehicules', 'blindes']], ['Sous la main', ['codes', 'coffres', 'activites', 'radios', 'notes', 'reglages']]];
   const total = () => { const s = new Set(Object.values(IDS).flat()); return compte([...s]); };
   const pc = ([a, b]) => b ? (a === b ? 100 : Math.min(99, Math.floor(a / b * 100))) : 0;
   const barre = c => `<span class="barre"><i style="--p:${c[1] ? c[0] / c[1] : 0}"></i></span>`;
@@ -106,7 +108,7 @@
       <div class="cadre"><div class="recherche"><label class="champ grand">${ic('search')}<input id="partout" type="search" placeholder="Une arme, un lieu, un code…" aria-label="Chercher dans tout le guide" autocomplete="off"></label><div id="resultats"></div></div>
       <div id="sommaire"><a class="tuile carte" href="#/carte"><span><strong>Ouvrir la carte</strong><small>${nb(C.lieux.length)} lieux placés avec leurs coordonnées dans le jeu</small></span>${ic('map', 'geant')}</a>
       <a class="tuile carte autour" href="#/autour"><span><strong>Autour de moi</strong><small>Choisis ton secteur, fais cinq choses, passe au suivant</small></span>${ic('locate', 'geant')}</a>
-      <div class="tuiles">${['secrets', 'lieux', 'collections', 'vehicules', 'blindes', 'armes', 'histoire', 'animaux', 'activites', 'coffres'].map(k => tuile(k)).join('')}</div>
+      <div class="tuiles">${['secrets', 'lieux', 'collections', 'argent', 'vehicules', 'blindes', 'armes', 'histoire', 'animaux', 'activites', 'coffres'].map(k => tuile(k)).join('')}</div>
       <div class="raccourcis">${lien('codes', plur(plat(G.codes, 'l').length, 'combinaison'))}${lien('missions', compte(IDS.missions).join(' sur '))}${lien('defis', compte(IDS.defis).join(' sur '))}${lien('trophees', compte(IDS.trophees).join(' sur '))}${lien('cent', 'Les compteurs du 100 %')}${lien('radios', plur(G.radios.length, 'station'))}${lien('notes', plur(Object.keys(ETAT.tout.m || {}).length, 'note'))}${lien('reglages', dire()[0])}</div></div></div>`;
   };
 
@@ -186,6 +188,16 @@
     else if (f === 'regles') l = B.regles.map(([t, x]) => boite(e(t), `<ul class="guide">${x.map(y => `<li>${e(y)}</li>`).join('')}</ul>`)).join('') + boite('Les pièces qui renforcent contre les chocs', `<dl class="infos pieces">${B.pieces.map(([n, g, p, o]) => `<div><dt>${e(n)}</dt><dd><b>${e(g)}</b> <span>${e(p)}, ${e(o)}</span></dd></div>`).join('')}</dl>`);
     else l = `<p class="intro sous-onglets">Ces vidéos ont été choisies d'après leur titre. Leur contenu n'a pas pu être vérifié, alors sauvegarde avant de copier un réglage.</p>` + B.videos.map(([t, x]) => boite(t, `<div class="videos">${x.map(([n, u]) => `<a class="raccourci" href="${lienSur(u)}" target="_blank" rel="noopener">${ic('play')}<span><strong>${e(n)}</strong></span>${ic('external-link', 'fleche')}</a>`).join('')}</div>`)).join('') + boite('Guides écrits', `<div class="videos">${B.sources.map(([n, u]) => `<a class="raccourci" href="${lienSur(u)}" target="_blank" rel="noopener">${ic('book-open')}<span><strong>${e(n)}</strong></span>${ic('external-link', 'fleche')}</a>`).join('')}</div>`);
     return [banniere('blindes', 'Les voitures qui arrêtent les balles, et comment les rendre plus solides.', IDS.blindes) + `<div class="cadre">${chercheable ? outils(F, 'Chercher une voiture, une pièce') : ''}<div class="onglets quatre">${[['voitures', 'Voitures'], ['versions', 'Versions'], ['regles', 'Règles'], ['tutos', 'Tutos']].map(([k, t]) => `<button data-act="filtre" data-v="${k}" aria-pressed="${f === k}">${t}</button>`).join('')}</div>`, l || rien()];
+  };
+
+  // ---- Argent facile : coups, butins, voitures à revendre, astuces
+  VUES.argent = () => {
+    const F = filtre('argent'), f = F.f || 'coups', POLICE = [['Sans police', 'ok'], ['Peu de police', 'ok'], ['Police probable', 'doute'], ['Police forte', 'rumeur']]; LOTS.length = 0;
+    const un = o => ligne({ ...o, tick: !o.rep && f !== 'coups', titre: e(o.nom), sous: `<b class="gain">${e(o.gain)}</b>${zoneL(o) && !o.rep ? '. ' + e(zoneL(o)) : ''}`, droite: `<span class="etiq ${POLICE[o.pol][1]}">${POLICE[o.pol][0]}</span>`, detail: () => `${info([['Accessible', o.ch ? `À partir du chapitre ${o.ch}` : ''], ['Se refait', o.rep ? 'Oui' : '']])}${o.dv ? '<p class="note"><span class="etiq doute">À vérifier</span> Peu de sources en parlent.</p>' : ''}${o.et.length ? `<h3>Comment faire</h3><ol class="guide">${o.et.map(x => `<li>${e(x)}</li>`).join('')}</ol>` : ''}${o.codes ? `<h3>Codes utiles</h3>${info(o.codes.map(([a, b]) => [e(a), `<b>${e(b)}</b>`]))}` : ''}${o.ast ? `<h3>Astuce</h3><p>${e(o.ast)}</p>` : ''}${ptsDe(o).length || o.xy || o.z || o.s ? boutonsLieu(o) : ''}` });
+    const liste = gs => gs.map(g => bloc(e(g.nom), g.l.filter(o => (!F.m || o.rep || f === 'coups' || !fait(cle(o))) && garde({ q: F.q }, '', o.nom, o.gain, zoneL(o), o.ast, ...o.et)).map(un).join(''), f === 'coups' || g.l.every(o => o.rep) ? null : g.l.filter(o => !o.rep).map(cle), g.intro ? `<p class="intro">${e(g.intro)}</p>` : '')).join('');
+    const l = f === 'astuces' ? A.astuces.map(([t, x]) => `<section class="bloc"><div class="tete"><h2>${e(t)}</h2></div><ul class="guide">${x.map(y => `<li>${e(y)}</li>`).join('')}</ul></section>`).join('') : liste(A[f]);
+    return [banniere('argent', 'Gagner vite, avec le moins de police possible.', IDS.argent) + `<div class="cadre">${f === 'astuces' ? '' : outils(F, 'Chercher un coup, un lieu', '', f !== 'coups')}<div class="onglets quatre">${[['coups', 'Coups'], ['butins', 'Butins'], ['autos', 'Voitures'], ['astuces', 'Astuces']].map(([k, t]) => `<button data-act="filtre" data-v="${k}" aria-pressed="${f === k}">${t}</button>`).join('')}</div>`,
+      l ? l + `<p class="sources">Les gains varient selon la partie. Sources : ${A.sources.map(([t, u]) => `<a href="${lienSur(u)}" target="_blank" rel="noopener">${e(t)}</a>`).join(', ')}</p>` : rien()];
   };
 
   // ---- Autour de moi : tout ce qui se trouve dans un secteur, quelle que soit sa rubrique
@@ -546,7 +558,7 @@
   let INDEX = null;
   function index() {
     const a = (t, s, r, id, k) => ({ t, s, r, id, k, c: norme(t + ' ' + s), n: norme(t) });
-    INDEX = [...SECRETS.map(s => a(s.nom, s.region, 'secrets', s.id)), ...['visiter', 'faire', 'epaves'].flatMap(k => plat(X[k], 'l').map(x => a(x.nom, x.en || zoneL(x), 'lieux', x.id, k === 'epaves' ? 'vehicules' : k))), ...['voitures', 'versions'].flatMap(k => plat(B[k], 'l').map(x => a(x.nom, x.t + (k === 'versions' ? ', version de joueurs' : ', blindé pare-balles'), 'blindes', x.id, k))), ...G.armes.map(x => a(x.nom, x.type, 'armes', x.id, 'serie')), ...G.uniques.map(x => a(x.nom, x.lieu, 'armes', x.id, 'uniques')), ...G.equipement.map(x => a(x.nom, x.en, 'armes', x.id, 'equip')),
+    INDEX = [...SECRETS.map(s => a(s.nom, s.region, 'secrets', s.id)), ...['visiter', 'faire', 'epaves'].flatMap(k => plat(X[k], 'l').map(x => a(x.nom, x.en || zoneL(x), 'lieux', x.id, k === 'epaves' ? 'vehicules' : k))), ...['coups', 'butins', 'autos'].flatMap(k => plat(A[k], 'l').map(x => a(x.nom, x.gain + ', argent', 'argent', x.id, k))), ...['voitures', 'versions'].flatMap(k => plat(B[k], 'l').map(x => a(x.nom, x.t + (k === 'versions' ? ', version de joueurs' : ', blindé pare-balles'), 'blindes', x.id, k))), ...G.armes.map(x => a(x.nom, x.type, 'armes', x.id, 'serie')), ...G.uniques.map(x => a(x.nom, x.lieu, 'armes', x.id, 'uniques')), ...G.equipement.map(x => a(x.nom, x.en, 'armes', x.id, 'equip')),
       ...G.vehicules.map(x => a(x.nom, x.cl, 'vehicules', x.id, '')), ...G.standouts.map(x => a(x.nom, 'Véhicule d\'exception, ' + x.cl, 'vehicules', x.id, 'x:')), ...plat(G.codes, 'l').map(x => a(x.nom, x.deb, 'codes', x.id)), ...G.coffres.map(x => a(x.nom, x.zone, 'coffres', x.id)),
       ...plat(G.histoire, 'm').map(x => a(x.nom, x.qui, 'histoire', x.id)), ...plat(G.annexes, 'm').map(x => a(x.nom, 'Mission annexe', 'missions', x.id)), ...plat(G.animaux, 'l').map(x => a(x.nom, x.en, 'animaux', x.id)), ...plat(G.defis, 'l').map(x => a(x.nom, x.but, 'defis', x.id)), ...G.trophees.map(x => a(x.nom, x.but, 'trophees', x.id)),
       ...C.cats.map(c => a(c.nom, plur(c.lieux.length, 'lieu', 'lieux'), 'cat', c.id)), ...G.radios.map(x => a(x.nom, x.genre, 'radios', x.id)), ...SECTEURS.map(q => a('Autour de moi : ' + q.nom, q.z.join(', '), 'autour', q.id)), ...NOMS.filter(n => !/^\d/.test(n.n)).map(n => ({ ...a(n.n, 'Lieu ou quartier', 'nom', n.n), x: n.x, y: n.y })), ...Object.values(LIEU).filter(l => !/ \d+$/.test(l.nom) && l.cat.id !== 'landmark-named').map(l => a(l.nom, `${l.cat.nom}${l.zone ? ', ' + l.zone : ''}`, 'lieu', l.id))];
