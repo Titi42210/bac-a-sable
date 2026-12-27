@@ -1,6 +1,6 @@
 (async function () {
   'use strict';
-  const VERSION = 8;
+  const VERSION = 9;
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const e = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const norme = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’`]/g, "'").toLowerCase();
@@ -12,8 +12,8 @@
 
   // ================= Données =================
   const charger = f => fetch(f).then(r => { if (!r.ok) throw new Error(f); return r.json(); });
-  let G, C, S, X, B;
-  try { [G, C, X, B, S] = await Promise.all([charger('data/guide.json'), charger('data/carte.json'), charger('data/lieux.json'), charger('data/blindes.json'), charger('../data/gta6-secrets.json').catch(() => ({ elements: [], sources: {}, absent: true }))]); }
+  let G, C, S, X, B, Z;
+  try { [G, C, X, B, Z, S] = await Promise.all([charger('data/guide.json'), charger('data/carte.json'), charger('data/lieux.json'), charger('data/blindes.json'), charger('data/secteurs.json'), charger('../data/gta6-secrets.json').catch(() => ({ elements: [], sources: {}, absent: true }))]); }
   catch { $('#page').innerHTML = '<div class="vide"><h1>Le guide ne se charge pas</h1><p>Vérifie ta connexion, puis recharge la page.</p><button class="bouton vif" onclick="location.reload()">Recharger</button></div>'; return; }
 
   const CAT = {}, LIEU = {};
@@ -55,14 +55,14 @@
     blindes: [...plat(B.voitures, 'l'), ...plat(B.versions, 'l')].map(cle),
   };
   const SEC = {
-    accueil: ['Accueil', 'house'], carte: ['Carte', 'map'],
+    accueil: ['Accueil', 'house'], carte: ['Carte', 'map'], autour: ['Autour de moi', 'locate', 'hero'],
     histoire: ['Histoire', 'book-open', 'histoire'], missions: ['Missions annexes', 'users', 'histoire'], defis: ['Défis', 'medal', 'activites'], trophees: ['Trophées', 'trophy', 'collection'], cent: ['Objectif 100 %', 'percent', 'hero'],
     secrets: ['Secrets', 'sparkles', 'secrets'], lieux: ['Lieux insolites', 'camera', 'activites'], collections: ['Collections', 'gem', 'collection'], animaux: ['Animaux', 'paw-print', 'animaux'],
     armes: ['Armes', 'crosshair', 'armes'], vehicules: ['Véhicules', 'car-front', 'vehicules'], blindes: ['Véhicules blindés', 'shield-check', 'vehicules'],
     codes: ['Codes de triche', 'gamepad-2', 'codes'], coffres: ['Coffres et digicodes', 'vault', 'coffres'], activites: ['Activités', 'flag', 'activites'], radios: ['Radios', 'radio', 'vehicules'],
     notes: ['Mes notes', 'notebook-pen', 'hero'], reglages: ['Synchro et réglages', 'settings', 'hero'],
   };
-  const MENU = [['', ['accueil', 'carte']], ['Progresser', ['histoire', 'missions', 'defis', 'trophees', 'cent']], ['Chercher', ['secrets', 'lieux', 'collections', 'animaux']], ['S\'équiper', ['armes', 'vehicules', 'blindes']], ['Sous la main', ['codes', 'coffres', 'activites', 'radios', 'notes', 'reglages']]];
+  const MENU = [['', ['accueil', 'carte', 'autour']], ['Progresser', ['histoire', 'missions', 'defis', 'trophees', 'cent']], ['Chercher', ['secrets', 'lieux', 'collections', 'animaux']], ['S\'équiper', ['armes', 'vehicules', 'blindes']], ['Sous la main', ['codes', 'coffres', 'activites', 'radios', 'notes', 'reglages']]];
   const total = () => { const s = new Set(Object.values(IDS).flat()); return compte([...s]); };
   const pc = ([a, b]) => b ? (a === b ? 100 : Math.min(99, Math.floor(a / b * 100))) : 0;
   const barre = c => `<span class="barre"><i style="--p:${c[1] ? c[0] / c[1] : 0}"></i></span>`;
@@ -105,6 +105,7 @@
       <div class="avance grande">${barre(t)}<span><b>${pc(t)} %</b> ${nb(t[0])} éléments cochés sur ${nb(t[1])}</span></div></div></header>
       <div class="cadre"><div class="recherche"><label class="champ grand">${ic('search')}<input id="partout" type="search" placeholder="Une arme, un lieu, un code…" aria-label="Chercher dans tout le guide" autocomplete="off"></label><div id="resultats"></div></div>
       <div id="sommaire"><a class="tuile carte" href="#/carte"><span><strong>Ouvrir la carte</strong><small>${nb(C.lieux.length)} lieux placés avec leurs coordonnées dans le jeu</small></span>${ic('map', 'geant')}</a>
+      <a class="tuile carte autour" href="#/autour"><span><strong>Autour de moi</strong><small>Choisis ton secteur, fais cinq choses, passe au suivant</small></span>${ic('locate', 'geant')}</a>
       <div class="tuiles">${['secrets', 'lieux', 'collections', 'vehicules', 'blindes', 'armes', 'histoire', 'animaux', 'activites', 'coffres'].map(k => tuile(k)).join('')}</div>
       <div class="raccourcis">${lien('codes', plur(plat(G.codes, 'l').length, 'combinaison'))}${lien('missions', compte(IDS.missions).join(' sur '))}${lien('defis', compte(IDS.defis).join(' sur '))}${lien('trophees', compte(IDS.trophees).join(' sur '))}${lien('cent', 'Les compteurs du 100 %')}${lien('radios', plur(G.radios.length, 'station'))}${lien('notes', plur(Object.keys(ETAT.tout.m || {}).length, 'note'))}${lien('reglages', dire()[0])}</div></div></div>`;
   };
@@ -147,10 +148,11 @@
     return `${o.ap ? '<p class="note">Le point de la carte est tout près, pas exactement dessus.</p>' : ''}${pts.length || xy || z ? '' : '<p class="note">Aucune position fiable publiée pour l\'instant.</p>'}<div class="boutons">${b}${o.s ? `<a class="bouton" href="#/secrets//se-${o.s}">${ic('sparkles')}Lire le secret lié</a>` : ''}</div>`;
   }
   const zoneL = o => o.zone || LIEU[ptsDe(o)[0]]?.zone || o.z || '';
+  const detailLieu = o => `${info([['Nom dans le jeu', e(o.en)]])}${o.et ? `<h3>Comment faire</h3><ol class="etapes">${o.et.map((t, i) => `<li>${coche(`${o.id}-${i}`, 'Étape ' + (i + 1), 'data-etape')}<span>${e(t)}</span></li>`).join('')}</ol>` : ''}${o.gain ? `<h3>Ce que tu y gagnes</h3><p>${e(o.gain)}</p>` : ''}${boutonsLieu(o)}`;
   VUES.lieux = () => {
     const F = filtre('lieux'), f = F.f || 'visiter'; LOTS.length = 0;
     const doute = o => o.dv ? '<span class="etiq doute">À vérifier</span>' : '', G3 = { visiter: X.visiter, faire: X.faire };
-    const un = o => ligne({ ...o, titre: e(o.nom), sous: [zoneL(o) && !(o.t || '').includes(zoneL(o)) && e(zoneL(o)), e(o.t)].filter(Boolean).join('. '), droite: doute(o), detail: () => `${info([['Nom dans le jeu', e(o.en)]])}${o.et ? `<h3>Comment faire</h3><ol class="etapes">${o.et.map((t, i) => `<li>${coche(`${o.id}-${i}`, 'Étape ' + (i + 1), 'data-etape')}<span>${e(t)}</span></li>`).join('')}</ol>` : ''}${o.gain ? `<h3>Ce que tu y gagnes</h3><p>${e(o.gain)}</p>` : ''}${boutonsLieu(o)}` });
+    const un = o => ligne({ ...o, titre: e(o.nom), sous: [zoneL(o) && !(o.t || '').includes(zoneL(o)) && e(zoneL(o)), e(o.t)].filter(Boolean).join('. '), droite: doute(o), detail: () => detailLieu(o) });
     const liste = (gs, plus = '') => gs.map(g => bloc(e(g.nom), g.l.filter(o => garde(F, cle(o), o.nom, o.en, o.t, zoneL(o), ...(o.et || []))).map(un).join(''), g.l.map(cle), g.intro ? `<p class="intro">${e(g.intro)}</p>` : '')).join('') + plus;
     let l = '', haut = '';
     if (f !== 'vehicules') { l = liste(G3[f]); haut = bCarte([...new Set(plat(G3[f], 'l').flatMap(ptsDe))], f === 'visiter' ? 'À visiter' : 'À faire'); }
@@ -185,6 +187,78 @@
     else l = `<p class="intro sous-onglets">Ces vidéos ont été choisies d'après leur titre. Leur contenu n'a pas pu être vérifié, alors sauvegarde avant de copier un réglage.</p>` + B.videos.map(([t, x]) => boite(t, `<div class="videos">${x.map(([n, u]) => `<a class="raccourci" href="${lienSur(u)}" target="_blank" rel="noopener">${ic('play')}<span><strong>${e(n)}</strong></span>${ic('external-link', 'fleche')}</a>`).join('')}</div>`)).join('') + boite('Guides écrits', `<div class="videos">${B.sources.map(([n, u]) => `<a class="raccourci" href="${lienSur(u)}" target="_blank" rel="noopener">${ic('book-open')}<span><strong>${e(n)}</strong></span>${ic('external-link', 'fleche')}</a>`).join('')}</div>`);
     return [banniere('blindes', 'Les voitures qui arrêtent les balles, et comment les rendre plus solides.', IDS.blindes) + `<div class="cadre">${chercheable ? outils(F, 'Chercher une voiture, une pièce') : ''}<div class="onglets quatre">${[['voitures', 'Voitures'], ['versions', 'Versions'], ['regles', 'Règles'], ['tutos', 'Tutos']].map(([k, t]) => `<button data-act="filtre" data-v="${k}" aria-pressed="${f === k}">${t}</button>`).join('')}</div>`, l || rien()];
   };
+
+  // ---- Autour de moi : tout ce qui se trouve dans un secteur, quelle que soit sa rubrique
+  const SECTEURS = plat(Z, 'l'), SECT = Object.fromEntries(SECTEURS.map(s => [s.id, s]));
+  // [famille, envie, priorité dans la sélection : plus c'est petit, plus c'est proposé tôt]
+  const PRIO = { 'easter-eggs': 200, 'unique-weapons': 0, 'standout-vehicles': 100, 'kenton-relics': 300, underwater: 900, wyman: 500, 'under-the-bridge': 2500, 'knife-flights': 2500, 'base-jumps': 900, races: 700, 'race-challenges': 900, 'rare-animals': 300 };
+  const ENVIE = { coll: 'objets', cartes: 'objets', act: 'action', casc: 'action', crime: 'action', vehi: 'vehicules' };
+  let reperesSect = null;
+  function secteurDe(x, y) {
+    if (!reperesSect) { const par = {}; SECTEURS.forEach(s => s.z.forEach(z => { par[z] = s.id; })); reperesSect = []; for (const l of Object.values(LIEU)) if (par[l.zone]) reperesSect.push([l.x, l.y, l.sect = par[l.zone]]); }
+    let d = Infinity, r = ''; for (const p of reperesSect) { const m = (p[0] - x) ** 2 + (p[1] - y) ** 2; if (m < d) { d = m; r = p[2]; } } return r;
+  }
+  let CHOSES = null;
+  function choses() {
+    if (CHOSES) return CHOSES;
+    const vus = new Set(), par = Object.fromEntries(SECTEURS.map(s => [s.id, []]));
+    const pose = (k, fam, env, prio, x, y, o) => { if (vus.has(k) || x == null) return; vus.add(k); secteurDe(0, 0); par[LIEU[k]?.sect || secteurDe(x, y)].push({ k, fam, env, prio, x, y, ...o }); };
+    const lieu = (texte, i) => LIEU[i] || (texte && zoneDe(texte)) || {};
+    for (const s of SECRETS) { const i = (C.secrets[s.sid] || []).find(q => LIEU[q]), p = lieu(s.lieu + ' ' + s.region, i); pose(s.id, 'Secrets', 'secrets', 0, p.x, p.y, { flou: !i, ligne: { ...s, titre: e(s.nom), detail: () => ficheSecret(s) } }); }
+    for (const [g, fam, env, prio] of [['faire', 'Lieux où faire quelque chose', 'secrets', 0], ['epaves', 'Véhicules à remettre en état', 'vehicules', 200], ['visiter', 'Lieux à visiter', 'secrets', 250]])
+      for (const o of plat(X[g], 'l')) { const i = ptsDe(o)[0], p = i ? LIEU[i] : o.xy ? { x: o.xy[0], y: o.xy[1] } : lieu(o.z); pose(cle(o), fam, env, prio, p.x, p.y, { flou: !i && !o.xy, ligne: { ...o, titre: e(o.nom), detail: () => detailLieu(o) } }); }
+    for (const c of G.coffres) { const p = c.xy ? { x: c.xy[0], y: c.xy[1] } : lieu(c.zone); pose(c.id, 'Coffres et digicodes', 'action', 100, p.x, p.y, { flou: !c.xy, ligne: { ...c, titre: e(c.nom), detail: () => `${info([['Code', e(ETAT.lit('k', c.id) || c.code || (c.alea ? 'Il change selon la partie' : 'Inconnu'))], ['Où', e(c.ou)]])}<div class="boutons"><a class="bouton" href="#/coffres//${c.id}">${ic('vault')}Fiche du coffre</a></div>` } }); }
+    const coffres = G.coffres.filter(c => c.xy);
+    for (const c of C.cats) if (c.t) for (const l of c.lieux) {
+      if (c.id === 'safes' && coffres.some(f => Math.hypot(f.xy[0] - l.x, f.xy[1] - l.y) < 40)) continue;
+      pose(l.id, c.id === 'safes' ? 'Autres coffres' : c.nom, ENVIE[c.g] || 'secrets', c.id === 'random-events' ? null : PRIO[c.id] ?? (c.g === 'crime' ? 300 : 600), l.x, l.y, { ligne: { ...l, titre: e(l.nom), note: l.note } });
+    }
+    return CHOSES = par;
+  }
+  const comptables = s => choses()[s].filter(o => o.prio != null).map(o => o.k);
+  const ENVIES = [['', 'Tout'], ['secrets', 'Secrets et lieux'], ['objets', 'Objets'], ['action', 'Action'], ['vehicules', 'Véhicules']];
+  // Cinq choses proches les unes des autres, en variant les familles. On garde celles qui restent quand l'une est cochée.
+  function selection(s, env, neuf) {
+    const m = ETAT.lire('leonida-autour', {}), id = s + '/' + env, r = m[id] || {}, L = choses()[s].filter(o => o.prio != null && !fait(o.k) && (!env || o.env === env)), par = new Map(L.map(o => [o.k, o]));
+    let garde = neuf ? [] : (r.k || []).filter(k => par.has(k)).slice(0, 5), passes = new Set(neuf ? [...(r.p || []), ...(r.k || [])] : r.p || []);
+    const libres = () => L.filter(o => !garde.includes(o.k) && !passes.has(o.k));
+    while (garde.length < 5) {
+      let c = libres(); if (!c.length) { if (!passes.size) break; passes = new Set(); c = libres(); if (!c.length) break; }
+      const ici = (m[s] || {}).ici, d = garde.length ? par.get(garde[garde.length - 1]) : ici ? { x: ici[0], y: ici[1] } : null;
+      const cout = o => o.prio + (o.flou ? 600 : 0) + garde.filter(k => par.get(k).fam === o.fam).length * 700 + (d ? Math.hypot(o.x - d.x, o.y - d.y) : 0);
+      garde.push(c.reduce((a, b) => cout(b) < cout(a) ? b : a).k);
+    }
+    m[id] = { k: garde, p: [...passes] }; ETAT.ecrire('leonida-autour', m);
+    return garde.map(k => par.get(k));
+  }
+  const dernierSect = () => { const i = (ETAT.lire('leonida-autour', {})).dernier; return SECT[i]; };
+  VUES.autour = s => {
+    if (!SECT[s]) {
+      const d = dernierSect(), un = q => { const n = compte(comptables(q.id)), r = n[1] - n[0]; return `<a class="famille" href="#/autour/${q.id}" style="--c:#4fe0c4"><span class="rond">${ic(r ? 'map-pin' : 'check')}</span><span class="noms"><strong>${e(q.nom)}</strong><small>${r ? `${pc(n)} % fait` : 'Secteur terminé'}</small></span>${barre(n)}</a>`; };
+      return [banniere('autour', 'Choisis le secteur où tu joues. Le reste de la carte peut attendre.') + '<div class="cadre">', `<div class="boutons autour-choix"><button class="bouton vif" data-act="pointer">${ic('map')}Toucher ma position sur la carte</button>${d ? `<a class="bouton" href="#/autour/${d.id}">${ic('play')}Reprendre : ${e(d.nom)}</a>` : ''}</div>` + Z.map(g => `<section class="bloc"><div class="tete"><h2>${e(g.nom)}</h2></div><div class="familles">${g.l.map(un).join('')}</div></section>`).join('')];
+    }
+    const F = filtre('autour/' + s), m = ETAT.lire('leonida-autour', {}); if (F.neuf === undefined) { F.neuf = 1; F.m = true; }
+    if (m.dernier !== s) { m.dernier = s; ETAT.ecrire('leonida-autour', m); }
+    const q = SECT[s], n = compte(comptables(s)), L = choses()[s].filter(o => !F.f || o.env === F.f), S5 = selection(s, F.f), dans = new Set(S5.map(o => o.k));
+    const un = (o, fam) => ligne({ ...o.ligne, id: o.ligne.id, nom: o.ligne.nom, sous: [fam && e(o.fam), e(LIEU[o.k]?.zone || ''), e(o.ligne.note || '')].filter(Boolean).join('. '), carte: LIEU[o.k] ? bCarte([o.k], o.ligne.nom, true) : `<button class="voir" data-act="zone" data-x="${o.x}" data-y="${o.y}" data-titre="${e(o.ligne.nom)}" data-nom="${o.flou ? e(q.nom) : 'position approximative'}" aria-label="Voir sur la carte">${ic(o.flou ? 'map' : 'map-pin')}</button>` });
+    const fams = new Map(); for (const o of L) if (!dans.has(o.k) && garde(F, o.k, o.ligne.nom, o.fam, o.ligne.note, LIEU[o.k]?.zone)) fams.has(o.fam) ? fams.get(o.fam).push(o) : fams.set(o.fam, [o]);
+    const pts = S5.map(o => o.k).filter(k => LIEU[k]);
+    const cinq = S5.length ? `<section class="bloc cinq"><div class="tete"><h2>À faire maintenant</h2><button class="lien" data-act="changer" data-v="${s}">Autres idées</button></div>${S5.map(o => un(o, true)).join('')}${pts.length > 1 ? `<div class="boutons">${bCarte(pts, 'À faire maintenant')}</div>` : ''}</section>` : `<div class="vide"><p>${F.f ? 'Tout est fait ici pour cette envie.' : 'Secteur terminé, bravo !'}</p><a class="bouton vif" href="#/autour">Choisir un autre secteur</a></div>`;
+    const reste = [...fams].map(([f, a]) => `<details class="pli" data-pli="${e(f)}" ${F.q ? 'open' : ''}><summary>${e(f)}<span class="nb">${nb(a.length)}</span>${ic('chevron-down', 'fleche')}</summary><div data-lignes="${e(f)}">${F.q ? a.map(o => un(o)).join('') : ''}</div></details>`).join('');
+    PLIS.clear(); fams.forEach((a, f) => PLIS.set(f, () => a.map(o => un(o)).join('')));
+    return [`<header class="titre" style="--c:#4fe0c4"><a class="retour" href="#/autour">${ic('chevron-left')}Changer de secteur</a><div><span class="rond">${ic('locate')}</span><h1>${e(q.nom)}</h1></div></header><div class="cadre">${puces(ENVIES, F.f)}`,
+      `<div class="avance grande">${barre(n)}<span><b>${pc(n)} %</b> du secteur</span></div>${cinq}<section class="bloc"><div class="tete"><h2>Tout le reste du secteur</h2></div><p class="intro">Rien ne presse. Ouvre une famille quand tu en as envie.</p>${outils(F, 'Chercher dans le secteur')}<div id="plis">${reste || '<p class="note">Rien d\'autre à afficher ici.</p>'}</div></section>`];
+  };
+  const PLIS = new Map();
+  const remplirPli = d => { const b = d.lastElementChild; if (d.open && !b.innerHTML) b.innerHTML = PLIS.get(d.dataset.pli)?.() || ''; };
+  document.addEventListener('toggle', ev => { if (ev.target.matches?.('.pli')) remplirPli(ev.target); }, true);
+  // Redessine le secteur sans refermer ce qui est ouvert ni perdre la recherche.
+  function majSecteur() {
+    const r = VUES.autour(sousVue), l = $('#liste'); if (!l) return;
+    const h = scrollY, plis = $$('.pli[open]').map(d => d.dataset.pli), lignes = $$('.ligne.ouvert').map(x => x.dataset.ligne), c = document.activeElement?.matches('[data-cherche]') ? document.activeElement.selectionStart : null;
+    l.innerHTML = r[1]; $$('.pli').forEach(d => { if (plis.includes(d.dataset.pli)) d.open = true; remplirPli(d); }); lignes.forEach(i => deplier(i, true)); scrollTo(0, h);
+    if (c !== null) { const x = $('[data-cherche]'); x.focus(); x.setSelectionRange(c, c); }
+  }
 
   // Collections et activités partagent la même mécanique : des familles, puis leur liste.
   function familles(k, groupes) {
@@ -475,7 +549,7 @@
     INDEX = [...SECRETS.map(s => a(s.nom, s.region, 'secrets', s.id)), ...['visiter', 'faire', 'epaves'].flatMap(k => plat(X[k], 'l').map(x => a(x.nom, x.en || zoneL(x), 'lieux', x.id, k === 'epaves' ? 'vehicules' : k))), ...['voitures', 'versions'].flatMap(k => plat(B[k], 'l').map(x => a(x.nom, x.t + (k === 'versions' ? ', version de joueurs' : ', blindé pare-balles'), 'blindes', x.id, k))), ...G.armes.map(x => a(x.nom, x.type, 'armes', x.id, 'serie')), ...G.uniques.map(x => a(x.nom, x.lieu, 'armes', x.id, 'uniques')), ...G.equipement.map(x => a(x.nom, x.en, 'armes', x.id, 'equip')),
       ...G.vehicules.map(x => a(x.nom, x.cl, 'vehicules', x.id, '')), ...G.standouts.map(x => a(x.nom, 'Véhicule d\'exception, ' + x.cl, 'vehicules', x.id, 'x:')), ...plat(G.codes, 'l').map(x => a(x.nom, x.deb, 'codes', x.id)), ...G.coffres.map(x => a(x.nom, x.zone, 'coffres', x.id)),
       ...plat(G.histoire, 'm').map(x => a(x.nom, x.qui, 'histoire', x.id)), ...plat(G.annexes, 'm').map(x => a(x.nom, 'Mission annexe', 'missions', x.id)), ...plat(G.animaux, 'l').map(x => a(x.nom, x.en, 'animaux', x.id)), ...plat(G.defis, 'l').map(x => a(x.nom, x.but, 'defis', x.id)), ...G.trophees.map(x => a(x.nom, x.but, 'trophees', x.id)),
-      ...C.cats.map(c => a(c.nom, plur(c.lieux.length, 'lieu', 'lieux'), 'cat', c.id)), ...G.radios.map(x => a(x.nom, x.genre, 'radios', x.id)), ...NOMS.filter(n => !/^\d/.test(n.n)).map(n => ({ ...a(n.n, 'Lieu ou quartier', 'nom', n.n), x: n.x, y: n.y })), ...Object.values(LIEU).filter(l => !/ \d+$/.test(l.nom) && l.cat.id !== 'landmark-named').map(l => a(l.nom, `${l.cat.nom}${l.zone ? ', ' + l.zone : ''}`, 'lieu', l.id))];
+      ...C.cats.map(c => a(c.nom, plur(c.lieux.length, 'lieu', 'lieux'), 'cat', c.id)), ...G.radios.map(x => a(x.nom, x.genre, 'radios', x.id)), ...SECTEURS.map(q => a('Autour de moi : ' + q.nom, q.z.join(', '), 'autour', q.id)), ...NOMS.filter(n => !/^\d/.test(n.n)).map(n => ({ ...a(n.n, 'Lieu ou quartier', 'nom', n.n), x: n.x, y: n.y })), ...Object.values(LIEU).filter(l => !/ \d+$/.test(l.nom) && l.cat.id !== 'landmark-named').map(l => a(l.nom, `${l.cat.nom}${l.zone ? ', ' + l.zone : ''}`, 'lieu', l.id))];
   }
   function chercher(q, max = 30, sauf) {
     if (!INDEX) index(); const m = norme(q).trim(); if (m.length < 2) return [];
@@ -490,13 +564,14 @@
     if (x.r === 'cat') return voirCat(x.id);
     if (x.r === 'lieu') return voirPoints([LIEU[x.id]], x.t);
     if (x.r === 'nom') return voirZone(x.x, x.y, x.t, 'Lieu ou quartier', 0.45);
+    if (x.r === 'autour') { aller('#/autour/' + x.id); return rendre(); }
     if (x.r === 'codes') { aller('#/codes'); return lecteur(x.id); }
     Object.assign(filtre(x.r), { q: '', m: false, f: x.k || '' }); aller('#/' + x.r + '//' + x.id); rendre();
   }
 
   // ================= Carte =================
   const DEPART = ['easter-eggs', 'unique-weapons', 'standout-vehicles', 'safehouses', 'cocaine-flamingos', 'underwater'];
-  let visibles = new Set(ETAT.lire('leonida-visibles', DEPART).filter(k => CAT[k])), masquerFaits = ETAT.lire('leonida-masquer', false), focus = null, choix = null, moteur = null;
+  let visibles = new Set(ETAT.lire('leonida-visibles', DEPART).filter(k => CAT[k])), masquerFaits = ETAT.lire('leonida-masquer', false), focus = null, choix = null, moteur = null, pointage = false;
   let minuteurVue = 0;
   // Noms écrits sur la carte, du plus important au plus discret.
   const QUARTIERS = ['Vice City International Airport', 'Port Gellhorn', 'Ambrosia', 'Mount Kalaga National Park', 'Key Lento', 'Grassrivers', 'Waning Sands', 'Hamlet', 'Grayson', 'Downtown', 'Ocean Beach', 'Little Cuba', 'Stockyard', 'Southside', 'Capri', 'Moreau', 'Millport', 'Belville', 'Emerald Springs', 'Watson Bay', 'Bobcat Key', 'Starfish Island', 'Tequesta', 'Bayside', 'La Perle', 'Crosstown', 'Rockridge', 'Balsero', 'Salton', 'Washington Beach', 'Decor District', 'Peacock Bay', 'Bonanza', 'Leaf Links', 'Catalan Key', 'Vespucci Island', 'Rialto Islands', 'Waxman Island', 'Tequesta Retreat', 'Belpoint', 'Hyde Island', 'Frampton Islands', 'Little Hardin Island', 'Permit Keys', 'Shoeless Keys', 'Corsair Key', 'Abismo Key', 'Gloriana Key', 'Maroon Key', 'Goose Key', 'Dalton Island', 'Buckskin Swamp', 'Vinewood Beach', 'Bluegrass'];
@@ -512,6 +587,7 @@
   }
   function fiche() {
     const f = $('#carte-fiche'), p = choix;
+    if (pointage) { f.hidden = false; f.innerHTML = `<div class="focus"><span>Où es-tu dans le jeu ?</span><button class="lien" data-act="fin-pointage">Annuler</button></div><p>Touche l'endroit sur la carte. Tu peux zoomer pour être plus précis.</p>`; return; }
     if (!p && !focus) { f.hidden = true; return; }
     const pts = focus && focus.pts.length > 1, i = pts ? focus.pts.indexOf(p) : -1;
     f.hidden = false;
@@ -526,7 +602,7 @@
   }
   function preparerCarte() {
     if (moteur) return;
-    moteur = creerCarte($('#toile'), { tuiles: C.tuiles, noms: QUARTIERS.filter(n => C.noms[n]).map((n, i) => ({ n, x: C.noms[n][0], y: C.noms[n][1], grand: i < 9 })), surChoix: p => choisir(p), surAppuiLong: (x, y) => { navigator.vibrate?.(15); formNote(null, { x: Math.round(x), y: Math.round(y) }); }, surVue: v => { clearTimeout(minuteurVue); minuteurVue = setTimeout(() => ETAT.ecrire('leonida-vue', [v.x, v.y, v.s]), 400); } });
+    moteur = creerCarte($('#toile'), { tuiles: C.tuiles, noms: QUARTIERS.filter(n => C.noms[n]).map((n, i) => ({ n, x: C.noms[n][0], y: C.noms[n][1], grand: i < 9 })), surChoix: p => choisir(p), surTouche: (x, y) => { if (!pointage) return false; pointage = false; const s = secteurDe(x, y), m = ETAT.lire('leonida-autour', {}); for (const k in m) if (k.startsWith(s + '/')) delete m[k]; m[s] = { ici: [Math.round(x), Math.round(y)] }; ETAT.ecrire('leonida-autour', m); filtre('autour/' + s).f = ''; aller('#/autour/' + s); rendre(); return true; }, surAppuiLong: (x, y) => { navigator.vibrate?.(15); formNote(null, { x: Math.round(x), y: Math.round(y) }); }, surVue: v => { clearTimeout(minuteurVue); minuteurVue = setTimeout(() => ETAT.ecrire('leonida-vue', [v.x, v.y, v.s]), 400); } });
     const v = ETAT.lire('leonida-vue', null);
     if (v) Object.assign(moteur.vue, { x: v[0], y: v[1], s: v[2] }); else moteur.vue.s = Math.min(innerWidth / 13500, innerHeight / 18500) * 1.15, Object.assign(moteur.vue, { x: -3300, y: 700 });
   }
@@ -553,8 +629,8 @@
   }
   function rendre(garderPosition) {
     const [v, s, ouvre] = lireRoute(), change = v !== vue || s !== sousVue; vue = v; sousVue = s;
-    if (change) { menus(); document.title = (v === 'accueil' ? '' : (CAT[s]?.nom || SEC[v][0]) + ', ') + 'Leonida, le guide GTA 6'; }
-    const carte = v === 'carte'; document.body.classList.toggle('sur-carte', carte); $('#page').hidden = carte;
+    if (change) { menus(); document.title = (v === 'accueil' ? '' : (CAT[s]?.nom || (v === 'autour' && SECT[s]?.nom) || SEC[v][0]) + ', ') + 'Leonida, le guide GTA 6'; }
+    const carte = v === 'carte'; document.body.classList.toggle('sur-carte', carte); $('#page').hidden = carte; if (!carte) pointage = false;
     if (carte) return montrerCarte();
     if (moteur) { moteur.activer(false); } $('#vue-carte').hidden = true; $('#carte-panneau').hidden = true;
     if (ouvre && !garderPosition && v === 'blindes') Object.assign(filtre(v), { q: '', m: false, f: ouvre.startsWith('bv-') ? 'versions' : 'voitures' });
@@ -570,7 +646,7 @@
     const l = ligneDe(i); if (!l || !DETAIL[i]) return; const o = vrai ?? !l.classList.contains('ouvert'), d = $('.detail > div', l); if (!d) return;
     if (o) d.innerHTML = DETAIL[i](); l.classList.toggle('ouvert', o); $('.corps', l).setAttribute('aria-expanded', o); d.parentElement.inert = !o;
   }
-  function relister() { const r = VUES[vue](sousVue); if (Array.isArray(r) && $('#liste')) { $('#liste').innerHTML = r[1]; } }
+  function relister() { if (vue === 'autour' && sousVue) return majSecteur(); const r = VUES[vue](sousVue); if (Array.isArray(r) && $('#liste')) { $('#liste').innerHTML = r[1]; } }
   // Une coche ne redessine que ce qui change : la ligne et les compteurs.
   function majCoches() {
     $$('[data-coche]').forEach(b => { const v = fait(b.dataset.coche); if ((b.getAttribute('aria-checked') === 'true') !== v) { b.setAttribute('aria-checked', v); b.closest('.ligne')?.classList.toggle('fait', v); } });
@@ -592,6 +668,8 @@
   const ACT = {
     menu: () => feuille(`<h2>Toutes les rubriques</h2>${MENU.map(([t, l]) => `${t ? `<h3>${t}</h3>` : ''}<div class="grille-menu">${l.map(k => `<a href="#/${k}" ${k === vue ? 'aria-current="page"' : ''}>${ic(SEC[k][1])}<span>${SEC[k][0]}</span></a>`).join('')}</div>`).join('')}`, 'menu'),
     fermer: fermerFeuille,
+    pointer: () => { pointage = true; focus = null; choix = null; aller('#/carte'); rendre(); moteur.choisir(null); moteur.aller(-3300, 700, Math.min(innerWidth / 13500, innerHeight / 18500) * 1.15); }, 'fin-pointage': () => { pointage = false; aller('#/autour'); rendre(); },
+    changer: b => { selection(b.dataset.v, filtre('autour/' + b.dataset.v).f, true); majSecteur(); },
     blinde: b => { aller('#/blindes//' + b.dataset.v); rendre(); },
     filtre: b => { const F = filtre(sousVue ? vue + '/' + sousVue : vue); F.f = b.dataset.v; F.t = ''; const p = $('.puces')?.scrollLeft; rendre(true); if ($('.puces')) $('.puces').scrollLeft = p; },
     masquer: b => { const F = filtre(sousVue ? vue + '/' + sousVue : vue); F.m = !F.m; b.setAttribute('aria-pressed', F.m); b.querySelector('svg').outerHTML = ic(F.m ? 'eye-off' : 'eye'); relister(); },
@@ -647,7 +725,7 @@
   document.addEventListener('keydown', ev => { if (ev.key === '/' && !ev.target.matches('input,textarea')) { const c = $(vue === 'carte' ? '#carte-cherche' : '#partout, [data-cherche]'); if (c) { ev.preventDefault(); c.focus(); } } });
   document.addEventListener('click', ev => { if (!ev.target.closest('#carte-haut')) $('#carte-trouve').hidden = true; else if (ev.target.closest('.resultat')) { $('#carte-trouve').hidden = true; $('#carte-cherche').value = ''; $('#carte-cherche').blur(); } });
 
-  let attente = 0;
+  let attente = 0, minuteurSect = 0;
   ETAT.abonner(quoi => {
     if (quoi === 'statut') { if (vue === 'reglages') rendre(true); return; }
     // Au plus une mise à jour par image, même si la base envoie tout d'un coup.
@@ -655,7 +733,7 @@
       attente = 0; if (vue === 'carte') { majCarte(); fiche(); if (!$('#carte-panneau').hidden) $('#carte-fiche').hidden = true; }
       else if (vue === 'accueil') { if (!$('#partout')?.value) rendre(true); }
       else if (['notes', 'cent'].includes(vue) && !document.activeElement?.matches('input,textarea')) rendre(true);
-      else majCoches();
+      else { majCoches(); if (vue === 'autour' && sousVue) { clearTimeout(minuteurSect); minuteurSect = setTimeout(() => { if (vue === 'autour' && sousVue) majSecteur(); }, 700); } }
     });
   });
   addEventListener('hashchange', () => { const p = ETAT.depuisLien(location.hash); if (p) { history.replaceState(null, '', '#/reglages'); rendre(); return rejoindre(p); } });

@@ -228,6 +228,7 @@
       else if (e.key === '-') zoomer(1 / 1.6, undefined, undefined, true);
     });
     function toucher(px, py) {
+      if (opt.surTouche?.(...monde(px, py))) return;
       let mieux = null, dm = 1e9;
       for (const g of grappes) {
         const [x, y] = ecran(g.x, g.y), d = Math.hypot(x - px, y - py), r = g.n > 1 ? rayon(g.n) + 6 : 22;
