@@ -99,6 +99,7 @@ input::placeholder { color: #a896c9; opacity: 1; }
 .onglets button { min-height: 44px; text-align: center; border-radius: 11px; font-weight: 650; color: var(--doux); }
 .onglets [aria-pressed=true] { background: var(--prune2); color: var(--texte); }
 .onglets b { font-weight: 500; opacity: .75; margin-left: 4px; }
+@media (max-width: 430px) { .onglets.trois b { display: block; margin: 0; font-size: .84rem; } .onglets.trois button { padding: 6px 0; } }
 .choix { position: relative; display: flex; align-items: center; gap: 8px; background: var(--prune2); border-radius: var(--r); padding-left: 14px; font-weight: 600; font-size: .95rem; }
 .choix span { color: var(--doux); }
 .choix select { appearance: none; background: none; border: 0; height: 46px; padding: 0 36px 0 0; outline: 0; font-weight: 650; }

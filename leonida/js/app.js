@@ -1,6 +1,6 @@
 (async function () {
   'use strict';
-  const VERSION = 5;
+  const VERSION = 6;
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const e = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const norme = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’`]/g, "'").toLowerCase();
@@ -12,8 +12,8 @@
 
   // ================= Données =================
   const charger = f => fetch(f).then(r => { if (!r.ok) throw new Error(f); return r.json(); });
-  let G, C, S;
-  try { [G, C, S] = await Promise.all([charger('data/guide.json'), charger('data/carte.json'), charger('../data/gta6-secrets.json').catch(() => ({ elements: [], sources: {}, absent: true }))]); }
+  let G, C, S, X;
+  try { [G, C, X, S] = await Promise.all([charger('data/guide.json'), charger('data/carte.json'), charger('data/lieux.json'), charger('../data/gta6-secrets.json').catch(() => ({ elements: [], sources: {}, absent: true }))]); }
   catch { $('#page').innerHTML = '<div class="vide"><h1>Le guide ne se charge pas</h1><p>Vérifie ta connexion, puis recharge la page.</p><button class="bouton vif" onclick="location.reload()">Recharger</button></div>'; return; }
 
   const CAT = {}, LIEU = {};
@@ -50,16 +50,17 @@
     armes: [...G.armes, ...G.uniques, ...G.equipement].map(cle), vehicules: [...G.vehicules, ...G.standouts].map(cle),
     collections: idsGroupes(['coll', 'cartes']), activites: idsGroupes(['act', 'casc', 'crime']).filter(i => LIEU[i].cat.id !== 'safes'), coffres: G.coffres.map(c => c.id),
     animaux: plat(G.animaux, 'l').map(a => a.id), defis: plat(G.defis, 'l').map(d => d.id), trophees: G.trophees.map(t => t.id),
+    lieux: [...plat(X.visiter, 'l'), ...plat(X.faire, 'l'), ...plat(X.epaves, 'l')].map(cle).concat(plat(X.wyman, 'l')),
   };
   const SEC = {
     accueil: ['Accueil', 'house'], carte: ['Carte', 'map'],
     histoire: ['Histoire', 'book-open', 'histoire'], missions: ['Missions annexes', 'users', 'histoire'], defis: ['Défis', 'medal', 'activites'], trophees: ['Trophées', 'trophy', 'collection'], cent: ['Objectif 100 %', 'percent', 'hero'],
-    secrets: ['Secrets', 'sparkles', 'secrets'], collections: ['Collections', 'gem', 'collection'], animaux: ['Animaux', 'paw-print', 'animaux'],
+    secrets: ['Secrets', 'sparkles', 'secrets'], lieux: ['Lieux insolites', 'camera', 'activites'], collections: ['Collections', 'gem', 'collection'], animaux: ['Animaux', 'paw-print', 'animaux'],
     armes: ['Armes', 'crosshair', 'armes'], vehicules: ['Véhicules', 'car-front', 'vehicules'],
     codes: ['Codes de triche', 'gamepad-2', 'codes'], coffres: ['Coffres et digicodes', 'vault', 'coffres'], activites: ['Activités', 'flag', 'activites'], radios: ['Radios', 'radio', 'vehicules'],
     notes: ['Mes notes', 'notebook-pen', 'hero'], reglages: ['Synchro et réglages', 'settings', 'hero'],
   };
-  const MENU = [['', ['accueil', 'carte']], ['Progresser', ['histoire', 'missions', 'defis', 'trophees', 'cent']], ['Chercher', ['secrets', 'collections', 'animaux']], ['S\'équiper', ['armes', 'vehicules']], ['Sous la main', ['codes', 'coffres', 'activites', 'radios', 'notes', 'reglages']]];
+  const MENU = [['', ['accueil', 'carte']], ['Progresser', ['histoire', 'missions', 'defis', 'trophees', 'cent']], ['Chercher', ['secrets', 'lieux', 'collections', 'animaux']], ['S\'équiper', ['armes', 'vehicules']], ['Sous la main', ['codes', 'coffres', 'activites', 'radios', 'notes', 'reglages']]];
   const total = () => { const s = new Set(Object.values(IDS).flat()); return compte([...s]); };
   const pc = ([a, b]) => b ? (a === b ? 100 : Math.min(99, Math.floor(a / b * 100))) : 0;
   const barre = c => `<span class="barre"><i style="--p:${c[1] ? c[0] / c[1] : 0}"></i></span>`;
@@ -102,7 +103,7 @@
       <div class="avance grande">${barre(t)}<span><b>${pc(t)} %</b> ${nb(t[0])} éléments cochés sur ${nb(t[1])}</span></div></div></header>
       <div class="cadre"><div class="recherche"><label class="champ grand">${ic('search')}<input id="partout" type="search" placeholder="Une arme, un lieu, un code…" aria-label="Chercher dans tout le guide" autocomplete="off"></label><div id="resultats"></div></div>
       <div id="sommaire"><a class="tuile carte" href="#/carte"><span><strong>Ouvrir la carte</strong><small>${nb(C.lieux.length)} lieux placés avec leurs coordonnées dans le jeu</small></span>${ic('map', 'geant')}</a>
-      <div class="tuiles">${['secrets', 'collections', 'vehicules', 'armes', 'histoire', 'animaux', 'activites', 'coffres'].map(k => tuile(k)).join('')}</div>
+      <div class="tuiles">${['secrets', 'lieux', 'collections', 'vehicules', 'armes', 'histoire', 'animaux', 'activites', 'coffres'].map(k => tuile(k)).join('')}</div>
       <div class="raccourcis">${lien('codes', plur(plat(G.codes, 'l').length, 'combinaison'))}${lien('missions', compte(IDS.missions).join(' sur '))}${lien('defis', compte(IDS.defis).join(' sur '))}${lien('trophees', compte(IDS.trophees).join(' sur '))}${lien('cent', 'Les compteurs du 100 %')}${lien('radios', plur(G.radios.length, 'station'))}${lien('notes', plur(Object.keys(ETAT.tout.m || {}).length, 'note'))}${lien('reglages', dire()[0])}</div></div></div>`;
   };
 
@@ -134,6 +135,33 @@
     const l = SECRETS.filter(s => (!F.f || s.categorie === F.f) && garde(F, s.id, s.nom, s.lieu, s.region, s.categorie, ...s.etapes, ...s.recompenses));
     return [banniere('secrets', 'Quêtes cachées, mystères et clins d\'œil, pas à pas.', IDS.secrets) + `<div class="cadre">${outils(F, 'Chercher un secret, un lieu')}${puces([['', 'Tous'], ...cats.map(c => [c, c])], F.f)}`,
       S.absent ? rien('Les secrets n\'ont pas pu être chargés. Réessaie avec du réseau.') : l.length ? `<section class="bloc">${l.map(s => ligne({ ...s, titre: e(s.nom), sous: `${e(s.region)}. ${e(s.categorie)}`, droite: `<span class="etiq ${FIAB[s.fiabilite]?.[1] || ''}">${FIAB[s.fiabilite]?.[0] || ''}</span>`, detail: () => ficheSecret(s) })).join('')}</section>` : rien()];
+  };
+
+  // ---- Lieux insolites : à visiter, à faire, véhicules à remettre en état
+  const ptsDe = o => [o.p || o.v, ...(o.vs || [])].filter(i => LIEU[i]);
+  function boutonsLieu(o) {
+    const pts = ptsDe(o), xy = o.xy, z = !pts.length && !xy && o.z;
+    const b = pts.length ? bCarte(pts, o.nom) : xy ? `<button class="bouton" data-act="zone" data-x="${xy[0]}" data-y="${xy[1]}" data-titre="${e(o.nom)}" data-nom="position approximative">${ic('map-pin')}Voir sur la carte</button>` : z ? bZone(o.z, o.nom) : '';
+    return `${o.ap ? '<p class="note">Le point de la carte est tout près, pas exactement dessus.</p>' : ''}${pts.length || xy || z ? '' : '<p class="note">Aucune position fiable publiée pour l\'instant.</p>'}<div class="boutons">${b}${o.s ? `<a class="bouton" href="#/secrets//se-${o.s}">${ic('sparkles')}Lire le secret lié</a>` : ''}</div>`;
+  }
+  const zoneL = o => o.zone || LIEU[ptsDe(o)[0]]?.zone || o.z || '';
+  VUES.lieux = () => {
+    const F = filtre('lieux'), f = F.f || 'visiter'; LOTS.length = 0;
+    const doute = o => o.dv ? '<span class="etiq doute">À vérifier</span>' : '', G3 = { visiter: X.visiter, faire: X.faire };
+    const un = o => ligne({ ...o, titre: e(o.nom), sous: [zoneL(o) && !(o.t || '').includes(zoneL(o)) && e(zoneL(o)), e(o.t)].filter(Boolean).join('. '), droite: doute(o), detail: () => `${info([['Nom dans le jeu', e(o.en)]])}${o.et ? `<h3>Comment faire</h3><ol class="etapes">${o.et.map((t, i) => `<li>${coche(`${o.id}-${i}`, 'Étape ' + (i + 1), 'data-etape')}<span>${e(t)}</span></li>`).join('')}</ol>` : ''}${o.gain ? `<h3>Ce que tu y gagnes</h3><p>${e(o.gain)}</p>` : ''}${boutonsLieu(o)}` });
+    const liste = (gs, plus = '') => gs.map(g => bloc(e(g.nom), g.l.filter(o => garde(F, cle(o), o.nom, o.en, o.t, zoneL(o), ...(o.et || []))).map(un).join(''), g.l.map(cle), g.intro ? `<p class="intro">${e(g.intro)}</p>` : '')).join('') + plus;
+    let l = '', haut = '';
+    if (f !== 'vehicules') { l = liste(G3[f]); haut = bCarte([...new Set(plat(G3[f], 'l').flatMap(ptsDe))], f === 'visiter' ? 'À visiter' : 'À faire'); }
+    else {
+      const epave = i => { const p = LIEU[i], n = p.nom.split(' : ')[1]; return ligne({ id: i, nom: p.nom, titre: `${n[0].toUpperCase()}${e(n.slice(1))}, ${e(p.zone)}`, sous: e(p.note), carte: bCarte([i], p.nom, true) }); };
+      const w = X.wyman.map(p => bloc(e(p.nom), p.l.filter(i => garde(F, i, LIEU[i].nom, LIEU[i].note, LIEU[i].zone, 'Wyman')).map(epave).join(''), p.l)).join('');
+      haut = bCarte([...plat(X.wyman, 'l'), ...new Set(plat(X.epaves, 'l').flatMap(ptsDe))], 'Véhicules à remettre en état');
+      l = (F.q ? '' : `<section class="bloc"><div class="tete"><h2>Remettre une épave en état</h2></div><ol class="guide">${X.guide.map(t => `<li>${e(t)}</li>`).join('')}</ol></section>`) + liste(X.epaves)
+        + (w ? `<section class="bloc"><div class="tete"><h2>La collection de Wyman</h2></div><p class="intro">Réservée à l'édition Ultimate. Après la mission Thrillbillies (chapitre 2), récupère le Dominator Buggy au Paradise RV Park, puis attends le message de Wyman.</p><ol class="guide"><li>Scanne chaque épave avec WAiNK. Pas besoin de la remorquer, et chaque scan rapporte 50 $.</li><li>Quand toutes les épaves d'un modèle sont scannées, paie la restauration, environ 1 500 $.</li><li>Récupère la voiture finie à la casse de Wyman.</li><li>Une fois les quatre modèles terminés, Wyman propose une cinquième voiture, la '72 Schyster Deviant.</li></ol><div class="boutons">${bCarte(['c398195f'].filter(i => LIEU[i]), 'La casse de Wyman').replace('Voir sur la carte', 'La casse de Wyman')}</div></section>${w}` : '');
+    }
+    const n = k => k === 'vehicules' ? plat(X.epaves, 'l').length + plat(X.wyman, 'l').length : plat(X[k], 'l').length;
+    return [banniere('lieux', 'Des endroits à voir, des choses à faire, des voitures à sauver.', IDS.lieux) + `<div class="cadre">${outils(F, 'Chercher un lieu, une voiture')}<div class="onglets trois">${[['visiter', 'À visiter'], ['faire', 'À faire'], ['vehicules', 'Véhicules']].map(([k, t]) => `<button data-act="filtre" data-v="${k}" aria-pressed="${f === k}">${t} <b>${n(k)}</b></button>`).join('')}</div><div class="boutons">${haut}</div>`,
+      l ? l + `<p class="sources">Sources : ${X.sources.map(([t, u]) => `<a href="${lienSur(u)}" target="_blank" rel="noopener">${e(t)}</a>`).join(', ')}</p>` : rien()];
   };
 
   // Collections et activités partagent la même mécanique : des familles, puis leur liste.
@@ -422,7 +450,7 @@
   let INDEX = null;
   function index() {
     const a = (t, s, r, id, k) => ({ t, s, r, id, k, c: norme(t + ' ' + s), n: norme(t) });
-    INDEX = [...SECRETS.map(s => a(s.nom, s.region, 'secrets', s.id)), ...G.armes.map(x => a(x.nom, x.type, 'armes', x.id, 'serie')), ...G.uniques.map(x => a(x.nom, x.lieu, 'armes', x.id, 'uniques')), ...G.equipement.map(x => a(x.nom, x.en, 'armes', x.id, 'equip')),
+    INDEX = [...SECRETS.map(s => a(s.nom, s.region, 'secrets', s.id)), ...['visiter', 'faire', 'epaves'].flatMap(k => plat(X[k], 'l').map(x => a(x.nom, x.en || zoneL(x), 'lieux', x.id, k === 'epaves' ? 'vehicules' : k))), ...G.armes.map(x => a(x.nom, x.type, 'armes', x.id, 'serie')), ...G.uniques.map(x => a(x.nom, x.lieu, 'armes', x.id, 'uniques')), ...G.equipement.map(x => a(x.nom, x.en, 'armes', x.id, 'equip')),
       ...G.vehicules.map(x => a(x.nom, x.cl, 'vehicules', x.id, '')), ...G.standouts.map(x => a(x.nom, 'Véhicule d\'exception, ' + x.cl, 'vehicules', x.id, 'x:')), ...plat(G.codes, 'l').map(x => a(x.nom, x.deb, 'codes', x.id)), ...G.coffres.map(x => a(x.nom, x.zone, 'coffres', x.id)),
       ...plat(G.histoire, 'm').map(x => a(x.nom, x.qui, 'histoire', x.id)), ...plat(G.annexes, 'm').map(x => a(x.nom, 'Mission annexe', 'missions', x.id)), ...plat(G.animaux, 'l').map(x => a(x.nom, x.en, 'animaux', x.id)), ...plat(G.defis, 'l').map(x => a(x.nom, x.but, 'defis', x.id)), ...G.trophees.map(x => a(x.nom, x.but, 'trophees', x.id)),
       ...C.cats.map(c => a(c.nom, plur(c.lieux.length, 'lieu', 'lieux'), 'cat', c.id)), ...G.radios.map(x => a(x.nom, x.genre, 'radios', x.id)), ...NOMS.filter(n => !/^\d/.test(n.n)).map(n => ({ ...a(n.n, 'Lieu ou quartier', 'nom', n.n), x: n.x, y: n.y })), ...Object.values(LIEU).filter(l => !/ \d+$/.test(l.nom) && l.cat.id !== 'landmark-named').map(l => a(l.nom, `${l.cat.nom}${l.zone ? ', ' + l.zone : ''}`, 'lieu', l.id))];
