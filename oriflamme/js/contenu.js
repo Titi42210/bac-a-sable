@@ -1,17 +1,7 @@
 // Tout le texte du guide. f : 2 = recoupé par plusieurs sources, 1 = une seule source.
 window.CONTENU = {
   verifie: '27 décembre 2026',
-  envies: [
-    { id: 'loyaute', titre: 'Garder mes villes fidèles', teinte: 'garance', ouvert: 1, texte: 'La loyauté au maximum : trois plans à suivre, un calculateur et les pièges.' },
-    { id: 'debut', titre: 'Bien lancer ma partie', teinte: 'guede', texte: 'Créer son personnage, réussir ses premières heures et éviter les erreurs qui coûtent cher.' },
-    { id: 'or', titre: 'Devenir riche', teinte: 'ocre', texte: 'Commerce, ateliers, caravanes et forge : ce qui rapporte, et à quel moment de la partie.' },
-    { id: 'armee', titre: 'Mener une armée redoutable', teinte: 'mousse', texte: 'Meilleures troupes, compagnons, moral, ordres de bataille et sièges.' },
-    { id: 'fiefs', titre: 'Faire grandir mes fiefs', teinte: 'guede', texte: 'Nourriture, sécurité, bâtiments, garnison et choix du gouverneur.' },
-    { id: 'royaume', titre: 'Fonder mon royaume', teinte: 'garance', texte: 'Influence, vassaux, politiques, mariage, héritiers et conquête de la carte.' },
-    { id: 'heros', titre: 'Forger mon héros', teinte: 'ocre', texte: 'Quelles compétences monter, comment les monter vite, et où trouver le meilleur équipement.' },
-    { id: 'mer', titre: 'Régner sur la mer', teinte: 'guede', texte: 'War Sails : navires, équipages, abordages et routes maritimes.' },
-    { id: 'secrets', titre: 'Connaître les secrets', teinte: 'mousse', texte: 'Mécaniques cachées et combines, avec leur niveau de fiabilité.' }
-  ],
+  envies: [{ titre: 'Garder mes villes fidèles' }],
   plans: [
     { id: 'conquise', nom: 'Je viens de la prendre', but: 'Passer les premiers jours sans révolte.', etapes: [
       { id: 'clemence', t: 'Choisis la clémence', gain: 'évite −15 ou −30', f: 1, d: 'Après le siège, laisse la population tranquille. Piller fait chuter la loyauté de 15 points, tout ravager de 30. Tu gagnes un peu d\'or, puis tu le paies pendant des semaines.' },
