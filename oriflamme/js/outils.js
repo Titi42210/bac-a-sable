@@ -17,7 +17,7 @@
 
   /* ---------- Ateliers ---------- */
   // [id, nom, matière, équipement, bénéfice par jour dans le meilleur cas]
-  const TYPES = [['forge', 'Forge', 'Fer', 5000, 1325], ['olive', 'Pressoir à olives', 'Olives', 5000, 1000], ['lin', 'Tissage du lin', 'Lin', 3000, 850], ['argent', 'Orfèvrerie', 'Argent', 5000, 838], ['laine', 'Tissage de la laine', 'Laine', 1000, 776], ['cuir', 'Tannerie', 'Peaux', 1000, 720], ['argile', 'Poterie', 'Argile', 1000, 704], ['soie', 'Tissage du velours', 'Soie', 5000, 703], ['bois', 'Menuiserie', 'Bois dur', 1000, 570], ['raisin', 'Pressoir à vin', 'Raisin', 3000, 300], ['grain', 'Brasserie', 'Grain', 3000, 215]];
+  const TYPES = [['forge', 'Forge', 'Fer', 5000, 1325], ['olive', 'Pressoir à olives', 'Olives', 5000, 1000], ['lin', 'Tissage du lin', 'Lin', 3000, 850], ['argent', 'Forge d\'argent', 'Argent', 5000, 838], ['laine', 'Lainerie', 'Laine', 1000, 776], ['cuir', 'Tannerie', 'Peaux', 1000, 720], ['argile', 'Poterie', 'Argile', 1000, 704], ['soie', 'Tissage du velours', 'Soie', 5000, 703], ['bois', 'Ébénisterie', 'Bois dur', 1000, 570], ['raisin', 'Pressoir à raisin', 'Raisin', 3000, 300], ['grain', 'Brasserie', 'Céréales', 3000, 215]];
   const prixAtelier = (equipement, prosperite) => equipement + 4 * prosperite + 2000;
   const atelier = {
     nom: 'Le comparateur d\'ateliers', but: 'Il classe les ateliers à acheter selon ta ville, du plus vite remboursé au plus lent.',
@@ -90,7 +90,7 @@
   const apprentissage = {
     nom: 'La lame d\'apprentissage', but: 'Il montre jusqu\'où une compétence peut monter facilement, et combien de points il te manque pour l\'atout que tu vises.',
     visite: [
-      ['#h-points', 'Recopie ton attribut, puis les points de focus déjà placés dans la compétence.'],
+      ['#h-points', 'Recopie ton attribut, puis les points de concentration déjà placés dans la compétence.'],
       ['.lame', 'La lame chauffe jusqu\'à ta limite d\'apprentissage. Chaque encoche est un atout, tous les 25 niveaux.'],
       ['#h-but', 'Choisis le niveau de l\'atout que tu veux.'],
       ['#h-avis', 'L\'outil te dit si tes points suffisent, ou ce qu\'il faut ajouter.']
@@ -99,8 +99,8 @@
     dessiner(z, e, garder, { $, $$ }) {
       z.innerHTML = `<div class="lame"><div class="acier"><i></i>${Array.from({ length: 12 }, (_, i) => `<b style="left:${(i + 1) * 25 / 3.12}%"${i % 2 ? `>${(i + 1) * 25}` : '>'}</b>`).join('')}<em></em></div><p>Limite facile : <strong id="h-lim"></strong></p></div>
         <p class="avis" id="h-avis" aria-live="polite"></p>
-        <div class="reglages"><section class="fer" id="h-points"><h2>Mes points</h2>${curseur('attribut', 'Attribut', 1, 10, e.attribut)}${curseur('focus', 'Points de focus', 0, 5, e.focus)}</section>
-        <section class="fer" id="h-but"><h2>L'atout que je vise</h2>${curseur('cible', 'Niveau de l\'atout', 25, 300, e.cible, 25)}<p class="note">Tu peux dépasser la limite, mais de plus en plus lentement. Chaque point d'attribut ajoute 10 et chaque point de focus ajoute 30.</p></section></div>`;
+        <div class="reglages"><section class="fer" id="h-points"><h2>Mes points</h2>${curseur('attribut', 'Attribut', 1, 10, e.attribut)}${curseur('focus', 'Points de concentration', 0, 5, e.focus)}</section>
+        <section class="fer" id="h-but"><h2>L'atout que je vise</h2>${curseur('cible', 'Niveau de l\'atout', 25, 300, e.cible, 25)}<p class="note">Tu peux dépasser la limite, mais de plus en plus lentement. Chaque point d'attribut ajoute 10 et chaque point de concentration ajoute 30.</p></section></div>`;
       const maj = () => {
         const l = limite(e.attribut, e.focus), dernier = Math.floor(l / 25) * 25;
         $('.acier i', z).style.clipPath = `inset(0 ${100 - l / 3.12}% 0 0)`; $('.acier em', z).style.left = e.cible / 3.12 + '%'; $('#h-lim', z).textContent = l;
@@ -109,7 +109,7 @@
         if (l >= e.cible) t = `Tes points suffisent pour ${e.cible}. Continue à pratiquer, sans rien ajouter.`;
         else {
           const f = Math.ceil((e.cible - limite(e.attribut, 0)) / 30), a = Math.ceil((e.cible - 150) / 10) + 1, s = n => n > 1 ? 's' : '';
-          t = f <= 5 ? `Ajoute ${f - e.focus} point${s(f - e.focus)} de focus pour atteindre ${e.cible} facilement.` : a <= 10 ? `Il te faut 5 points de focus et ${a} en attribut pour atteindre ${e.cible} facilement.` : `${e.cible} dépasse toujours la limite facile, même au maximum. Mets 5 points de focus, monte l'attribut, et prépare-toi à une fin très lente.`;
+          t = f <= 5 ? `Ajoute ${f - e.focus} point${s(f - e.focus)} de concentration pour atteindre ${e.cible} facilement.` : a <= 10 ? `Il te faut 5 points de concentration et ${a} en attribut pour atteindre ${e.cible} facilement.` : `${e.cible} dépasse toujours la limite facile, même au maximum. Mets 5 points de concentration, monte l'attribut, et prépare-toi à une fin très lente.`;
           t += dernier ? ` Pour l'instant, vise plutôt l'atout de ${dernier}.` : '';
         }
         $('#h-avis', z).textContent = t; garder();
