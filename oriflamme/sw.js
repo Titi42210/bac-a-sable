@@ -1,7 +1,7 @@
 // Garde le guide utilisable sans réseau. Changer CACHE à chaque nouvelle version.
-const CACHE = 'oriflamme-2';
-const FICHIERS = ['./', 'style.css', 'manifest.webmanifest', 'js/regles.js', 'js/contenu.js', 'js/chapitres.js', 'js/drapeau.js', 'js/outils.js', 'js/app.js',
-  'images/cavalier.webp', 'images/ville.webp', 'images/velin.webp', ...['debut', 'or', 'armee', 'fiefs', 'royaume', 'heros', 'mer', 'secrets'].map(n => `images/${n}.webp`), 'icones/oriflamme-192.png',
+const CACHE = 'oriflamme-3';
+const FICHIERS = ['./', 'style.css', 'manifest.webmanifest', 'js/regles.js', 'js/contenu.js', 'js/chapitres.js', 'js/mecanismes.js', 'js/drapeau.js', 'js/outils.js', 'js/app.js',
+  'images/cavalier.webp', 'images/ville.webp', 'images/velin.webp', ...['debut', 'or', 'armee', 'fiefs', 'royaume', 'heros', 'mer', 'secrets', 'mecanismes', 'combat', 'quetes', 'rues'].map(n => `images/${n}.webp`), 'icones/oriflamme-192.png',
   'polices/grenze-gotisch.woff2', 'polices/alegreya.woff2', 'polices/alegreya-sans-500.woff2', 'polices/alegreya-sans-700.woff2'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FICHIERS.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('oriflamme-') && x !== CACHE).map(x => caches.delete(x)))).then(() => self.clients.claim())));

@@ -292,7 +292,7 @@
   function comprendre(z) {
     z.innerHTML = `${K.paliers ? paliers() : ''}
       <article class="velin"><div class="tete"><h2>Ce que le jeu n'explique pas</h2></div>${K.savoirs.map((s, i) => `<section class="savoir" data-cle="s${i}"><h3>${s.t}</h3><p>${s.d}</p>${fiab(s.f)}</section>`).join('')}</article>
-      <section class="fer sources"><h2>D'où viennent ces informations</h2><p>Chiffres relevés pour la version 1.5.7 et War Sails 1.3.7. Si ton jeu est plus ancien, certains peuvent changer. Rien n'a encore été essayé sur Xbox par nos soins.</p><p>Quand un nom est en anglais, c'est que la traduction de ton jeu n'a pas pu être vérifiée.</p><ul>${K.sources.map(([n, u]) => `<li><a href="${u}" target="_blank" rel="noopener">${n}</a></li>`).join('')}</ul></section>`;
+      <section class="fer sources"><h2>D'où viennent ces informations</h2><p>Chiffres relevés pour la version 1.5.7 et War Sails 1.3.7. Si ton jeu est plus ancien, certains peuvent changer. Rien n'a encore été essayé sur Xbox par nos soins.</p><p>Les noms français viennent d'une base de données du jeu en version 1.5.7. Si tu lis un mot différent sur ta Xbox, c'est ton jeu qui a raison.</p><ul>${K.sources.map(([n, u]) => `<li><a href="${u}" target="_blank" rel="noopener">${n}</a></li>`).join('')}</ul></section>`;
   }
 
   /* ---------- Comment utiliser l'appli ---------- */
@@ -314,7 +314,7 @@
       <article class="velin"><div class="tete"><h2>Les mots du jeu</h2><p class="compte">Pour ceux qui ne jouent pas</p></div><dl class="mots">${[
         ['Le but du jeu', 'Tu commences seul avec un cheval, dans un monde médiéval imaginaire. Tu recrutes une troupe, tu gagnes de l\'argent et des batailles, et tu peux finir roi.'],
         ['Clan', 'Ta famille et tes compagnons. Plus il est connu, plus il peut avoir d\'hommes et de terres.'],
-        ['Renom', 'La célébrité de ton clan. Elle fait monter son rang.'],
+        ['Renommée', 'La célébrité de ton clan. Elle fait monter son rang.'],
         ['Fief', 'Une ville ou un château qui t\'appartient, avec ses villages.'],
         ['Loyauté', 'De 0 à 100, l\'envie des habitants de rester avec toi. Trop basse, la ville se révolte et tu la perds.'],
         ['Sécurité', 'De 0 à 100, le calme dans la ville. Elle aide la loyauté.'],
@@ -324,6 +324,9 @@
         ['Influence', 'La monnaie de la politique. Elle sert à voter des lois et à appeler des armées.'],
         ['Vassal', 'Un seigneur qui sert un roi et reçoit des terres.'],
         ['Atout', 'Un bonus à choisir quand une compétence atteint certains niveaux.'],
+        ['Compagnon', 'Un héros que tu engages à la taverne. Il se bat avec toi, dirige une ville ou mène une caravane.'],
+        ['Moral', 'L\'envie de se battre de tes soldats. Trop bas, ils désertent ou s\'enfuient.'],
+        ['Point de concentration', 'Un point à placer dans une compétence pour l\'apprendre plus vite et monter plus haut.'],
         ['Denier', 'L\'argent du jeu.']].map(([m, d]) => `<div><dt>${m}</dt><dd>${d}</dd></div>`).join('')}</dl></article></div>`;
     for (const b of $$('[data-demo]')) b.addEventListener('click', () => { const c = CH.find(x => x.id === b.dataset.demo); E.onglets[c.id] = 'calculer'; aller(c.id); setTimeout(() => $('#demo')?.click(), calme.matches ? 30 : 450); });
   }
