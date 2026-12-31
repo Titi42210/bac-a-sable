@@ -89,8 +89,8 @@
   /* Recherche dans tous les plans et tous les savoirs, sans tenir compte des accents. */
   const plat = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/œ/g, 'oe').replace(/[’']/g, ' ').toLowerCase();
   const INDEX = CH.flatMap(c => [
-    ...c.plans.flatMap(p => p.etapes.map(x => ({ c, o: 'agir', p: p.id, cle: p.id + '/' + x.id, t: x.t, d: x.d, ou: p.nom }))),
-    ...c.savoirs.map((x, i) => ({ c, o: 'comprendre', cle: 's' + i, t: x.t, d: x.d, ou: 'À savoir' }))]).map(x => ({ ...x, pt: plat(x.t), pd: plat(x.t + ' ' + x.d + ' ' + x.c.titre + ' ' + x.c.nom) }));
+    ...c.plans.flatMap(p => p.etapes.map(x => ({ c, o: 'agir', p: p.id, cle: p.id + '/' + x.id, t: x.t, d: x.d, m: x.m, ou: p.nom }))),
+    ...c.savoirs.map((x, i) => ({ c, o: 'comprendre', cle: 's' + i, t: x.t, d: x.d, ou: 'À savoir' }))]).map(x => ({ ...x, pt: plat(x.t), pd: plat(x.t + ' ' + x.d + ' ' + (x.m || []).join(' ').replace(/<[^>]+>/g, '') + ' ' + x.c.titre + ' ' + x.c.nom) }));
   function chercher(ev) {
     const q = plat(ev.target.value.trim()), z = $('#trouve'), mots = q.split(/\s+/).filter(Boolean).map(m => m.length > 4 ? m.replace(/[sx]$/, '') : m);
     $('#rouleaux').hidden = q.length > 1;
@@ -147,7 +147,7 @@
       <article class="velin"><div class="tete"><h2>${p.but}</h2><p class="compte" aria-live="polite"></p></div>
         <ol class="etapes">${p.etapes.map((s, i) => { const k = p.id + '/' + s.id; return `
           <li data-cle="${k}" class="${E.faits[k] ? 'fait' : ''}"><button class="sceau" data-k="${k}" aria-pressed="${!!E.faits[k]}" aria-label="Étape ${i + 1} : ${s.t}"><span class="num">${i + 1}</span><svg viewBox="0 0 100 100" aria-hidden="true"><path class="cire" d="M50 3C63 1 71 9 80 14C92 19 95 30 95 42C99 54 97 66 89 75C84 88 71 93 59 95C47 99 34 97 25 89C12 84 6 73 5 60C1 48 4 35 11 26C16 13 27 7 38 6C42 4 46 3 50 3Z"/><circle class="creux" cx="50" cy="50" r="33"/><path class="flamme" transform="translate(24 23) scale(.52)" d="${D.FLAMME}"/></svg></button>
-            <div><h3>${s.t}</h3><p class="gain">${s.gain}</p><p>${s.d}</p>${fiab(s.f)}</div></li>`; }).join('')}</ol></article>`;
+            <div><h3>${s.t}</h3><p class="gain">${s.gain}</p><p>${s.d}</p>${s.m ? `<details class="pas" open><summary>Dans le jeu, geste par geste</summary><ol>${s.m.map(x => `<li>${x}</li>`).join('')}</ol></details>` : ''}${fiab(s.f)}</div></li>`; }).join('')}</ol></article>`;
     const compter = () => { const n = faits(p); $('.compte', z).textContent = n === total(p) ? 'Plan terminé' : `${n} sur ${total(p)}`; };
     compter();
     for (const b of $$('[data-plan]', z)) b.addEventListener('click', () => { E.plans[K.id] = b.dataset.plan; garder(); agir(z); $(`[data-plan="${b.dataset.plan}"]`, z).focus({ preventScroll: true }); if (!calme.matches) $('.velin', z).animate({ transform: ['translateY(18px)', 'none'], opacity: [0, 1] }, { duration: 320, easing: 'cubic-bezier(.22,.8,.2,1)' }); });

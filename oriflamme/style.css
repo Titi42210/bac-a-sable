@@ -92,12 +92,21 @@ footer { padding: 28px 20px calc(36px + env(safe-area-inset-bottom)); color: var
 .choix button:active, .action:active { transform: translateY(4px); box-shadow: 0 1px 0 rgb(255 255 255/.1) inset, 0 0 0 #10161a; transition-duration: .08s; }
 .choix [aria-pressed=true] { --fer2: var(--garance); color: #fff; transform: translateY(3px); box-shadow: 0 2px 5px rgb(0 0 0/.4) inset, 0 1px 0 #10161a; }
 .etapes { display: grid; gap: 28px; }
-.etapes li { display: grid; grid-template-columns: 60px 1fr; gap: 14px; }
+.etapes > li { display: grid; grid-template-columns: 60px minmax(0, 1fr); gap: 14px; }
 .sceau { position: relative; width: 60px; height: 60px; padding: 0; border-radius: 50%; }
 .sceau .num { display: grid; place-items: center; width: 52px; height: 52px; margin: 4px; border-radius: 50%; font: 600 28px/1 var(--titre); color: var(--encre2); border: 2px dashed #8d7347; background: rgb(255 248 220/.28); }
 .sceau svg { position: absolute; inset: 0; opacity: 0; filter: drop-shadow(0 3px 3px rgb(50 20 5/.5)); }
 .fait .sceau svg { opacity: 1; }
 .cire { fill: #a52a20; } .creux { fill: #8b2018; stroke: #c9564a; stroke-width: 2.5; } .flamme { fill: #cf6152; }
+.pas { margin-top: 12px; padding: 0 14px; border-radius: 4px; background: rgb(255 248 220/.42); box-shadow: 0 1px 4px rgb(90 60 20/.28) inset; }
+.pas summary { min-height: 48px; display: flex; align-items: center; justify-content: space-between; gap: 10px; cursor: pointer; list-style: none; font: 700 17px/1.2 var(--outil); color: #7d2219; }
+.pas summary::-webkit-details-marker { display: none; }
+.pas summary::after { content: ""; flex: none; width: 9px; height: 9px; margin-right: 3px; border: solid currentColor; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); transition: transform .3s var(--rebond); }
+.pas[open] summary::after { transform: rotate(-135deg); }
+.pas ol { display: grid; gap: 10px; margin: 0; padding: 2px 0 16px 26px; list-style: decimal; }
+.pas li { padding-left: 4px; }
+.pas li::marker { font: 700 16px var(--outil); color: #7d2219; }
+.pas b { font-weight: 700; }
 .fait h3 { color: var(--encre2); }
 .gain { font: 700 17px/1.35 var(--outil); color: #7d2219; margin: 2px 0 6px; }
 .fiab { display: inline-flex; align-items: center; gap: 7px; margin-top: 8px; font: 700 15px/1.2 var(--outil); color: var(--encre2); }
@@ -209,7 +218,7 @@ input[type=range]::-moz-range-thumb { width: 30px; height: 30px; border: 0; bord
   .accueil footer { grid-column: 2; padding: 20px 48px 48px; }
   .vue { height: 330px; } .vue h1, .vue .retour { left: max(24px, calc(50% - 526px)); } .secours { right: max(24px, calc(50% - 526px)); } .titre h1, .titre .retour { max-width: 832px; margin: auto; } .titre .retour { left: max(24px, calc(50% - 416px)); } .outils { grid-template-columns: 1fr 1fr; } .intro { grid-template-columns: 1fr auto; align-items: center; }
   .onglets { max-width: 1080px; margin: auto; } .choix { grid-template-columns: repeat(3, 1fr); } .choix button { text-align: center; }
-  .velin { padding: 40px 48px 44px; } .velin h2 { font-size: 42px; } .etapes li, .savoir { max-width: 70ch; }
+  .velin { padding: 40px 48px 44px; } .velin h2 { font-size: 42px; } .etapes > li, .savoir { max-width: 70ch; }
   .mat { height: 300px; grid-template-columns: 1.6fr 1fr; } .grand { font-size: 120px; } .lecture { padding: 20px 32px; }
   .conseil { grid-template-columns: 1fr auto; align-items: center; } .reglages { grid-template-columns: 1fr 1fr; align-items: start; }
 }
