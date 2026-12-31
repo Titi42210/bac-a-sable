@@ -1,7 +1,7 @@
 // Les huit autres chapitres. Même format que la loyauté : plans à cocher, puis choses à savoir.
-// Une étape : [id, titre, gain, fiabilité, texte]. Les id ne doivent jamais changer : ils gardent les sceaux.
+// Une étape : [id, titre, gain, fiabilité, texte, gestes]. Les gestes, facultatifs, disent quoi faire menu par menu. Les id ne doivent jamais changer : ils gardent les sceaux.
 (function () {
-  const plan = (id, nom, but, etapes) => ({ id, nom, but, etapes: etapes.map(([i, t, gain, f, d]) => ({ id: i, t, gain, f, d })) });
+  const plan = (id, nom, but, etapes) => ({ id, nom, but, etapes: etapes.map(([i, t, gain, f, d, m]) => ({ id: i, t, gain, f, d, m })) });
   const su = (t, f, d) => ({ t, f, d });
   const GOP = 'https://gamerofpassion.com/bannerlord-';
   window.ECRIRE = { plan, su, GOP };
@@ -152,19 +152,111 @@
 
     { id: 'royaume', nom: 'Mon royaume', titre: 'Fonder mon royaume', teinte: 'garance', image: 'royaume', texte: 'Influence, vassaux, politiques, mariage, héritiers et conquête de la carte.',
       plans: [
-        plan('r-fonder', 'Je fonde mon royaume', 'Tout préparer avant de porter la couronne.', [
-          ['rang', 'Atteins le rang de clan 4', '900 de renommée', 1, 'Tournois, batailles et quêtes donnent de la renommée. C\'est la condition la plus longue, alors commence tôt.'],
-          ['amis', 'Fais-toi des amis chez les seigneurs', 'tes futurs vassaux', 1, 'Après une bataille, relâche les seigneurs capturés après leur avoir parlé. Fais aussi leurs quêtes. À 20 de relation, un clan t\'écoute déjà bien mieux.'],
-          ['place', 'Prends une ville ou un château', 'la base du royaume', 1, 'Fais-le en clan indépendant : tu ne seras en guerre qu\'avec l\'ancien propriétaire. Choisis une ville de ta culture si tu peux.'],
-          ['cent', 'Réunis 100 hommes en bonne santé', 'une condition obligatoire', 1, 'Garnisons et troupes de ton clan comptent ensemble. Les blessés ne comptent pas.'],
-          ['paix', 'Fais la paix avant de te déclarer roi', 'une paix à acheter', 1, 'Un clan indépendant peut payer pour obtenir la paix. Une fois roi, cela coûte de l\'influence et l\'ennemi peut refuser.'],
-          ['couronne', 'Parle à ton gouverneur', 'ton royaume existe', 1, 'Il faut un compagnon ou un proche adulte comme gouverneur. Fonder ne coûte ni or ni influence. Choisis bien le nom.']
+        plan("r-fonder", "Je fonde mon royaume", "De ton premier tournoi à la couronne, menu par menu.", [
+          ["rang", "Atteins le rang de clan 4", "900 de renommée", 2, "C'est la condition la plus longue, alors commence tôt. Tournois, batailles et quêtes donnent de la renommée.", [
+            "Sur la carte, ouvre l'écran <b>Clan</b> (son icône est dans la barre en bas).",
+            "Ton rang est affiché en haut, avec une barre de renommée. Elle montre ce qu'il te manque.",
+            "Pour la remplir vite : entre dans chaque ville, choisis <b>l'arène</b> et inscris-toi s'il y a un tournoi.",
+            "Entre deux tournois, bats des troupes plus nombreuses que la tienne : plus le combat est difficile, plus il rapporte.",
+            "Reviens voir l'écran Clan. Quand il affiche le rang 4, passe à l'étape suivante."]],
+          ["amis", "Fais-toi des amis chez les seigneurs", "tes futurs vassaux", 1, "À 20 de relation, un clan t'écoute déjà bien mieux. Vise les chefs de clan : eux seuls peuvent décider de te rejoindre.", [
+            "Après une bataille gagnée, le jeu te montre les seigneurs capturés un par un.",
+            "Choisis de <b>le laisser partir</b> au lieu de le faire prisonnier. Votre relation monte.",
+            "Pour vérifier, ouvre l'<b>encyclopédie</b> avec le bouton Affichage, puis cherche le seigneur dans les héros.",
+            "Sa page montre votre relation et son clan. Note deux ou trois chefs de clan qui t'aiment bien."]],
+          ["libre", "Sois un clan indépendant", "une condition obligatoire", 2, "Ni vassal, ni mercenaire. Si tu sers un roi, la phrase pour fonder un royaume n'apparaît même pas.", [
+            "Ouvre l'écran <b>Royaume</b>. Si tu n'as pas de royaume, tu es déjà libre : passe à la suite.",
+            "Sinon, sors d'abord de toute armée, puis touche <b>« Quitter le royaume »</b>, en haut à droite.",
+            "Si tu es vassal avec des terres, le jeu te propose de les garder ou de les rendre.",
+            "<b>Les garder :</b> ton ancien royaume te fait la guerre, et tu perds 40 de relation avec chacun de ses chefs de clan.",
+            "<b>Les rendre :</b> tu pars en paix et tu perds 20 de relation, mais il te faudra une autre ville.",
+            "Avant de partir, dépense ton influence : elle repart à zéro."]],
+          ["place", "Prends une ville ou un château", "la base du royaume", 2, "Un village ne compte pas. Si tu es indépendant, la place prise est à toi, et tu n'es en guerre qu'avec son ancien propriétaire. Choisis une place de ta culture si tu peux.", [
+            "Fais une sauvegarde avant de commencer.",
+            "Approche-toi de plusieurs châteaux et pointe-les : le jeu affiche leur garnison. Choisis le plus faible.",
+            "Si tu es en paix avec ce royaume, tu ne peux pas l'assiéger. Va voir un de ses seigneurs sur la carte, parle-lui et menace-le, puis bats-le : c'est la guerre.",
+            "Va sur le château. Dans le menu qui s'ouvre, choisis de <b>l'assiéger</b>.",
+            "Laisse passer le temps pour monter le camp, puis touche les emplacements autour des murs pour construire un bélier, une tour ou des catapultes.",
+            "Quand les machines sont prêtes, choisis de <b>mener l'assaut</b>. Tu te bats avec tes hommes.",
+            "Après la victoire, laisse des soldats dans la garnison tout de suite, sinon la place sera reprise."]],
+          ["gouverneur", "Nomme un gouverneur", "la personne qui te fera roi", 2, "C'est l'étape que tout le monde oublie. Sans gouverneur, il n'y a aucun moyen de fonder le royaume.", [
+            "Prends un <b>compagnon</b> qui est dans ta troupe. Un proche adulte marche aussi, mais un joueur a eu un blocage avec son frère : le compagnon est plus sûr.",
+            "Il ne doit pas mener une troupe ou une caravane, ni être prisonnier ou en voyage.",
+            "Ouvre l'écran <b>Clan</b>, puis la partie qui liste tes <b>fiefs</b>.",
+            "Choisis ta ville ou ton château, puis touche l'emplacement du <b>gouverneur</b>.",
+            "Choisis ton compagnon et valide. Son portrait apparaît sur la place.",
+            "Autre chemin : entre dans ta ville, choisis de la <b>gérer</b>, puis touche la case du gouverneur."]],
+          ["cent", "Réunis 100 hommes en bonne santé", "une condition obligatoire", 1, "Garnisons et troupes de ton clan comptent ensemble. Les blessés ne comptent pas.", [
+            "Ouvre l'écran <b>Troupe</b> et compte tes soldats non blessés.",
+            "Ajoute ceux de tes garnisons et des troupes menées par tes compagnons.",
+            "S'il en manque, recrute dans les villages, ou attends quelques jours en ville pour que les blessés guérissent.",
+            "En mode Histoire, le journal ne compte que ta propre troupe. Il peut donc afficher moins de 100 alors que tu as assez d'hommes."]],
+          ["argent", "Mets de l'argent de côté", "tenir les premiers mois", 1, "Fonder ne coûte rien, mais les guerres qui suivent coûtent très cher. Un guide conseille plusieurs millions de deniers, et pas beaucoup moins d'un million.", [
+            "Ouvre l'écran <b>Clan</b> et regarde ton revenu de chaque jour, en bas.",
+            "S'il est négatif, règle cela d'abord avec le chapitre « Devenir riche ».",
+            "Remplis aussi la nourriture et la garnison de ta place avant de continuer."]],
+          ["paix", "Fais la paix avant de te déclarer roi", "une paix à acheter", 1, "Un clan indépendant peut payer pour obtenir la paix. Une fois roi, cela coûte 100 d'influence et l'ennemi peut refuser.", [
+            "Trouve un <b>seigneur</b> du royaume ennemi, pas un mercenaire. L'encyclopédie dit où il a été vu.",
+            "Approche-toi, choisis de <b>lui parler</b>, puis la phrase qui propose que vos royaumes fassent la paix.",
+            "Un écran d'échange s'ouvre. Ajoute des deniers jusqu'à ce que la barre montre qu'il accepte, puis valide.",
+            "Recommence avec chaque royaume en guerre contre toi."]],
+          ["couronne", "Parle à ton gouverneur", "ton royaume existe", 2, "C'est le grand moment. Il faut être sur place : cela ne marche pas à distance.", [
+            "<b>Sauvegarde ta partie.</b>",
+            "Entre dans ta ville ou ton château, puis va dans la <b>salle seigneuriale</b>.",
+            "Touche le portrait de ton gouverneur, ou marche jusqu'à lui et parle-lui.",
+            "Choisis la phrase qui dit qu'il est temps de <b>proclamer un nouveau royaume</b>.",
+            "Si elle est grisée, place le curseur dessus : le jeu écrit la condition qui manque. Si elle n'existe pas, tu sers encore un roi.",
+            "Choisis une <b>culture</b>. Tu as celle de ton clan et celles de tes places. Une réponse permet de voir les suivantes.",
+            "Le jeu montre les lois de départ de cette culture. Accepte-les, ou reviens en arrière pour comparer.",
+            "Écris le <b>nom</b> de ton royaume : 50 caractères au plus, sans signes spéciaux. Tu pourras le changer plus tard.",
+            "Confirme. Une petite scène se lance : tu es roi. Ta bannière de clan devient celle du royaume."]],
+          ["lois", "Vote tes premières lois le jour même", "elles passent tout de suite", 1, "Tant que ton clan est seul dans le royaume, personne ne peut voter contre toi. Chaque loi coûte 100 d'influence.", [
+            "Ouvre l'écran <b>Royaume</b>, puis la partie des <b>lois</b>.",
+            "Choisis d'abord <b>« Majesté sacrée »</b>, puis propose-la et confirme.",
+            "S'il te reste de l'influence, ajoute « Effacement des dettes » et « Tribuns du peuple » pour la loyauté.",
+            "Passe ensuite au plan <b>« Je fais tenir mon royaume »</b>, en haut de cette page."]]
+        ]),
+        plan("r-boutons", "Je trouve les bons menus", "Les écrans et les boutons à connaître avant de commencer.", [
+          ["barre", "Trouve la barre des écrans", "la porte de tous les menus", 0, "Sur la carte, des icônes ouvrent les grands écrans : personnage, inventaire, troupe, quêtes, clan et royaume.", [
+            "Sur la carte, déplace le curseur avec le <b>stick gauche</b> jusqu'aux icônes du bas de l'écran.",
+            "Si le curseur ne veut pas y aller, appuie sur <b>B</b> : ce bouton change le mode du curseur.",
+            "Pointe une icône : son nom s'affiche. Appuie sur <b>A</b> pour ouvrir.",
+            "Une fois dans un écran, regarde en bas : le jeu y écrit les boutons utiles."]],
+          ["carte", "Apprends les boutons de la carte", "aller plus vite", 2, "Ce sont les réglages de base. Si tu les as changés, regarde dans les options.", [
+            "<b>A</b> : choisir un endroit ou une troupe.",
+            "<b>X</b> : arrêter le temps ou le relancer.",
+            "<b>RB</b> : avancer plus vite.",
+            "<b>LB</b> : afficher les indications sur les villes et les troupes.",
+            "<b>RT</b> et <b>LT</b> : zoomer et dézoomer. <b>Stick droit</b> : tourner la vue.",
+            "<b>Affichage</b> (les deux carrés) : l'encyclopédie. <b>Menu</b> (les trois traits) : pause et sauvegarde."]],
+          ["clan", "Repère l'écran Clan", "rang, fiefs et gouverneurs", 1, "C'est l'écran que tu utiliseras le plus pour devenir roi.", [
+            "En haut : ton rang et ta renommée.",
+            "Dans ses onglets : les membres du clan, tes troupes, tes <b>fiefs</b> et tes autres revenus.",
+            "Dans les fiefs : le <b>gouverneur</b> de chaque place."]],
+          ["royaume", "Repère l'écran Royaume", "lois, guerres et votes", 1, "Il ne sert vraiment que si tu fais partie d'un royaume, ou quand tu as le tien.", [
+            "Dans ses onglets : les clans, les fiefs, les <b>lois</b>, les armées et la <b>diplomatie</b>.",
+            "Le bouton <b>« Quitter le royaume »</b> est en haut à droite.",
+            "Dans la diplomatie : la liste des guerres et des paix, avec le coût en influence."]]
         ]),
         plan('r-tenir', 'Je fais tenir mon royaume', 'Les premières années sont les plus dangereuses.', [
-          ['vassaux', 'Recrute des clans tout de suite', 'des armées en plus', 1, 'Vise ceux qui t\'apprécient et qui ont peu de terres. Le chef d\'un clan au pouvoir refusera toujours.'],
-          ['donner', 'Donne des fiefs à tes vassaux', '+20 de relation pour une ville', 1, 'Un clan sans terre finit par partir. Donne les villes étrangères à des vassaux de la même culture : elles seront plus calmes et toi aussi.'],
-          ['lois', 'Vote les bonnes lois dans l\'ordre', '100 d\'influence chacune', 1, 'Commence par « Majesté sacrée » pour ton influence, puis « Effacement des dettes » et « Tribuns du peuple » pour la loyauté. « Garde royal » ajoute 60 hommes à ta troupe.'],
-          ['front', 'Ne fais qu\'une guerre à la fois', 'survivre', 0, 'Un royaume jeune ne tient pas deux fronts. Une paix avec un petit tribut coûte souvent moins cher qu\'une ville perdue.'],
+          ['vassaux', 'Recrute des clans tout de suite', 'des armées en plus', 1, 'Vise ceux qui t\'apprécient et qui ont peu de terres. Le chef d\'un clan au pouvoir refusera toujours.', [
+            "Dans l'encyclopédie, cherche un <b>chef de clan</b> qui t'aime bien et qui a peu ou pas de terres.",
+            "Rejoins-le sur la carte et parle-lui. Demande-lui ce qu'il pense de son roi.",
+            "Une discussion s'ouvre avec plusieurs arguments. Choisis ceux qui ont le plus de chances de réussir.",
+            "Si tu le convaincs, un écran d'échange s'ouvre. Ajoute de l'argent jusqu'à ce qu'il accepte.",
+            "Sauvegarde avant : après un échec, il faut attendre longtemps."]],
+          ['donner', 'Donne des fiefs à tes vassaux', '+20 de relation pour une ville', 1, 'Un clan sans terre finit par partir. Donne les villes étrangères à des vassaux de la même culture : elles seront plus calmes et toi aussi.', [
+            "Quand ton royaume prend une place, un vote s'ouvre pour choisir à qui elle revient.",
+            "Regarde les clans proposés, puis soutiens celui qui n'a pas de terre.",
+            "Comme roi, tu as le dernier mot. Aller contre le vote te coûte de l'influence."]],
+          ['lois', 'Vote les bonnes lois dans l\'ordre', '100 d\'influence chacune', 1, 'Commence par « Majesté sacrée » pour ton influence, puis « Effacement des dettes » et « Tribuns du peuple » pour la loyauté. « Garde royal » ajoute 60 hommes à ta troupe.', [
+            "Ouvre l'écran <b>Royaume</b>, puis la partie des <b>lois</b>.",
+            "Choisis une loi : ses effets, bons et mauvais, s'affichent à côté.",
+            "Propose-la, puis soutiens ton choix pendant le vote."]],
+          ['front', 'Ne fais qu\'une guerre à la fois', 'survivre', 0, 'Un royaume jeune ne tient pas deux fronts. Une paix avec un petit tribut coûte souvent moins cher qu\'une ville perdue.', [
+            "Ouvre l'écran <b>Royaume</b>, puis la <b>diplomatie</b>.",
+            "Choisis le royaume ennemi, puis propose la paix. Cela coûte 100 d'influence.",
+            "Si le bouton est grisé, pointe-le : le jeu dit pourquoi. Un ennemi qui gagne largement refuse de discuter."]],
           ['armee', 'Garde de l\'influence pour les armées', 'réagir vite', 2, 'Appeler des seigneurs et maintenir la cohésion coûte de l\'influence. Ne dépense jamais tout dans les votes.'],
           ['vaincre', 'Prends les châteaux qui touchent les tiens', 'un territoire facile à défendre', 1, 'Une ville isolée au milieu des ennemis change vite de mains. Avance de proche en proche.']
         ]),
@@ -177,15 +269,16 @@
         ])
       ],
       savoirs: [
+        su('Les mots du guide et ceux du jeu', 0, 'Les noms entre guillemets, comme « Quitter le royaume », viennent du jeu en français. Pour les autres menus et les phrases des personnages, le guide donne le sens : les mots peuvent être un peu différents sur ton écran.'),
         su('L\'influence en trois gestes', 2, 'Gagne des batailles, donne tes prisonniers à un château d\'un autre clan de ton royaume, et fais des quêtes. Donner aux places de ton propre clan ne rapporte rien.'),
         su('Quitter un royaume remet ton influence à zéro', 1, 'Dépense-la avant de partir. En revanche, un clan indépendant qui fonde son royaume garde la sienne.'),
         su('Ne fais pas exécuter de seigneur', 1, 'Son clan tombe à −100 de relation et déclenche une vengeance de famille. En plus, tu perds un vassal possible. Relâcher un seigneur t\'en fait un ami.'),
         su('Attention à la loi « Jugement par jury »', 1, 'Elle aide un peu la loyauté mais retire 1 d\'influence par jour à chaque clan. À éviter dans un jeune royaume.'),
-        su('La quête de la Bannière du Dragon', 1, 'En mode Histoire, l\'annoncer déclenche une conspiration qui finit par plusieurs guerres d\'un coup. Attends d\'avoir un royaume solide et plusieurs clans avec toi.'),
+        su('La quête de la Bannière du Dragon', 1, 'Tu peux fonder ton royaume sans l\'annoncer. En mode Histoire, l\'annoncer déclenche une conspiration qui finit par plusieurs guerres d\'un coup. Attends d\'avoir un royaume solide et plusieurs clans avec toi.'),
         su('Soutenir le vote d\'un clan crée des amis', 1, 'Dépenser de l\'influence dans le même sens qu\'un seigneur améliore votre relation. Un bon moyen de préparer de futurs vassaux.'),
         su('Nommer un compagnon seigneur', 1, 'Un roi peut le faire contre 20 000 deniers, 500 d\'influence et une ville ou un château. Tu gagnes un vassal qui t\'aime déjà.')
       ],
-      sources: [['Gamer of Passion, fonder un royaume', GOP + 'create-kingdom/'], ['Gamer of Passion, influence', GOP + 'influence/'], ['Gamer of Passion, relations', GOP + 'relations/'], ['Gamer of Passion, mariage et enfants', GOP + 'best-wife/'], ['Gamer Guides, influence', 'https://www.gamerguides.com/mount-and-blade-ii-bannerlord/guide/introduction/useful-gameplay-tips/how-to-gain-influence']] },
+      sources: [['Gamer of Passion, fonder un royaume', GOP + 'create-kingdom/'], ['BannerlordDB, création du royaume', 'https://bannerlorddb.com/fr/encyclopedia/concept/kingdom-creation'], ['Joueurs français, le rôle du gouverneur', 'https://steamcommunity.com/app/261550/discussions/9/3380536561725345877/'], ['BisectHosting, boutons Xbox', 'https://www.bisecthosting.com/blog/mount-blade-bannerlord-controls-pc-xbox-playstation-controller-keyboard-mouse'], ['Gamer of Passion, influence', GOP + 'influence/'], ['Gamer of Passion, relations', GOP + 'relations/'], ['Gamer of Passion, mariage et enfants', GOP + 'best-wife/'], ['Gamer Guides, influence', 'https://www.gamerguides.com/mount-and-blade-ii-bannerlord/guide/introduction/useful-gameplay-tips/how-to-gain-influence']] },
 
     { id: 'heros', nom: 'Mon héros', titre: 'Forger mon héros', teinte: 'ocre', image: 'heros', outil: 'apprentissage', texte: 'Quelles compétences monter, comment les monter vite, et où trouver le meilleur équipement.',
       plans: [
