@@ -36,6 +36,7 @@ input[type=text]{font:500 17px Outfit,system-ui,sans-serif;min-height:48px;borde
 .note{background:var(--cream);color:var(--navy);border-radius:14px;padding:12px 14px;margin:14px 0}
 .total{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--deep);padding:12px 16px;border-radius:20px;position:sticky;bottom:10px;margin-top:20px;box-shadow:0 6px 24px #0008}
 .total strong{font-size:40px;font-weight:900;line-height:1}
+#vid{display:block;width:100%;max-height:64vh;object-fit:contain;border-radius:16px;background:#000;margin:12px 0}
 #shot{display:block;width:100%;max-height:46vh;object-fit:contain;border-radius:16px;background:var(--deep);margin:12px 0}
 dialog{border:0;border-radius:24px 24px 0 0;margin:auto auto 0;width:100%;max-width:560px;background:var(--deep);color:var(--ink);padding:18px 16px 22px}
 dialog::backdrop{background:#0009}

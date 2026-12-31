@@ -19,15 +19,17 @@
   <div id="hist"></div>
   <button id="reset" class="link">Nouvelle partie</button>
   <div id="sure" class="note" hidden>Effacer tous les scores ? Les joueurs restent.<div class="row"><button id="yes">Effacer</button><button id="no">Annuler</button></div></div>
-  <p class="soft">Les photos sont lues dans ton téléphone et ne sont envoyées nulle part. Page non officielle, sans lien avec Gigamic.</p>
+  <p class="soft">Les photos sont lues dans ton téléphone et ne sont envoyées nulle part. Page non officielle, sans lien avec Gigamic. Version 3.</p>
 </section>
 <section id="count" hidden>
   <button id="back" class="link">Retour aux scores</button>
   <h2 id="name"></h2>
   <div id="pick">
     <p>Photographie la pyramide entière, lignes de 2, 3, 4 et 5 bien séparées, vue du dessus et sans reflet, avant d'enlever les lignes ratées.</p>
-    <div class="row"><label class="btn main">Prendre la photo<input class="file" type="file" id="cam" accept="image/*" capture="environment"></label><label class="btn">Galerie<input class="file" type="file" id="gal" accept="image/*"></label></div>
+    <div class="row"><button id="shoot" class="main">Prendre la photo</button><label class="btn">Galerie<input class="file" type="file" id="gal" accept="image/*"></label></div>
+    <label class="btn" id="secours" style="width:100%" hidden>Ouvrir l'appareil photo du téléphone<input class="file" type="file" id="cam" accept="image/*" capture="environment"></label>
   </div>
+  <div id="vue" hidden><video id="vid" playsinline muted autoplay></video><div class="row"><button id="clic" class="main">Déclencher</button><button id="fin" class="fix">Fermer</button></div></div>
   <div id="busy" hidden><div class="spin"></div><p style="text-align:center">Lecture des cartes…</p><button id="stop" style="width:100%">Arrêter</button></div>
   <img id="shot" alt="Photo de la pyramide" hidden>
   <div id="msg" class="note" role="status" hidden></div>

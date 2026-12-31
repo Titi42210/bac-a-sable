@@ -21,26 +21,28 @@ function tourne(im, deg) {
   }
   return { width: W, height: H, data: o };
 }
-function taches(im) {
+function taches(im, doux) {
   const { width: w, height: h, data: d } = im, L = new Float32Array(w * h), I = new Float64Array((w + 1) * (h + 1));
   for (let y = 0; y < h; y++) { let s = 0; for (let x = 0; x < w; x++) { const i = y * w + x, v = .3 * d[4 * i] + .59 * d[4 * i + 1] + .11 * d[4 * i + 2]; L[i] = v; s += v; I[(y + 1) * (w + 1) + x + 1] = I[y * (w + 1) + x + 1] + s; } }
+  // Carte délavée par un reflet : le grain du papier est lissé avant de chercher les chiffres.
+  if (doux) { const r = Math.max(1, Math.round(doux * .035)), K = Float32Array.from(L); for (let y = r; y < h - r; y++) for (let x = r; x < w - r; x++) { let s = 0; for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) s += K[(y + j) * w + x + i]; L[y * w + x] = s / (2 * r + 1) ** 2; } }
   const res = [], grand = Math.max(w, h);
   // Deux tailles de voisinage : photos prises de près et de loin.
-  for (const q of [grand / 30, grand / 16, grand / 9]) {
+  for (const [q, seuil] of doux ? [.5, .9].flatMap(r => [.9, .94, .96, .975, .99].map(s => [doux * r, s])) : [[grand / 30, .72], [grand / 16, .72], [grand / 9, .72]]) {
     const r = Math.round(q), N = new Uint8Array(w * h);
-    for (let y = 0; y < h; y++) { const a = Math.max(0, y - r), b = Math.min(h, y + r + 1); for (let x = 0; x < w; x++) { const c = Math.max(0, x - r), e = Math.min(w, x + r + 1), m = (I[b * (w + 1) + e] - I[a * (w + 1) + e] - I[b * (w + 1) + c] + I[a * (w + 1) + c]) / ((b - a) * (e - c)); N[y * w + x] = L[y * w + x] < m * .72 ? 1 : 0; } }
+    for (let y = 0; y < h; y++) { const a = Math.max(0, y - r), b = Math.min(h, y + r + 1); for (let x = 0; x < w; x++) { const c = Math.max(0, x - r), e = Math.min(w, x + r + 1), m = (I[b * (w + 1) + e] - I[a * (w + 1) + e] - I[b * (w + 1) + c] + I[a * (w + 1) + c]) / ((b - a) * (e - c)); N[y * w + x] = L[y * w + x] < m * seuil ? 1 : 0; } }
     const pile = new Int32Array(w * h);
     for (let k = 0; k < w * h; k++) if (N[k] === 1) {
       let n = 0, p = 0, x0 = w, x1 = 0, y0 = h, y1 = 0; pile[n++] = k; N[k] = 2;
       while (p < n) { const i = pile[p++], x = i % w, y = (i - x) / w; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
         if (x && N[i - 1] === 1) { N[i - 1] = 2; pile[n++] = i - 1; } if (x < w - 1 && N[i + 1] === 1) { N[i + 1] = 2; pile[n++] = i + 1; } if (y && N[i - w] === 1) { N[i - w] = 2; pile[n++] = i - w; } if (y < h - 1 && N[i + w] === 1) { N[i + w] = 2; pile[n++] = i + w; } }
       const W = x1 - x0 + 1, H = y1 - y0 + 1;
-      if (H < 14 || H < grand * .009 || H > grand * .16 || W > H * 2.3 || W < H * .2 || n < W * H * .2 || n > W * H * .97) continue;
+      if (H < 14 || (doux ? H < doux * .65 || H > doux * 1.4 : H < grand * .009 || H > grand * .16) || W > H * 2.3 || W < H * .2 || n < W * H * .2 || n > W * H * .97) continue;
       const M = new Uint8Array(W * H); for (let i = 0; i < n; i++) { const x = pile[i] % w, y = (pile[i] - x) / w; M[(y - y0) * W + x - x0] = 1; }
       // Un chiffre est posé sur du clair : on regarde juste autour.
       let clair = 0, tot = 0, som = 0; const e = Math.max(2, Math.round(H * .07));
       for (let i = 0; i < n; i++) som += L[pile[i]]; som /= n;
-      const vu = (x, y) => { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || x >= w || y >= h) { tot++; return; } const j = y * w + x, D = d; tot++; const mx = Math.max(D[4 * j], D[4 * j + 1], D[4 * j + 2]); if (L[j] > som * 1.6 && mx > 45) clair++; };
+      const vu = (x, y) => { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || x >= w || y >= h) { tot++; return; } const j = y * w + x, D = d; tot++; const mx = Math.max(D[4 * j], D[4 * j + 1], D[4 * j + 2]); if (L[j] > som * (doux ? 1.02 : 1.6) && mx > 45) clair++; };
       for (let i = 0; i <= 12; i++) { vu(x0 + W * i / 12, y0 - e); vu(x0 + W * i / 12, y1 + e); }
       const net = clair / tot; if (net < .62) continue;
       const lire = (a, b) => { const t = forme(M, W, H, a, b); return t && { x: x0 + t.x + t.w / 2, y: y0 + t.y + t.h / 2, w: t.w, h: t.h, p: reseau(t.v, R) }; };
@@ -89,7 +91,9 @@ function pyramide(G) {
   const cases = best.rows.map((l, r) => { const n = TAILLES[r], o = Array(n).fill(null); if (l.length === n) { l.forEach((q, i) => o[i] = q.q); trouve += n; return o; }
     for (const q of l) { const e = (q.u - cx) / p + (n - 1) / 2, i = Math.round(e); if (i >= 0 && i < n && (!o[i] || Math.abs(e - i) < o[i].e)) { if (!o[i]) trouve++; o[i] = Object.assign(q.q, { e: Math.abs(e - i) }); } } return o; });
   best.rows.forEach((l, r) => { if (l.length !== TAILLES[r]) return; const m = l.map((q, i) => q.u - i * p), c = med(m); l.forEach((q, i) => { if (q.q.c.length === 1 && Math.abs(m[i] - c) > .3 * h) q.q.decale = true; }); });
-  return { cases, trouve, a: best.a, pas: p, note: trouve - best.cout * .5 };
+  // Où devrait se trouver chaque carte manquante : utile quand un reflet l'a délavée.
+  const t = best.a * Math.PI / 180, manque = []; cases.forEach((l, r) => l.forEach((q, i) => { const z = best.rows[r]; if (q || !z.length) return; const u = cx + (i - (l.length - 1) / 2) * p, v = z.reduce((e, f) => e + f.v, 0) / z.length; manque.push({ r, i, h, x: u * Math.cos(t) - v * Math.sin(t), y: u * Math.sin(t) + v * Math.cos(t) }); }));
+  return { cases, manque, trouve, a: best.a, pas: p, note: trouve - best.cout * .5 };
 }
 const teinte = (r, g, b) => { const m = Math.max(r, g, b), n = Math.min(r, g, b), c = m - n; let h = 0; if (c) h = m === r ? ((g - b) / c + 6) % 6 : m === g ? (b - r) / c + 2 : (r - g) / c + 4; return [h * 60, m ? c / m : 0, m]; };
 const famille = (h, s, v) => s < .42 || v < .25 ? -1 : h >= 312 || h < 6 ? 1 : h < 37 ? 0 : h < 70 ? 2 : h < 160 ? 3 : h < 232 && v > .33 ? 4 : -1;
@@ -102,6 +106,7 @@ function couleur(im, G, a) {
   const lit = (u, v) => { const i = px(u, v); if (i === null) return -2; const [q, S, V] = teinte(d[i] / bl[0], d[i + 1] / bl[1], d[i + 2] / bl[2]); return famille(q, S, V); };
   const n = [0, 0, 0, 0, 0];
   for (let u = -1.42; u <= 1.42; u += .035) for (let v = -1.42; v <= 1.42; v += .035) { const m = Math.max(Math.abs(u), Math.abs(v)); if (m < .95) continue; const f = lit(u, v); if (f >= 0) n[f] += m < 1.3 ? 1 : .4; }
+  const q = Math.max(...n.slice(1)); if (q > .2 * n.reduce((p, q) => p + q, 0)) n[0] *= .3; // une table en bois ressemble à de l'orange
   const tot = n.reduce((p, q) => p + q, 0), p = n.map(q => (q + 8) / (tot + 40));
   return p;
 }
@@ -112,12 +117,18 @@ function analyse(im) {
   for (const r of [0, 90, 270, 180]) { const q = passe(tourne(im, r)); if (q.P && (!b || q.P.note > b.P.note)) b = q; if (b && b.P.trouve === 14 && b.P.note > 13 && b.T.reduce((s, t) => s + Math.max(...t.p), 0) / b.T.length > .9) break; }
   if (!b || b.P.trouve < 4) return { trouve: 0, rows: [] };
   if (Math.abs(b.P.a) >= 4) { const q = passe(tourne(b.im, -b.P.a)); if (q.P && q.P.note >= b.P.note) b = q; }
-  const vus = new Set(), rows = b.P.cases.map(l => l.map(G => {
+  for (const m of b.P.manque) {
+    const c = Math.round(m.h * 1.6), x0 = Math.max(0, Math.round(m.x) - c), y0 = Math.max(0, Math.round(m.y) - c), w = Math.min(b.im.width, Math.round(m.x) + c) - x0, h = Math.min(b.im.height, Math.round(m.y) + c) - y0; if (w < c || h < c) continue;
+    const o = new Uint8ClampedArray(w * h * 4); for (let y = 0; y < h; y++) o.set(b.im.data.subarray(((y0 + y) * b.im.width + x0) * 4, ((y0 + y) * b.im.width + x0 + w) * 4), y * w * 4);
+    const G = groupes(taches({ width: w, height: h, data: o }, m.h).filter(t => Math.max(...t.p) > .6)).map(g => ({ ...g, x: g.x + x0, y: g.y + y0, reflet: true, e: Math.hypot(g.x + x0 - m.x, g.y + y0 - m.y) })).sort((p, q) => q.c.length - p.c.length || p.e - q.e)[0];
+    if (G) { b.P.cases[m.r][m.i] = G; b.P.trouve++; }
+  }
+  const rows = b.P.cases.map(l => l.map(G => {
     if (!G) return null; const n = [];
     for (let k = 1; k <= 90; k++) { const t = String(k); if (t.length !== G.c.length) continue; let s = 0; for (let i = 0; i < t.length; i++) s += Math.log(G.c[i].p[+t[i]] + 1e-4); n.push([k, s]); }
     // Les chiffres proposent, la couleur du bord départage (elle correspond au numéro modulo 5).
     n.sort((a, c) => c[1] - a[1]); const p = couleur(b.im, G, b.P.a); const brut = n[0]; n.forEach(q => q[1] += Math.log(p[q[0] % 5])); n.sort((a, c) => c[1] - a[1]);
-    const c = p.indexOf(Math.max(...p)), sur = n[0][1] - n[1][1] > 2 && brut[0] === n[0][0] && c === n[0][0] % 5 && p[c] > .4  && !G.decale;
+    const c = p.indexOf(Math.max(...p)), sur = n[0][1] - n[1][1] > 2 && brut[0] === n[0][0] && c === n[0][0] % 5 && p[c] > .4  && !G.decale && !G.reflet;
     return { n: n[0][0], c: COL[n[0][0] % 5], s: ETOILES(n[0][0]), sure: sur };
   }));
   return { trouve: b.P.trouve, rows };

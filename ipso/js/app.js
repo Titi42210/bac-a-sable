@@ -57,29 +57,51 @@ function adopt(o){
     k.n=a.n;k.c=a.c;k.s=a.s;k.d=!a.sure}));
   return{h,found};
 }
-// La photo est réduite puis lue par js/ouvrier.js, à côté de l'affichage.
-async function pixels(f){
-  const u=URL.createObjectURL(f),im=new Image();
-  try{im.src=u;await im.decode();const s=Math.min(1,1800/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*s);c.height=Math.round(im.naturalHeight*s);
-    const g=c.getContext('2d',{willReadFrequently:true});g.imageSmoothingQuality='high';g.drawImage(im,0,0,c.width,c.height);return g.getImageData(0,0,c.width,c.height)}finally{URL.revokeObjectURL(u)}
+// Toute étape trop longue est abandonnée : l'appli ne reste jamais bloquée sur une photo.
+const limite=(p,ms)=>{let t;return Promise.race([p,new Promise((_,non)=>t=setTimeout(()=>non('trop long'),ms))]).finally(()=>clearTimeout(t))};
+const image=f=>new Promise((ok,non)=>{const u=URL.createObjectURL(f),im=new Image();im.onload=()=>{ok(im);setTimeout(()=>URL.revokeObjectURL(u),2000)};im.onerror=e=>{URL.revokeObjectURL(u);non(e)};im.src=u});
+// Réduit la photo (fichier ou vue de la caméra) à 1800 points : assez pour lire, léger pour la mémoire.
+async function reduire(src){
+  const im=src instanceof Blob?await(self.createImageBitmap?createImageBitmap(src).catch(()=>image(src)):image(src)):src;
+  const w=im.videoWidth||im.naturalWidth||im.width,h=im.videoHeight||im.naturalHeight||im.height,s=Math.min(1,1800/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.round(w*s);c.height=Math.round(h*s);
+  const g=c.getContext('2d',{willReadFrequently:true});g.imageSmoothingQuality='high';g.drawImage(im,0,0,c.width,c.height);if(im.close)im.close();return c;
 }
-const lire=im=>new Promise((ok,non)=>{ouvrier=ouvrier||new Worker('js/ouvrier.js');ouvrier.onmessage=e=>ok(e.data);ouvrier.onerror=e=>{ouvrier.terminate();ouvrier=null;non(e)};ouvrier.postMessage({width:im.width,height:im.height,data:im.data},[im.data.buffer])});
-async function photo(e){
-  const f=e.target.files[0];e.target.value='';if(!f||!S.open)return;
-  const slot=S.open,my=++tour;showPhoto(f);say('');busy(true);
+// Un ouvrier neuf par photo, fermé aussitôt après : js/ouvrier.js lit les cartes à côté de l'affichage.
+const fermeOuvrier=()=>{if(ouvrier){ouvrier.terminate();ouvrier=null}};
+const lire=im=>new Promise((ok,non)=>{fermeOuvrier();ouvrier=new Worker('js/ouvrier.js');ouvrier.onmessage=e=>ok(e.data);ouvrier.onerror=non;ouvrier.postMessage({width:im.width,height:im.height,data:im.data},[im.data.buffer])});
+async function photo(src){
+  if(!src||!S.open)return;
+  const slot=S.open,my=++tour;showPhoto(null);say('');busy(true);
   try{
-    const o=await lire(await pixels(f));if(tour!==my||S.open!==slot)return;
+    const c=await limite(reduire(src),15000),im=c.getContext('2d').getImageData(0,0,c.width,c.height),vue=await limite(new Promise(ok=>c.toBlob(ok,'image/jpeg',.85)),8000);c.width=c.height=0;
+    if(tour!==my||S.open!==slot)return;if(vue)showPhoto(vue);
+    const o=await limite(lire(im),40000);if(tour!==my||S.open!==slot)return;
     const{h,found}=adopt(o);
     if(!found){say("Je n'ai pas trouvé de pyramide sur cette photo. Reprends-la vue du dessus, avec plus de lumière, ou touche les cases pour saisir les cartes.");return}
     h.star=slot.hand.star;slot.hand=h;hand();
     const q=document.querySelectorAll('.doubt').length;
     say((found<14?pl(found,'carte')+' sur 14 lues. Touche les cases « + » pour compléter. ':'')+(q?'Vérifie '+(q>1?'les '+q+' cartes marquées':'la carte marquée')+' « ? », touche pour corriger. ':'')+'Compare avec la photo avant de valider, et coche la carte Étoile si elle est gardée.');
-  }catch{if(tour===my)say("La photo n'a pas pu être lue. Réessaie, ou touche les cases pour saisir les cartes.")}
-  finally{if(tour===my)busy(false)}
+  }catch(x){if(tour===my)say("La photo n'a pas pu être lue ("+(x==='trop long'?'trop long':'erreur')+"). Réessaie, ou touche les cases pour saisir les cartes.")}
+  finally{if(tour===my){fermeOuvrier();busy(false)}}
+}
+// La caméra s'ouvre dans la page : le téléphone n'a pas à quitter l'appli, donc ne risque pas de la fermer.
+let flux=null,appel=0;
+const eteint=()=>{appel++;if(flux)flux.getTracks().forEach(t=>t.stop());flux=null;$('vid').srcObject=null;$('vue').hidden=true;if(!occupe())$('pick').hidden=false};
+async function camera(){
+  const my=++appel;say('');showPhoto(null);
+  try{
+    const f=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:2560},height:{ideal:1920}}});
+    if(my!==appel||!S.open){f.getTracks().forEach(t=>t.stop());return}
+    flux=f;$('vid').srcObject=f;$('pick').hidden=true;$('vue').hidden=false;$('vue').scrollIntoView({block:'center'});$('vid').play().catch(()=>{});
+  }catch{if(my===appel){$('secours').hidden=false;say("La caméra n'a pas pu s'ouvrir ici. Autorise-la pour ce site, ou utilise le bouton « Ouvrir l'appareil photo du téléphone ».")}}
+}
+async function clic(){
+  const v=$('vid');if(!v.videoWidth)return;
+  const c=await reduire(v);eteint();const b=await new Promise(ok=>c.toBlob(ok,'image/jpeg',.95));if(b)photo(b);
 }
 const occupe=()=>!$('busy').hidden;
 const busy=b=>{$('busy').hidden=!b;$('pick').hidden=b;$('pyr').inert=b;if(b)$('save').disabled=true;else if(S.open)hand()};
-const arret=()=>{tour++;if(ouvrier&&occupe()){ouvrier.terminate();ouvrier=null}busy(false)};
+const arret=()=>{tour++;fermeOuvrier();busy(false);eteint()};
 const quit=()=>{arret();S.open=null;keep();showPhoto(null);home()};
 
 let typed='';
@@ -103,7 +125,11 @@ $('star').onchange=e=>{S.open.hand.star=e.target.checked;hand();if(occupe())$('s
 $('save').onclick=()=>{const p=S.players[S.open.i],h=S.open.hand;while(p.scores.length<S.round)p.scores.push(null);p.scores[S.round-1]={hand:h};h.rows.flat().forEach(k=>k.d=false);fill(p);quit();scrollTo(0,0)};
 const fill=p=>p.scores.forEach(d=>{if(d){const r=scoreHand(d.hand,S.parity);d.pts=r.pts;d.st=r.st}});
 $('back').onclick=quit;$('stop').onclick=arret;
-$('cam').onchange=$('gal').onchange=photo;
+const ATT=KEY+'-attente',note=v=>{try{v?sessionStorage.setItem(ATT,'1'):sessionStorage.removeItem(ATT)}catch{}};
+$('cam').onclick=$('gal').onclick=()=>note(true);
+$('cam').onchange=$('gal').onchange=e=>{note(false);const f=e.target.files[0];e.target.value='';photo(f)};
+$('shoot').onclick=camera;$('clic').onclick=clic;$('fin').onclick=eteint;
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&flux)eteint()});
 $('add').onsubmit=e=>{e.preventDefault();const n=$('who').value.trim();if(!n)return;S.players.push({name:n,scores:[]});$('who').value='';keep();home()};
 $('players').onclick=e=>{const d=e.target.dataset;if(d.go)openHand(+d.go);if(d.del){S.players.splice(+d.del,1);keep();home()}};
 $('parity').onchange=e=>{S.parity=e.target.checked;S.players.forEach(fill);keep();home()};
@@ -111,5 +137,6 @@ $('next').onclick=()=>{S.round++;keep();home();scrollTo(0,0)};
 $('reset').onclick=()=>$('sure').hidden=false;$('no').onclick=()=>$('sure').hidden=true;
 $('yes').onclick=()=>{S.players.forEach(p=>p.scores=[]);S.round=1;S.open=null;keep();home();scrollTo(0,0)};
 if(S.open&&S.players[S.open.i])openHand(S.open.i);else home();
+try{if(sessionStorage.getItem(ATT)&&S.open)say("Le téléphone a rechargé l'appli pendant la photo, qui n'a pas été reçue. Tes scores sont gardés : reprends la photo avec « Prendre la photo ».")}catch{}note(false);
 if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
