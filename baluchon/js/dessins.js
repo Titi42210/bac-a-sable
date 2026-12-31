@@ -50,10 +50,38 @@ ${f.map(([x, y], i) => `<rect class="${i < eteintes ? 'eteinte' : 'allumee'}" x=
     jeu: '<rect class="a" x="6" y="6" width="26" height="26" rx="6"/><rect class="b" x="20" y="20" width="23" height="23" rx="6"/><path class="eclat" d="M13 13h.1m6 6h.1"/><path class="l" d="M27 27h.1m9 9h.1m-4.600-4.500h.1"/>',
     crayons: '<path class="b" d="M5 7h27v35H5z"/><path class="l" d="M11 15h14M11 22h9"/><path class="a" d="m21 41 2-9 15-17 7 6-15 17z"/>',
     casque: '<path class="l gros" d="M8 30v-6a16 16 0 0 1 32 0v6"/><rect class="a" x="4" y="25" width="11" height="17" rx="5"/><rect class="a" x="33" y="25" width="11" height="17" rx="5"/>',
+    tenue: '<path class="a" d="M15 5h5l4 5 4-5h5l-3 12 8 25H10l8-25z"/><path class="b" d="M17 16h14v5H17z"/>',
+    flacon: '<path class="a" d="M12 17h24v22a5 5 0 0 1-5 5H17a5 5 0 0 1-5-5z"/><path class="b" d="M18 5h12v11H18z"/><path class="etoile" d="M17 25h14v10H17z"/>',
+    tube: '<path class="a" d="M9 5h30l-5 30H14z"/><path class="b" d="M15 36h18v8H15z"/><path class="eclat" d="M19 14h10"/>',
+    rasoir: '<path class="b" d="M8 6h32v11H8z"/><path class="a" d="M20 18h8l2 23a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4z"/><path class="l" d="M13 11.500h22"/>',
+    carte: '<path class="a" d="M8 10h32a5 5 0 0 1 5 5v19a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5V15a5 5 0 0 1 5-5z"/><circle class="b" cx="15" cy="21" r="5"/><path class="eclat" d="M26 19h12M26 26h12M10 32h12"/>',
+    papier: '<path class="b" d="M9 4h22l9 9v31H9z"/><path class="a" d="M31 4l9 9h-9z"/><path class="l" d="M16 20h17M16 27h17M16 34h10"/>',
+    portefeuille: '<path class="a" d="M8 10h30a5 5 0 0 1 5 5v20a5 5 0 0 1-5 5H8a4 4 0 0 1-4-4V14a4 4 0 0 1 4-4z"/><path class="b" d="M29 20h16v10H29a5 5 0 0 1 0-10z"/><circle class="etoile" cx="32" cy="25" r="2"/>',
+    ecouteurs: '<path class="a" d="M10 9h28a7 7 0 0 1 7 7v16a7 7 0 0 1-7 7H10a7 7 0 0 1-7-7V16a7 7 0 0 1 7-7z"/><circle class="b" cx="16" cy="24" r="7"/><circle class="b" cx="32" cy="24" r="7"/>',
+    pharmacie: '<path class="a" d="M9 13h30a5 5 0 0 1 5 5v20a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V18a5 5 0 0 1 5-5z"/><path class="b" d="M16 5h16v8h-4V9h-8v4h-4z"/><path class="etoile" d="M21 19h6v6h6v6h-6v6h-6v-6h-6v-6h6z"/>',
+    cles: '<path class="a" fill-rule="evenodd" d="M15 6a11 11 0 1 0 0 22 11 11 0 0 0 0-22zm0 7a4 4 0 1 1 0 8 4 4 0 0 1 0-8z"/><path class="b" d="m21 27 5-5 18 18-4 4-5-4-3 3-4-4 2-3z"/>',
+    chargeur: '<path class="a" d="M10 20h28v15a8 8 0 0 1-8 8H18a8 8 0 0 1-8-8z"/><path class="b" d="M15 6h5v13h-5zM28 6h5v13h-5z"/><path class="etoile" d="m26 23-7 9h4l-1 7 7-10h-4z"/>',
+    sac: '<path class="a" d="M8 16h32l3 27H5z"/><path class="l gros" d="M16 21v-8a8 8 0 0 1 16 0v8"/>',
+    parasol: '<path class="l gros" d="M24 22v22"/><path class="a" d="M3 25C4 12 13 5 24 5s20 7 21 20z"/><path class="b" d="M17 25c0-10 3-16 7-20 4 4 7 10 7 20z"/>',
+    glaciere: '<path class="a" d="M6 18h36v21a5 5 0 0 1-5 5H11a5 5 0 0 1-5-5z"/><path class="b" d="M8 9h32a4 4 0 0 1 4 4v5H4v-5a4 4 0 0 1 4-4z"/><path class="eclat" d="M18 29h12"/>',
+    seau: '<path class="a" d="M8 17h32l-5 27H13z"/><path class="b" d="M6 12h36v7H6z"/><path class="l" d="M10 12C12 2 36 2 38 12"/>',
+    tente: '<path class="a" d="M24 7 46 42H2z"/><path class="b" d="M24 20 35 42H13z"/><path class="l" d="M24 20v22"/>',
+    casserole: '<path class="a" d="M4 19h30v16a7 7 0 0 1-7 7H11a7 7 0 0 1-7-7z"/><path class="b" d="M30 22h16v6H30zM2 14h34v6H2z"/>',
+    lanterne: '<path class="a" d="M14 5h20l3 8H11zM10 36h28v7H10z"/><path class="etoile" d="M14 14h20v21H14z"/><path class="b" d="M21 19h6v12h-6z"/>',
+    chaise: '<path class="a" d="M10 4h28v18H10z"/><path class="b" d="M8 25h32v7H8z"/><path class="l gros" d="M12 33v11M36 33v11"/>',
+    ski: '<path class="a" d="M10 8c0-5 8-5 8 0v35h-8z"/><path class="b" d="M27 8c0-5 8-5 8 0v35h-8z"/><path class="l" d="M9 26h10m7 0h10"/>',
+    tasse: '<path class="a" d="M7 14h27v19a9 9 0 0 1-9 9h-9a9 9 0 0 1-9-9z"/><path class="l gros" d="M35 19h4a5 5 0 0 1 0 13h-4"/><path class="eclat" d="M15 4v5m8-5v5"/>',
+    couche: '<path class="a" d="M4 12h40v9c-9 2-13 8-14 16H18C17 29 13 23 4 21z"/><path class="b" d="M4 12h40v6H4z"/>',
+    biberon: '<path class="b" d="M20 3h8l2 9H18z"/><path class="a" d="M14 13h20v6H14z"/><path class="etoile" d="M14 20h20v19a5 5 0 0 1-5 5H19a5 5 0 0 1-5-5z"/><path class="l" d="M15 28h7m-7 7h7"/>',
+    poussette: '<path class="a" d="M8 8c14 0 22 8 22 20H8z"/><path class="b" d="M8 28h30l-4 8H13z"/><path class="l gros" d="M37 28l6-14"/><circle class="b" cx="15" cy="41" r="4"/><circle class="b" cx="32" cy="41" r="4"/>',
+    lit: '<path class="a" d="M4 24h40v14H4z"/><path class="b" d="M7 14h15v11H7z"/><path class="l gros" d="M4 10v33M44 22v21"/>',
     autre: '<path class="a" d="M8 20h32v18a5 5 0 0 1-5 5H13a5 5 0 0 1-5-5z"/><path class="b" d="M5 13h38v9H5z"/><path class="l" d="M24 13v30M24 13c-9 0-11-9-5-9 4 0 5 5 5 9zm0 0c9 0 11-9 5-9-4 0-5 5-5 9z"/>',
   };
-  const objet = c => `<svg class="objet" viewBox="0 0 48 48" aria-hidden="true">${o[c] || o.autre}</svg>`;
+  // Objets sans dessin à eux : ils empruntent celui d'un proche.
+  const PROCHES = { deo: 'flacon', shampoing: 'flacon', solaire: 'flacon', apressoleil: 'flacon', moustique: 'flacon', bain: 'flacon', serum: 'flacon', produits: 'flacon', creme: 'tube', dentifrice: 'tube', levres: 'tube', traitement: 'pharmacie', identite: 'carte', cartes: 'carte', ceam: 'carte', voiture: 'papier', reservation: 'papier', itineraire: 'papier', forfaits: 'carte', chargeurs: 'chargeur', batterie: 'chargeur', adaptateur: 'chargeur', rallonge: 'chargeur', linge: 'sac', poubelle: 'sac', route: 'gourde', jeux: 'jeu', sable: 'seau', vaisselle: 'seau', froid: 'glaciere', pique: 'glaciere', sacrando: 'sac', casques: 'bonnet', chaines: 'ski', luge: 'ski', matelas: 'duvet', table: 'chaise', rechaud: 'casserole', popote: 'casserole', corde: 'autre', draps: 'duvet', serviettes: 'serviette', torchons: 'serviette', papier: 'papier', mouchoirs: 'papier', cafe: 'tasse', couches: 'couche', lingettes: 'papier', turbulette: 'tenue', ecoute: 'ecouteurs', lait: 'tasse', bavoirs: 'serviette' };
+  const forme = c => o[c] && !PROCHES[c] ? c : PROCHES[c] || 'autre';
+  const objet = c => `<img class="objet" src="objets/${forme(c)}.webp" width="96" height="96" alt="">`;
   const i = { retour: 'M15 5l-7 7 7 7', plus: 'M12 5v14M5 12h14', suite: 'M9 5l7 7-7 7', crayon: 'M4 20l1-5L16 4l4 4L9 19zM14 6l4 4', gens: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21c0-5 3-7 7-7s7 2 7 7M16 3.500a4 4 0 0 1 0 7M18 14.500c3 .8 4 3 4 6.500', croix: 'M6 6l12 12M18 6L6 18', coche: 'M5 12.500l5 5L19.500 7', moins: 'M5 12h14' };
   const icone = c => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${i[c]}"/></svg>`;
-  window.DESSINS = { valise, maison, objet, icone };
+  window.DESSINS = { valise, maison, objet, icone, forme, trace: c => o[c], formes: Object.keys(o) };
 })();

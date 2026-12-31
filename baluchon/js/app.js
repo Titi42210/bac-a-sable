@@ -19,6 +19,8 @@
     const l = gens().filter(p => s.q?.[p.id]).map(p => ({ id: p.id, nom: p.n, c: COULEURS[p.c] || 'bleu', t: p.t }));
     return [...l, { id: 'commun', nom: 'Pour tous', c: 'neutre', t: 'c' }, { id: 'maison', nom: 'La maison', c: 'neutre', t: 'm' }];
   }
+  // En 3D si le téléphone le permet, sinon en dessin.
+  const photo = (x, k) => window.SCENE ? `<img class="photo" src="${window.SCENE.photo({ t: x.t, c: x.c, part: k.part, plein: k.plein })}" alt="">` : dessinSac(x, k);
   const dessinSac = (x, k) => x.t === 'm' ? D.maison(k.part, k.plein) : D.valise(k.part, k.plein, x.t === 'e' || x.t === 'b');
   const reste = (x, k) => k.plein ? (x.t === 'm' ? 'Prête' : 'Bouclée') : k.f ? `${k.f} sur ${k.n}` : `${k.n} à ${x.t === 'm' ? 'faire' : 'prendre'}`;
 
@@ -29,9 +31,9 @@
   function ecranAccueil() {
     const auj = iso(new Date()), tous = sejours(), aVenir = tous.filter(s => s.d2 >= auj), passes = tous.filter(s => s.d2 < auj).reverse();
     const carte = s => { const l = sacs(s), k = l.map(x => compte(s, x.id)), f = k.filter(x => x.plein).length;
-      return `<li><a class="sejour" href="#/s/${s.id}"><span class="mini">${l.filter(x => x.t !== 'm').slice(0, 5).map(x => `<span class="c-${x.c}">${dessinSac(x, compte(s, x.id))}</span>`).join('')}</span><span class="texte"><strong>${h(s.n)}</strong><span>${dates(s)}</span><span>${f === l.length ? 'Tout est prêt' : `${f} prête${f > 1 ? 's' : ''} sur ${l.length}`}</span></span></a></li>`; };
+      return `<li><a class="sejour" href="#/s/${s.id}"><span class="mini">${l.filter(x => x.t !== 'm').slice(0, 5).map(x => `<span class="c-${x.c}">${photo(x, compte(s, x.id))}</span>`).join('')}</span><span class="texte"><strong>${h(s.n)}</strong><span>${dates(s)}</span><span>${f === l.length ? 'Tout est prêt' : `${f} prête${f > 1 ? 's' : ''} sur ${l.length}`}</span></span></a></li>`; };
     return `<header class="barre"><strong class="marque">Baluchon</strong><a class="rond" href="#/famille" aria-label="Famille et partage">${D.icone('gens')}</a></header>
-${aVenir.length ? `<h1>On part où ?</h1><ul class="sejours">${aVenir.map(carte).join('')}</ul>` : `<div class="depart"><span class="c-bleu">${D.valise(.55)}</span><h1>Aucun départ prévu</h1><p>Dis où vous allez et quand. Les valises se préparent toutes seules.</p></div>`}
+${aVenir.length ? `<h1>On part où ?</h1><ul class="sejours">${aVenir.map(carte).join('')}</ul>` : `<div class="depart"><span class="heros">${photo({ t: 'a', c: 'rouge' }, { part: .5 })}${photo({ t: 'e', c: 'jaune' }, { part: 1, plein: true })}</span><h1>Aucun départ prévu</h1><p>Dis où vous allez et quand. Les valises se préparent toutes seules.</p></div>`}
 <a class="bouton" href="${gens().length ? '#/nouveau' : '#/famille'}">${gens().length ? 'Préparer un séjour' : 'Dire qui part'}</a>
 ${passes.length ? `<h2>Déjà partis</h2><ul class="sejours passes">${passes.map(carte).join('')}</ul>` : ''}`;
   }
@@ -39,7 +41,7 @@ ${passes.length ? `<h2>Déjà partis</h2><ul class="sejours passes">${passes.map
     const n = L.nuits(s), l = sacs(s);
     return `${barre('#/', L.noms[s.m] || '', `<a class="rond" href="#/s/${s.id}/modifier" aria-label="Modifier le séjour">${D.icone('crayon')}</a>`)}
 <h1>${h(s.n)}</h1><p class="sous">${dates(s)}, ${n} nuit${n > 1 ? 's' : ''}</p>
-<ul class="quai">${l.map(x => { const k = compte(s, x.id); return `<li><a class="c-${x.c}${k.plein ? ' fini' : ''}" href="#/s/${s.id}/${x.id}">${dessinSac(x, k)}<strong>${h(x.nom)}</strong><span>${reste(x, k)}</span></a></li>`; }).join('')}</ul>`;
+<ul class="quai${window.SCENE ? ' relief' : ''}">${l.map(x => { const k = compte(s, x.id); return `<li><a class="c-${x.c}${k.plein ? ' fini' : ''}" data-sac="${x.id}" href="#/s/${s.id}/${x.id}">${window.SCENE ? '<span class="vol"></span>' : dessinSac(x, k)}<strong>${h(x.nom)}</strong><span>${reste(x, k)}</span></a></li>`; }).join('')}</ul>`;
   }
   function ecranSac(s, x) {
     const l = objets(s, x.id), k = compte(s, x.id), rayons = [...new Set(l.map(o => o.k))], enfant = x.t === 'e' && !simple && !modif;
@@ -47,9 +49,9 @@ ${passes.length ? `<h2>Déjà partis</h2><ul class="sejours passes">${passes.map
     const ligne = o => modif
       ? `<li class="ligne modif"><span class="t">${h(o.t)}</span><span class="pas"><button data-act="moins" data-id="${h(o.id)}" aria-label="Un de moins : ${h(o.t)}"${(o.q || 1) < 2 ? ' disabled' : ''}>${D.icone('moins')}</button><b>${o.q || 1}</b><button data-act="plus" data-id="${h(o.id)}" aria-label="Un de plus : ${h(o.t)}">${D.icone('plus')}</button></span><button class="oter" data-act="oter" data-id="${h(o.id)}" aria-label="Enlever ${h(o.t)}">${D.icone('croix')}</button></li>`
       : enfant ? `<li><button class="tuile" data-act="cocher" data-id="${h(o.id)}" aria-pressed="${!!o.v}">${D.objet(o.id)}<span>${h(o.t)}</span>${q(o)}<i>${D.icone('coche')}</i></button></li>`
-        : `<li><button class="ligne" data-act="cocher" data-id="${h(o.id)}" aria-pressed="${!!o.v}"><i>${D.icone('coche')}</i><span class="t">${h(o.t)}</span>${q(o)}</button></li>`;
-    return `<div class="c-${x.c}">${barre('#/s/' + s.id, h(s.n), `<button class="mot" data-act="modif" aria-pressed="${modif}">${modif ? 'Terminé' : 'Modifier'}</button>`)}
-<div class="tete">${dessinSac(x, k)}<div><h1>${h(x.nom)}</h1><p class="sous">${k.plein ? (x.t === 'm' ? 'Vous pouvez partir.' : 'Rien d’oublié, on peut la fermer.') : `${k.f} sur ${k.n}`}</p>${x.t === 'e' && !modif ? `<button class="mot" data-act="simple">${simple ? 'Voir les dessins' : 'Voir la liste'}</button>` : ''}</div></div>
+        : `<li><button class="ligne" data-act="cocher" data-id="${h(o.id)}" aria-pressed="${!!o.v}">${x.t === 'm' ? '' : D.objet(o.id)}<span class="t">${h(o.t)}</span>${q(o)}<i>${D.icone('coche')}</i></button></li>`;
+    return `<div class="c-${x.c}">${barre('#/s/' + s.id, '', `<button class="mot pastille-mot" data-act="modif" aria-pressed="${modif}">${modif ? 'Terminé' : 'Modifier'}</button>`)}
+<div class="tete${window.SCENE ? ' relief' : ''}">${window.SCENE ? '' : dessinSac(x, k)}<div><h1>${h(x.nom)}</h1><p class="sous">${k.plein ? (x.t === 'm' ? 'Vous pouvez partir' : 'Bouclée !') : `${k.f} sur ${k.n}`}</p>${x.t === 'e' && !modif ? `<button class="mot" data-act="simple">${simple ? 'Voir les dessins' : 'Voir la liste'}</button>` : ''}</div></div>
 ${rayons.map(r => `<h2>${h(r)}</h2><ul class="${enfant ? 'tuiles' : 'lignes'}">${l.filter(o => o.k === r).map(ligne).join('')}</ul>`).join('')}
 <form data-form="ajout" class="ajout"><label class="cache" for="ajout">Ajouter</label><input id="ajout" name="t" maxlength="80" autocomplete="off" enterkeyhint="done" placeholder="${x.t === 'm' ? 'Ajouter une chose à faire' : 'Ajouter un objet'}"><button class="rond plein" aria-label="Ajouter">${D.icone('plus')}</button></form></div>`;
   }
@@ -68,24 +70,30 @@ ${s ? '<p class="note">Si les dates changent, les quantités sont recalculées. 
     const l = gens(), libre = COULEURS.findIndex((_, i) => !l.some(p => p.c === i));
     const etat = { ok: 'Partagée. Ce que l’un coche apparaît chez l’autre.', attente: 'Connexion en cours.', horsligne: 'Hors ligne. Tout sera partagé au retour du réseau.', refus: 'La base refuse l’accès. Le partage est arrêté.', seul: 'Pas encore partagée : les listes restent sur ce téléphone.' }[M.statut];
     return `${barre('#/', '')}<h1>Qui part avec vous ?</h1>
-<ul class="gens">${l.map(p => `<li class="c-${COULEURS[p.c]}"><button class="couleur" data-act="couleur" data-id="${p.id}" aria-label="Changer la couleur de ${h(p.n)}">${D.valise(1, false, p.t !== 'a')}</button><span class="t"><strong>${h(p.n)}</strong><span>${TYPES[p.t]}</span></span><button class="oter" data-act="partir" data-id="${p.id}" aria-label="Enlever ${h(p.n)}">${D.icone('croix')}</button></li>`).join('')}</ul>
+<ul class="gens">${l.map(p => `<li class="c-${COULEURS[p.c]}"><button class="couleur" data-act="couleur" data-id="${p.id}" aria-label="Changer la couleur de ${h(p.n)}">${photo({ t: p.t, c: COULEURS[p.c] }, { part: 1 })}</button><span class="t"><strong>${h(p.n)}</strong><span>${TYPES[p.t]}</span></span><button class="oter" data-act="partir" data-id="${p.id}" aria-label="Enlever ${h(p.n)}">${D.icone('croix')}</button></li>`).join('')}</ul>
 <form data-form="personne" class="carte c-${COULEURS[Math.max(0, libre)]}"><label class="champ">Prénom<input name="n" required maxlength="24" autocomplete="off"></label><div class="choixs">${Object.entries(TYPES).map(([k, t]) => `<label class="choix"><input type="radio" name="t" value="${k}"${k === 'a' ? ' checked' : ''}><span>${t}</span></label>`).join('')}</div><button class="bouton second">Ajouter</button></form>
 ${l.length ? '<p class="note">Touche une valise pour changer sa couleur.</p><a class="bouton" href="#/nouveau">Préparer un séjour</a>' : ''}
 <h2>Partage à deux</h2><p>${etat}</p>${M.foyer ? '<button class="bouton second" data-act="inviter">Envoyer le lien de partage</button>' : `<p class="note">Sur un téléphone où Popote est installée, le partage se fait tout seul. Sinon, colle ici le lien d’invitation de Popote ou de Baluchon.</p><form data-form="rejoindre" class="ajout"><label class="cache" for="lien">Lien d’invitation</label><input id="lien" name="l" placeholder="Lien d’invitation" autocomplete="off"><button class="rond plein" aria-label="Rejoindre">${D.icone('suite')}</button></form>`}
 <p class="erreur" role="alert">${h(erreur)}</p><p class="note">Version ${VERSION}</p>`;
   }
-  const ecranInvitation = () => `<div class="depart"><span class="c-bleu">${D.valise(1, true)}</span><h1>Préparer les valises à deux</h1><p>Ce lien relie ce téléphone à vos listes de départ. Garde-le pour vous.</p><p class="erreur" role="alert">${h(erreur)}</p></div><button class="bouton" data-act="accepter">Rejoindre</button>`;
+  const ecranInvitation = () => `<div class="depart"><span class="heros">${photo({ t: 'a', c: 'bleu' }, { part: 1, plein: true })}${photo({ t: 'a', c: 'rose' }, { part: 1, plein: true })}</span><h1>Préparer les valises à deux</h1><p>Ce lien relie ce téléphone à vos listes de départ. Garde-le pour vous.</p><p class="erreur" role="alert">${h(erreur)}</p></div><button class="bouton" data-act="accepter">Rejoindre</button>`;
 
   // ----- Affichage -----
   const route = () => { const [, a, b, c] = location.hash.split('/'); return { a, s: a === 's' ? sejours().find(x => x.id === b) : null, sac: c }; };
   let avant = '';
+  function relief() {
+    const S = window.SCENE; if (!S) return; const r = route(), q = $('.quai.relief'), t = $('.tete.relief');
+    if (q) S.quai(q, r.s.id, sacs(r.s).map(x => ({ ...x, ...compte(r.s, x.id) })));
+    else if (t) { const x = sacs(r.s).find(y => y.id === r.sac), k = compte(r.s, x.id); S.interieur(t, r.s.id + '/' + x.id, { ...x, part: k.part, plein: k.plein, total: k.n, ids: objets(r.s, x.id).filter(o => o.v).map(o => o.id) }); }
+    else S.quitter();
+  }
   function afficher() {
     const r = route(), vue = $('#vue'), f = document.activeElement, saisie = f && f.matches?.('#vue input') ? { id: f.id, v: f.value, a: f.selectionStart } : null;
     const x = r.s && r.sac && sacs(r.s).find(y => y.id === r.sac);
     const change = location.hash !== avant; if (change) { modif = false; erreur = ''; avant = location.hash; }
     vue.innerHTML = invitation ? ecranInvitation() : r.a === 'famille' ? ecranFamille() : r.a === 'nouveau' && gens().length ? ecranForm() : r.s && r.sac === 'modifier' ? ecranForm(r.s) : x ? ecranSac(r.s, x) : r.s ? ecranSejour(r.s) : ecranAccueil();
     if (change) scrollTo(0, 0); else if (saisie?.id) { const i = document.getElementById(saisie.id); if (i) { i.value = saisie.v; i.focus({ preventScroll: true }); i.setSelectionRange(saisie.a, saisie.a); } }
-    const e = $('#etat'); e.textContent = { horsligne: 'Hors ligne, tout sera partagé plus tard.', refus: 'Partage arrêté : la base refuse l’accès.' }[M.statut] || ''; e.hidden = !e.textContent;
+    const e = $('#etat'); e.textContent = { horsligne: 'Hors ligne, tout sera partagé plus tard.', refus: 'Partage arrêté : la base refuse l’accès.' }[M.statut] || ''; e.hidden = !e.textContent; relief();
   }
   // Un formulaire en cours de saisie n'est jamais redessiné par une nouvelle venue de l'autre téléphone.
   const enSaisie = () => { const r = route(); return !!(r.a === 'nouveau' || r.sac === 'modifier' || (r.a === 'famille' && [...document.querySelectorAll('#vue input:not([type=radio])')].some(i => i.value))); };
@@ -100,7 +108,7 @@ ${l.length ? '<p class="note">Touche une valise pour changer sa couleur.</p><a c
   // ----- Actions -----
   const ici = () => { const r = route(); return { ...r, chemin: id => `sej/${r.s.id}/obj/${r.sac}/${id}`, o: id => r.s.obj?.[r.sac]?.[id] }; };
   const actions = {
-    cocher(id) { const i = ici(), o = i.o(id); if (!o) return; M.modifier({ [i.chemin(id) + '/v']: o.v ? null : true }); if (!o.v && compte(route().s, i.sac).plein) { document.querySelector('.tete')?.classList.add('bravo'); scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); navigator.vibrate?.(60); } },
+    cocher(id) { const i = ici(), o = i.o(id); if (!o) return; M.modifier({ [i.chemin(id) + '/v']: o.v ? null : true }); if (!o.v && compte(route().s, i.sac).plein) { navigator.vibrate?.([30, 60, 50]); } else navigator.vibrate?.(12); document.querySelector(`[data-act=cocher][data-id="${CSS.escape(id)}"]`)?.classList.add(o.v ? 'sort' : 'entre'); },
     modif() { modif = !modif; afficher(); }, simple() { simple = !simple; afficher(); },
     plus(id) { const i = ici(); M.modifier({ [i.chemin(id) + '/q']: Math.min(99, (i.o(id).q || 1) + 1) }); },
     moins(id) { const i = ici(); M.modifier({ [i.chemin(id) + '/q']: Math.max(1, (i.o(id).q || 1) - 1) }); },
@@ -112,6 +120,12 @@ ${l.length ? '<p class="note">Touche une valise pour changer sa couleur.</p><a c
     async accepter() { await connecter(invitation); if (!invitation) history.replaceState(null, '', '#/'); afficher(); },
   };
   document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) actions[b.dataset.act](b.dataset.id); });
+  // La valise touchée saute avant de s'ouvrir.
+  document.addEventListener('click', e => {
+    const a = e.target.closest('[data-sac]'); if (!a || !window.SCENE || e.ctrlKey || e.metaKey) return; const ms = window.SCENE.touche(a.dataset.sac); if (!ms) return;
+    e.preventDefault(); const ici = location.hash; setTimeout(() => { if (location.hash === ici) location.hash = a.getAttribute('href'); }, ms);
+  });
+  addEventListener('resize', () => relief());
   document.addEventListener('submit', async e => {
     const f = e.target, quoi = f.dataset.form; if (!quoi) return; e.preventDefault(); const v = new FormData(f), t = k => String(v.get(k) || '').trim();
     if (quoi === 'ajout') {
@@ -151,6 +165,7 @@ ${l.length ? '<p class="note">Touche une valise pour changer sa couleur.</p><a c
   addEventListener('hashchange', () => { lireInvitation(); afficher(); });
   M.abonner(() => { if (!enSaisie()) afficher(); });
   addEventListener('online', suivrePopote); document.addEventListener('visibilitychange', () => { if (!document.hidden) suivrePopote(); });
+  addEventListener('scene', () => { if (!enSaisie()) afficher(); });
   lireInvitation(); afficher(); if (M.foyer) M.ouvrir(); else suivrePopote();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
