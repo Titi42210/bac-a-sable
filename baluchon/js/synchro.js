@@ -61,7 +61,7 @@
     let ajouts = null;
     if (la) {
       // Ce qui a été préparé ici avant la connexion est ajouté, jamais effacé.
-      ajouts = {}; for (const g of ['pers', 'sej']) for (const id in etat[g] || {}) if (!la[g]?.[id]) ajouts[`${g}/${id}`] = etat[g][id];
+      ajouts = {}; for (const g of ['pers', 'sej', 'listes']) for (const id in etat[g] || {}) if (!la[g]?.[id]) ajouts[`${g}/${id}`] = etat[g][id];
       etat = la;
     } else { const p = await fetch(url(f), { method: 'PUT', body: JSON.stringify({ ...etat, cree: Date.now() }) }); if (!p.ok) throw new Error('refus'); }
     foyer = f; file = []; ecrire(CLE_FILE, file); ecrire(CLE_FOYER, f); ecrire(CLE, etat); essai = 0; ouvrir(); prevenir('donnees'); if (ajouts && Object.keys(ajouts).length) modifier(ajouts);

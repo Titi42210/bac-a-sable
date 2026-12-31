@@ -133,7 +133,7 @@ class Maison {
 
 // ----- Les objets : les dessins de js/dessins.js, gonflés en volume -----
 const PALETTE = [['#E8503A', '#FFC9A8'], ['#2C6FDB', '#BFD9FF'], ['#F5B21B', '#FFF0B8'], ['#1B9E77', '#BDEBD2'], ['#E95D96', '#FFD0E0'], ['#0FA3AD', '#BDEEF0'], ['#F2822B', '#FFE0B5'], ['#5568C8', '#D3DAFF']];
-const TEINTES = { culotte: 1, chaussettes: 0, tshirt: 2, short: 5, pantalon: 7, pull: 0, pyjama: 7, chaussures: 0, manteau: 3, impermeable: 2, maillot: 4, serviette: 5, tongs: 6, casquette: 1, lunettes: 0, rando: 6, gourde: 5, duvet: 3, lampe: 2, combi: 0, gants: 1, bonnet: 0, masque: 6, bottes: 7, thermique: 7, skichaussettes: 5, dents: 5, cheveux: 4, livre: 1, jeu: 0, crayons: 2, casque: 7, tenue: 4, flacon: 5, tube: 4, rasoir: 1, carte: 1, papier: 5, portefeuille: 6, ecouteurs: 7, pharmacie: 0, cles: 2, chargeur: 3, sac: 6, parasol: 0, glaciere: 1, seau: 2, tente: 6, casserole: 7, lanterne: 0, chaise: 3, ski: 0, tasse: 0, couche: 5, biberon: 4, poussette: 7, lit: 1, autre: 4 };
+const TEINTES = { culotte: 1, chaussettes: 0, tshirt: 2, short: 5, pantalon: 7, pull: 0, pyjama: 7, chaussures: 0, manteau: 3, impermeable: 2, maillot: 4, serviette: 5, tongs: 6, casquette: 1, lunettes: 0, rando: 6, gourde: 5, duvet: 3, lampe: 2, combi: 0, gants: 1, bonnet: 0, masque: 6, bottes: 7, thermique: 7, skichaussettes: 5, dents: 5, cheveux: 4, livre: 1, jeu: 0, crayons: 2, casque: 7, tenue: 4, flacon: 5, tube: 4, rasoir: 1, carte: 1, papier: 5, portefeuille: 6, ecouteurs: 7, pharmacie: 0, cles: 2, chargeur: 3, sac: 6, parasol: 0, glaciere: 1, seau: 2, tente: 6, casserole: 7, lanterne: 0, chaise: 3, ski: 0, tasse: 0, couche: 5, biberon: 4, poussette: 7, lit: 1, autre: 4, velo: 0, tuba: 5, photo: 7, ballon: 0, parapluie: 4, ordinateur: 7, tablette: 1, poisson: 5, os: 2, ceinture: 6, montre: 1, chaussons: 4, sacados: 3, chemise: 1, argent: 3, gamelle: 0, voiture: 0, plaid: 0, outil: 7 };
 const mats = new Map(), pate = c => mats.get(c) || mats.set(c, mat(c, { roughness: .46, clearcoat: .35, clearcoatRoughness: .4 })).get(c);
 const moules = new Map(), svg = new SVGLoader();
 function objet(code) {
@@ -215,7 +215,7 @@ class Interieur {
     const pris = new Set([...this.mille.values()].filter(o => !o.part).map(o => o.i));
     for (const [id, o] of this.mille) if (!ids.includes(id) && !o.part) { o.part = true; o.corps.saute(6.5); o.corps.taille.but = 0; pris.delete(o.i); }
     for (const id of ids) { const vieux = this.mille.get(id); if (vieux && !vieux.part) continue; if (vieux) this.dedans.remove(vieux.g); let i = 0; while (pris.has(i)) i++; pris.add(i);
-      const g = new T.Group(), q = objet(id), p = place(i, this.n); q.rotation.x = -Math.PI / 2; g.add(q); g.rotation.y = p.r; g.position.set(p.x, p.y, p.z); const c = new Corps(g, .45); c.sol = p.y; c.taille.x = c.taille.but = .92; const o = { g, corps: c, i, p };
+      const g = new T.Group(), q = objet(this.x.codes?.[id] || id), p = place(i, this.n); q.rotation.x = -Math.PI / 2; g.add(q); g.rotation.y = p.r; g.position.set(p.x, p.y, p.z); const c = new Corps(g, .45); c.sol = p.y; c.taille.x = c.taille.but = .92; const o = { g, corps: c, i, p };
       if (!direct) { c.tombe(3.1); o.vrille = new Ressort(1, 60, 9); o.vrille.but = 0; c.taille.x = .35; c.choc = f => { if (f > 2) { this.corps.ecrase.v += f * .16; for (const a of this.mille.values()) if (a !== o && !a.part && a.corps.y <= a.corps.sol + .01 && a.p.y >= p.y - .02 && Math.hypot(a.p.x - p.x, a.p.z - p.z) < .95) a.corps.saute(f * .2); } }; } else c.net(); this.mille.set(id, o); this.dedans.add(g); }
     if (plein !== this.plein) {
       const premier = this.plein === undefined; this.plein = plein; clearTimeout(this.minuteur);
@@ -242,7 +242,7 @@ function cadrerSac(maison) {
 function interieur(h, id, x) {
   const b = h.getBoundingClientRect(); if (!b.width) return; const neuf = type !== 'sac' || cle !== id; installer(h, neuf, Math.round(b.width), Math.round(b.height)); type = 'sac'; cle = id; cadrerSac(x.t === 'm');
   if (neuf) { vider(); sac = new Interieur(x); acteurs.set('sac', sac); decor.add(sac.g); const sol = new T.Mesh(new T.PlaneGeometry(30, 30).rotateX(-Math.PI / 2), ombre(.26)); sol.position.y = -.47; sol.receiveShadow = true; decor.add(sol); }
-  sac.n = x.total; sac.regler(x.ids, x.plein, x.part, neuf || calme()); vus.set(id, { part: x.part, plein: x.plein }); if (calme()) { sac.modele.net?.(); sac.corps.net(); } attendre();
+  sac.n = x.total; sac.x.codes = x.codes; sac.regler(x.ids, x.plein, x.part, neuf || calme()); vus.set(id, { part: x.part, plein: x.plein }); if (calme()) { sac.modele.net?.(); sac.corps.net(); } attendre();
 }
 
 // Une photo de valise, pour les petites vignettes.
