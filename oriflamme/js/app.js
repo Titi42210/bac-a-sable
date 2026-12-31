@@ -15,7 +15,7 @@
   const DEPART = () => ({ version: 'recente', lieu: 'ville', loyaute: 45, securite: 30, culture: 'autre', gouverneur: 'aucun', leviers: {} });
   let E = { faits: {}, plans: {}, onglets: {}, dernier: '', outils: {}, calcul: DEPART() };
   try { const s = JSON.parse(localStorage.getItem(CLE)); if (s) E = { ...E, ...s, calcul: { ...DEPART(), ...s.calcul } }; } catch { /* première visite ou stockage bloqué */ }
-  const VERSION = 5; // le même numéro que CACHE dans sw.js
+  const VERSION = 6; // le même numéro que CACHE dans sw.js ; changer aussi la date dans contenu.js
   const garder = () => { try { localStorage.setItem(CLE, JSON.stringify(E)); } catch { /* le guide marche sans mémoire */ } };
 
   /* ---------- Une seule boucle de dessin, arrêtée hors écran ---------- */
@@ -67,7 +67,7 @@
         </ul>
         <a class="aide-lien" href="#aide" data-aller="aide">Comment utiliser l'appli</a>
       </section>
-      <footer>Guide non officiel, fait par un fan. Aucun lien avec TaleWorlds Entertainment.<br>Informations vérifiées le ${C.verifie}.</footer>`;
+      <footer>Guide non officiel, fait par un fan. Aucun lien avec TaleWorlds Entertainment.<br>Version ${VERSION}, mise à jour le ${C.verifie}.</footer>`;
     // La lance et l'étoffe se posent sur la main du cavalier, quelle que soit la taille de l'image.
     let rafale = 0;
     scene($('#etendard'), (l, h, d) => {
