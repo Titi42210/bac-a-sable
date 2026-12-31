@@ -1,5 +1,5 @@
 // Garde l'appli utilisable sans réseau. Changer CACHE à chaque nouvelle version.
-const CACHE = 'ipso-1';
+const CACHE = 'ipso-2';
 const FICHIERS = ['./', 'style.css', 'manifest.webmanifest', 'js/app.js', 'js/ouvrier.js', 'js/lecteur.js', 'js/modele.js', 'icones/ipso-192.png', 'polices/outfit-500.woff2', 'polices/outfit-700.woff2', 'polices/outfit-900.woff2'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FICHIERS.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('ipso-') && x !== CACHE).map(x => caches.delete(x)))).then(() => self.clients.claim())));

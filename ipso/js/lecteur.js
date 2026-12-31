@@ -1,9 +1,10 @@
 // Lecture des cartes Ipso dans le téléphone, sans serveur. Entrée : pixels RGBA ; sortie : 4 lignes de cartes.
 (function (g) {
-const COL = ['orange', 'magenta', 'jaune', 'vert', 'bleu'], TAILLES = [2, 3, 4, 5];
-let R = null, E = null;
+const COL = ['orange', 'magenta', 'jaune', 'vert', 'bleu'], // couleur = numéro modulo 5
+  ETOILES = n => [[6, 10, 1], [26, 30, 1], [61, 65, 1], [81, 85, 1], [16, 20, 2], [36, 40, 2], [51, 55, 2], [71, 75, 2]].find(([a, b]) => n >= a && n <= b)?.[2] || 0, TAILLES = [2, 3, 4, 5];
+let R = null;
 const lis = q => { const b = atob(q.d), n = b.length / 2, o = new Float32Array(n); for (let i = 0; i < n; i++) { let v = b.charCodeAt(2 * i) | b.charCodeAt(2 * i + 1) << 8; if (v > 32767) v -= 65536; o[i] = v * q.e; } return o; };
-const prep = m => ({ w: m.w.map(lis), b: m.b.map(lis) }), charge = (c, e) => { R = prep(c); E = prep(e); };
+const prep = m => ({ w: m.w.map(lis), b: m.b.map(lis) }), charge = c => { R = prep(c); };
 function reseau(x, R) {
   let a = x;
   R.w.forEach((w, l) => { const b = R.b[l], n = b.length, o = Float32Array.from(b); for (let i = 0; i < a.length; i++) if (a[i]) for (let j = 0; j < n; j++) o[j] += a[i] * w[i * n + j]; a = l < R.w.length - 1 ? o.map(v => v > 0 ? v : 0) : o; });
@@ -92,7 +93,7 @@ function pyramide(G) {
 }
 const teinte = (r, g, b) => { const m = Math.max(r, g, b), n = Math.min(r, g, b), c = m - n; let h = 0; if (c) h = m === r ? ((g - b) / c + 6) % 6 : m === g ? (b - r) / c + 2 : (r - g) / c + 4; return [h * 60, m ? c / m : 0, m]; };
 const famille = (h, s, v) => s < .42 || v < .25 ? -1 : h >= 312 || h < 6 ? 1 : h < 37 ? 0 : h < 70 ? 2 : h < 160 ? 3 : h < 232 && v > .33 ? 4 : -1;
-function couleur(im, G, a, k0) {
+function couleur(im, G, a) {
   const { width: w, height: h, data: d } = im, H = G.h, t = a * Math.PI / 180, c = Math.cos(t), s = Math.sin(t);
   const px = (u, v) => { const x = Math.round(G.x + (u * c - v * s) * H), y = Math.round(G.y + (u * s + v * c) * H); return x < 0 || y < 0 || x >= w || y >= h ? null : (y * w + x) * 4; };
   // La couleur crème de la carte sert de blanc : corrige la lumière de la pièce.
@@ -101,21 +102,8 @@ function couleur(im, G, a, k0) {
   const lit = (u, v) => { const i = px(u, v); if (i === null) return -2; const [q, S, V] = teinte(d[i] / bl[0], d[i + 1] / bl[1], d[i + 2] / bl[2]); return famille(q, S, V); };
   const n = [0, 0, 0, 0, 0];
   for (let u = -1.42; u <= 1.42; u += .035) for (let v = -1.42; v <= 1.42; v += .035) { const m = Math.max(Math.abs(u), Math.abs(v)); if (m < .95) continue; const f = lit(u, v); if (f >= 0) n[f] += m < 1.3 ? 1 : .4; }
-  const tot = n.reduce((p, q) => p + q, 0), p = n.map(q => (q + 8) / (tot + 40)), k = k0;
-  // Place exacte de la carte : on cherche le trait coloré du bord sur chacun des quatre côtés.
-  const cotes = [[-1, 0], [1, 0], [0, -1], [0, 1]].map(([x, y]) => { const q = []; for (let m = .95; m <= 1.6; m += .03) { let n = 0; for (let i = -16; i <= 16; i++) { const t = i / 16 * .95; n += lit(x * m + (y ? t : 0), y * m + (x ? t : 0)) === k; } q.push(n); } let b = 0, v = -1; q.forEach((_, i) => { const z = q[i] + ((q[i - 1] || 0) + (q[i + 1] || 0)) * .8; if (z > v) { v = z; b = i; } }); return { m: .95 + .03 * b, v: q[b] / 33 }; });
-  const paire = (g, d, defaut) => { const t = g.m + d.m; return g.v > .2 && d.v > .2 && t > 2.05 && t < 2.8 ? [(d.m - g.m) / 2, t / 2 / .465] : g.v > .35 && g.v >= d.v ? [defaut * .465 - g.m, defaut] : d.v > .35 ? [d.m - defaut * .465, defaut] : [0, defaut]; };
-  let [ox, cx] = paire(cotes[0], cotes[1], 2.55), [oy, cy] = paire(cotes[2], cotes[3], cx); if (cx === 2.55) [ox, cx] = paire(cotes[0], cotes[1], cy);
-  // Sur les vraies cartes, le nombre est à peu près centré, un peu bas.
-  ox = Math.max(-.12, Math.min(.12, ox)); oy = Math.max(-.22, Math.min(.03, oy));
-  // Coin en haut à droite : écart avec la couleur du bord et luminosité, lus par un second petit réseau.
-  const bord = [];
-  for (let i = -12; i <= 12; i++) for (const o of [-.03, 0, .03]) for (const [u, v] of [[i / 14, -1], [i / 14, 1], [-1, i / 14], [1, i / 14]]) { const x = ox + u * (cx * .465 + o), y = oy + v * (cy * .465 + o); if (lit(x, y) === k) { const j = px(x, y); bord.push([0, 1, 2].map(q => d[j + q] / bl[q])); } }
-  const f = [0, 1, 2].map(j => med(bord.map(q => q[j])));
-  const ech = (du, dv) => { const X = new Float32Array(512); for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { let c = [0, 0, 0], n = 0; for (const a of [.25, .75]) for (const b of [.25, .75]) { const i = px(ox + ((x + a) / 16 * .46 + .07 + du) * cx, oy - ((y + b) / 16 * .46 + .07 + dv) * cy); if (i !== null) { n++; for (let j = 0; j < 3; j++) c[j] += d[i + j] / bl[j]; } } c = c.map(q => q / (n || 1)); X[y * 16 + x] = Math.min(1, Math.hypot(c[0] - f[0], c[1] - f[1], c[2] - f[2])); X[256 + y * 16 + x] = Math.min(1.2, .3 * c[0] + .59 * c[1] + .11 * c[2]); } return reseau(X, E); };
-  const q = [0, 0, 0]; for (const [x, y] of [[0, 0], [.02, .02], [-.02, .02], [.02, -.02], [-.02, -.02]]) ech(x, y).forEach((v, i) => q[i] += v / 5);
-  const e = q.indexOf(Math.max(...q)), sur = q[e] > .92;
-  return { p, e, sur };
+  const tot = n.reduce((p, q) => p + q, 0), p = n.map(q => (q + 8) / (tot + 40));
+  return p;
 }
 function passe(im) { const T = taches(im), G = groupes(T); return { im, P: pyramide(G), T }; }
 function reduit(im, max) { const s = Math.max(im.width, im.height) / max; if (s <= 1) return im; const W = Math.round(im.width / s), H = Math.round(im.height / s), o = new Uint8ClampedArray(W * H * 4); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = ((y * s | 0) * im.width + (x * s | 0)) * 4, j = (y * W + x) * 4; for (let k = 0; k < 4; k++) o[j + k] = im.data[i + k]; } return { width: W, height: H, data: o }; }
@@ -128,12 +116,11 @@ function analyse(im) {
     if (!G) return null; const n = [];
     for (let k = 1; k <= 90; k++) { const t = String(k); if (t.length !== G.c.length) continue; let s = 0; for (let i = 0; i < t.length; i++) s += Math.log(G.c[i].p[+t[i]] + 1e-4); n.push([k, s]); }
     // Les chiffres proposent, la couleur du bord départage (elle correspond au numéro modulo 5).
-    n.sort((a, c) => c[1] - a[1]); const p = couleur(b.im, G, b.P.a, n[0][0] % 5).p; const brut = n[0]; n.forEach(q => q[1] += Math.log(p[q[0] % 5])); n.sort((a, c) => c[1] - a[1]);
-    const K = couleur(b.im, G, b.P.a, n[0][0] % 5);
-    const c = K.p.indexOf(Math.max(...K.p)), sur = n[0][1] - n[1][1] > 2 && brut[0] === n[0][0] && c === n[0][0] % 5 && K.p[c] > .4  && !G.decale;
-    return { n: n[0][0], c: COL[n[0][0] % 5], s: K.e, sure: sur && K.sur, surN: sur, surE: K.sur };
+    n.sort((a, c) => c[1] - a[1]); const p = couleur(b.im, G, b.P.a); const brut = n[0]; n.forEach(q => q[1] += Math.log(p[q[0] % 5])); n.sort((a, c) => c[1] - a[1]);
+    const c = p.indexOf(Math.max(...p)), sur = n[0][1] - n[1][1] > 2 && brut[0] === n[0][0] && c === n[0][0] % 5 && p[c] > .4  && !G.decale;
+    return { n: n[0][0], c: COL[n[0][0] % 5], s: ETOILES(n[0][0]), sure: sur };
   }));
   return { trouve: b.P.trouve, rows };
 }
-g.Lecteur = { charge, analyse };
+g.Lecteur = { ETOILES, charge, analyse };
 })(typeof self !== 'undefined' ? self : globalThis);
