@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>Points Ipso</title>
+<meta name="description" content="Compter les points du jeu de cartes Ipso en photo. Page non officielle.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#1b1c5a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icones/ipso-192.png">
+<link rel="apple-touch-icon" href="icones/ipso-192.png">
+<link rel="stylesheet" href="style.css"></head><body>
+<main>
+<section id="home">
+  <h1 id="ttl"></h1>
+  <p id="lead" class="soft"></p>
+  <div id="players"></div>
+  <form id="add" class="row"><input type="text" id="who" maxlength="16" placeholder="Prénom du joueur" aria-label="Prénom du joueur" autocomplete="off"><button class="fix">Ajouter</button></form>
+  <label class="switch"><input type="checkbox" id="parity"><span>Variante pair ou impair <span class="soft">(+1 par carte si la ligne valable est toute paire ou toute impaire)</span></span></label>
+  <button id="next" class="main" style="width:100%;margin-top:12px">Manche suivante</button>
+  <div id="hist"></div>
+  <button id="reset" class="link">Nouvelle partie</button>
+  <div id="sure" class="note" hidden>Effacer tous les scores ? Les joueurs restent.<div class="row"><button id="yes">Effacer</button><button id="no">Annuler</button></div></div>
+  <p class="soft">Les photos sont lues dans ton téléphone et ne sont envoyées nulle part. Page non officielle, sans lien avec Gigamic.</p>
+</section>
+<section id="count" hidden>
+  <button id="back" class="link">Retour aux scores</button>
+  <h2 id="name"></h2>
+  <div id="pick">
+    <p>Photographie la pyramide entière, lignes de 2, 3, 4 et 5 bien séparées, vue du dessus et sans reflet, avant d'enlever les lignes ratées.</p>
+    <div class="row"><label class="btn main">Prendre la photo<input class="file" type="file" id="cam" accept="image/*" capture="environment"></label><label class="btn">Galerie<input class="file" type="file" id="gal" accept="image/*"></label></div>
+  </div>
+  <div id="busy" hidden><div class="spin"></div><p style="text-align:center">Lecture des cartes…</p><button id="stop" style="width:100%">Arrêter</button></div>
+  <img id="shot" alt="Photo de la pyramide" hidden>
+  <div id="msg" class="note" role="status" hidden></div>
+  <div id="pyr"></div>
+  <label class="switch"><input type="checkbox" id="star"><span>Carte Étoile gardée <span class="soft">(+3)</span></span></label>
+  <div class="total"><span><span class="soft">Total de la manche</span><br><strong id="tot"></strong></span><button id="save" class="main">Valider</button></div>
+</section>
+</main>
+<dialog id="dlg" aria-label="Modifier la carte">
+  <div class="row" style="align-items:center;margin:0"><button id="close">Fermer</button><div id="num"></div><button id="fwd" class="main">Suivante</button></div>
+  <div id="sts" class="sw st"></div>
+  <div id="cols" class="sw"></div>
+  <div id="pad" class="pad" style="margin-bottom:0"></div>
+</dialog>
+<script src="js/app.js"></script>
+</body></html>
