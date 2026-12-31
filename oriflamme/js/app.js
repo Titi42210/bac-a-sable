@@ -15,6 +15,7 @@
   const DEPART = () => ({ version: 'recente', lieu: 'ville', loyaute: 45, securite: 30, culture: 'autre', gouverneur: 'aucun', leviers: {} });
   let E = { faits: {}, plans: {}, onglets: {}, dernier: '', outils: {}, calcul: DEPART() };
   try { const s = JSON.parse(localStorage.getItem(CLE)); if (s) E = { ...E, ...s, calcul: { ...DEPART(), ...s.calcul } }; } catch { /* première visite ou stockage bloqué */ }
+  const VERSION = 5; // le même numéro que CACHE dans sw.js
   const garder = () => { try { localStorage.setItem(CLE, JSON.stringify(E)); } catch { /* le guide marche sans mémoire */ } };
 
   /* ---------- Une seule boucle de dessin, arrêtée hors écran ---------- */
@@ -310,7 +311,7 @@
       <section class="fer"><h2>Les quatre outils</h2><ul class="outils">${outils.map(c => `<li><h3>${window.Outils[c.outil].nom}</h3><p>${window.Outils[c.outil].but}</p><button class="action" data-demo="${c.id}">Voir la démonstration</button></li>`).join('')}</ul></section>
       <article class="velin"><div class="tete"><h2>Puis-je croire ce qui est écrit ?</h2></div>
         <p class="legende">${fiab(2)} Plusieurs sources disent la même chose.</p><p class="legende">${fiab(1)} Probable, mais à confirmer en jouant.</p><p class="legende">${fiab(0)} Un conseil pour mieux jouer, pas une règle du jeu.</p></article>
-      <section class="fer"><h2>L'installer sur le téléphone</h2><h3>Android, avec Chrome</h3><p>Ouvre le menu à trois points, puis « Ajouter à l'écran d'accueil ».</p><h3>iPhone, avec Safari</h3><p>Touche le bouton de partage, puis « Sur l'écran d'accueil ».</p><p>Après la première visite, le guide s'ouvre aussi sans internet. Tes sceaux restent sur cet appareil : ils ne passent pas d'un téléphone à un autre.</p></section>
+      <section class="fer"><h2>L'installer sur le téléphone</h2><h3>Android, avec Chrome</h3><p>Ouvre le menu à trois points, puis « Ajouter à l'écran d'accueil ».</p><h3>iPhone, avec Safari</h3><p>Touche le bouton de partage, puis « Sur l'écran d'accueil ».</p><p>Après la première visite, le guide s'ouvre aussi sans internet. Tes sceaux restent sur cet appareil : ils ne passent pas d'un téléphone à un autre.</p><h3>Les mises à jour</h3><p>L'appli se met à jour toute seule quand tu l'ouvres avec internet. Si une nouveauté manque, ferme-la complètement et rouvre-la. Tu as la version ${VERSION}.</p></section>
       <article class="velin"><div class="tete"><h2>Les mots du jeu</h2><p class="compte">Pour ceux qui ne jouent pas</p></div><dl class="mots">${[
         ['Le but du jeu', 'Tu commences seul avec un cheval, dans un monde médiéval imaginaire. Tu recrutes une troupe, tu gagnes de l\'argent et des batailles, et tu peux finir roi.'],
         ['Clan', 'Ta famille et tes compagnons. Plus il est connu, plus il peut avoir d\'hommes et de terres.'],
@@ -346,5 +347,10 @@
   addEventListener('popstate', () => afficherPage(lire()));
   document.fonts.ready.then(lancer);
   afficherPage(lire());
-  if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.APERCU) navigator.serviceWorker.register('sw.js').catch(() => {});
+  // Mise à jour : l'appli cherche une nouvelle version à l'ouverture et à chaque retour dessus, puis se recharge seule.
+  if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.APERCU) {
+    const sw = navigator.serviceWorker; let recharge = !sw.controller;
+    sw.addEventListener('controllerchange', () => { if (recharge) { recharge = false; return; } recharge = true; location.reload(); });
+    sw.register('sw.js', { updateViaCache: 'none' }).then(r => document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); })).catch(() => {});
+  }
 })();
