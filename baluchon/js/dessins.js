@@ -1,0 +1,59 @@
+// Tous les dessins : la valise qui se remplit, la maison qui s'éteint, et les objets des enfants.
+(function () {
+  let n = 0;
+  // part : de 0 à 1. La couleur monte dans la valise à mesure qu'on coche.
+  function valise(part, plein, petit) {
+    const id = 'v' + (++n), y = 34 + (1 - part) * 98;
+    return `<svg class="valise${plein ? ' pleine' : ''}${petit ? ' petite' : ''}" viewBox="0 0 100 146" aria-hidden="true"><defs><clipPath id="${id}"><rect x="8" y="34" width="84" height="98" rx="15"/></clipPath></defs>
+<path class="poignee" d="M34 34V11a5 5 0 0 1 5-5h22a5 5 0 0 1 5 5v23"/><path class="roue" d="M22 130h13v8a6.500 6.500 0 0 1-13 0zM65 130h13v8a6.500 6.500 0 0 1-13 0z"/>
+<g clip-path="url(#${id})"><rect class="vide" x="8" y="34" width="84" height="98"/><rect class="plein" x="8" y="${y.toFixed(1)}" width="84" height="100"/><path class="cote" d="M29 34v98M50 34v98M71 34v98"/>${plein ? '<path class="sangle" d="M8 76h84v14H8z"/>' : ''}</g>
+${plein ? '<rect class="boucle" x="37" y="70" width="26" height="26" rx="6"/><path class="coche" d="m43.500 83 5 5 8.500-9.500"/>' : ''}</svg>`;
+  }
+  // Les fenêtres s'éteignent une à une.
+  function maison(part, plein) {
+    const f = [[30, 72], [58, 72], [30, 98]], eteintes = Math.floor(part * f.length + .001);
+    return `<svg class="logis" viewBox="0 0 100 146" aria-hidden="true"><path class="mur" d="M16 58h68v74a6 6 0 0 1-6 6H22a6 6 0 0 1-6-6z"/><path class="toit" d="M50 24 5 60a4 4 0 0 0 2.500 7h85a4 4 0 0 0 2.500-7z"/>
+${f.map(([x, y], i) => `<rect class="${i < eteintes ? 'eteinte' : 'allumee'}" x="${x - 6}" y="${y + 4}" width="20" height="18" rx="3"/>`).join('')}<path class="huis" d="M54 138v-32a4 4 0 0 1 4-4h14a4 4 0 0 1 4 4v32z"/>${plein ? '<circle class="boucle" cx="65" cy="118" r="11"/><path class="coche" d="m60 118 4 4 7-8"/>' : '<circle class="bouton-porte" cx="71" cy="121" r="2"/>'}</svg>`;
+  }
+  // a : aplat de couleur, b : aplat clair, l : trait.
+  const o = {
+    tshirt: '<path class="a" d="M17 8 5 15l4 10 5-2v18h20V23l5 2 4-10L31 8a7 7 0 0 1-14 0z"/><path class="l" d="M19 30h10"/>',
+    culotte: '<path class="a" d="M6 13h36v9c-9 1-13 6-14 14h-8c-1-8-5-13-14-14z"/><path class="l" d="M6 18h36"/>',
+    chaussettes: '<path class="a" d="M10 6h12v18l-8 13a6 6 0 0 1-10-6l6-9z"/><path class="b" d="M28 9h12v18l-8 13a6 6 0 0 1-10-6l6-9z"/><path class="l" d="M10 12h12M28 15h12"/>',
+    short: '<path class="a" d="M9 11h30l4 26H27l-3-13-3 13H5z"/><path class="l" d="M9 17h30"/>',
+    pantalon: '<path class="a" d="M13 5h22l3 38H27l-3-24-3 24H10z"/><path class="l" d="M13 11h22"/>',
+    pull: '<path class="a" d="M17 8 8 12 3 36h8l3-12v18h20V24l3 12h8l-5-24-9-4a7 7 0 0 1-14 0z"/><path class="l" d="M15 27h18M15 33h18"/>',
+    pyjama: '<path class="a" d="M17 6 5 13l4 10 5-2v21h20V21l5 2 4-10-12-7-7 7z"/><path class="etoile" d="M29 34a7 7 0 1 1-4-12 6 6 0 0 0 4 12z"/>',
+    chaussures: '<path class="a" d="M5 15h13c2 7 8 9 16 11 7 2 9 5 9 10H5z"/><path class="b" d="M4 34h40v6H4z"/><path class="l" d="m20 20-4 4m9-1-4 4"/>',
+    manteau: '<path class="a" d="M16 6 6 12 3 36h7l2-10v17h24V26l2 10h7l-3-24-10-6z"/><path class="b" d="M16 6h16l-4 8h-8z"/><path class="l" d="M24 14v28M16 30h4m8 0h4"/>',
+    impermeable: '<path class="a" d="M24 4c-7 0-9 5-9 9L6 17 3 36h7l2-8v15h24V28l2 8h7l-3-19-9-4c0-4-2-9-9-9z"/><path class="b" d="M24 8c-4 0-5 4-5 7l5 4 5-4c0-3-1-7-5-7z"/><path class="l" d="M24 20v22"/>',
+    maillot: '<path class="a" d="M14 5v10c0 5-2 7-2 13 7 0 10 6 10 14h4c0-8 3-14 10-14 0-6-2-8-2-13V5h-4c0 6-2 9-6 9s-6-3-6-9z"/><path class="l" d="M13 23h22"/>',
+    serviette: '<path class="a" d="M9 7h26a5 5 0 0 1 5 5v29H14V12a5 5 0 0 0-5-5z"/><path class="b" d="M9 7a5 5 0 0 0-5 5v5h10v-5a5 5 0 0 0-5-5z"/><path class="l" d="M14 27h26M14 33h26"/>',
+    tongs: '<path class="a" d="M8 12a8 8 0 0 1 15 0c1 8-3 12-2 20 1 12-13 12-12 0 0-8-3-12-1-20z"/><path class="b" d="M26 12a8 8 0 0 1 15 0c2 8-1 12-1 20 1 12-13 12-12 0 1-8-4-12-2-20z"/><path class="l" d="m10 20 5-7 6 7m7 0 6-7 5 7"/>',
+    casquette: '<path class="a" d="M7 30c0-12 6-19 17-19 10 0 15 8 15 19z"/><path class="b" d="M20 30h23c3 0 3 7 0 7-8 0-15-2-23-7z"/><path class="l" d="M24 11v19"/>',
+    lunettes: '<path class="l" d="M4 17h40"/><path class="a" d="M4 17h17v7a8 8 0 0 1-17 0zM27 17h17v7a8 8 0 0 1-17 0z"/><path class="eclat" d="m9 25 5-5m18 5 5-5"/>',
+    rando: '<path class="a" d="M9 6h14v14c6 5 19 3 20 15H7z"/><path class="b" d="M6 34h38v7H6z"/><path class="l" d="M17 12h6m-6 6h6m4 4-3 4"/>',
+    gourde: '<path class="b" d="M19 4h10v8H19z"/><path class="a" d="M17 12h14c4 3 5 6 5 10v18a4 4 0 0 1-4 4H16a4 4 0 0 1-4-4V22c0-4 1-7 5-10z"/><path class="l" d="M12 25h24M12 34h24"/>',
+    duvet: '<path class="a" d="M13 7h22a8 8 0 0 1 8 8v26H5V15a8 8 0 0 1 8-8z"/><rect class="b" x="12" y="11" width="24" height="11" rx="5"/><path class="l" d="M5 28h38"/>',
+    lampe: '<path class="l" d="M5 20c10-9 28-9 38 0"/><rect class="a" x="13" y="15" width="22" height="18" rx="6"/><circle class="b" cx="24" cy="24" r="6"/><path class="l" d="m16 38-2 5m10-5v5m8-5 2 5"/>',
+    combi: '<path class="a" d="M17 5 8 10 4 28h7l3-9v24h8l2-14 2 14h8V19l3 9h7l-4-18-9-5z"/><path class="l" d="M24 7v17M15 25h18"/>',
+    gants: '<path class="a" d="M14 41V28L6 21a4 4 0 0 1 5-6l5 4V10a8 8 0 0 1 16 0v31z"/><path class="b" d="M12 34h22v9H12z"/>',
+    bonnet: '<circle class="b" cx="24" cy="9" r="6"/><path class="a" d="M8 32c0-11 6-18 16-18s16 7 16 18z"/><rect class="b" x="5" y="31" width="38" height="10" rx="4"/><path class="l" d="M18 18v11m6-12v12m6-11v11"/>',
+    masque: '<path class="l" d="M2 24h44"/><path class="a" d="M8 13h32a5 5 0 0 1 5 5v9c0 11-15 10-18 3-2-3-4-3-6 0-3 7-18 8-18-3v-9a5 5 0 0 1 5-5z"/><path class="eclat" d="m11 26 7-7m14 7 5-5"/>',
+    bottes: '<path class="a" d="M12 5h16v21c5 3 14 2 14 13H12z"/><path class="b" d="M10 4h20v9H10zM10 37h33v6H10z"/>',
+    thermique: '<path class="a" d="M16 5h16l8 5 4 27h-7l-3-15v21H14V22l-3 15H4l4-27z"/><path class="b" d="M17 3h14v7H17z"/>',
+    skichaussettes: '<path class="a" d="M16 3h14v24l-9 15a7 7 0 0 1-12-7l7-10z"/><path class="l" d="M16 10h14M16 16h14"/>',
+    dents: '<path class="l gros" d="M7 41 29 19"/><path class="a" d="m26 16 6 6L43 11l-6-6z"/><path class="b" d="m22 12 4 4L37 5l-4-4z"/>',
+    cheveux: '<rect class="a" x="14" y="3" width="20" height="27" rx="10"/><path class="a" d="M20 28h8v13a4 4 0 0 1-8 0z"/><path class="eclat" d="M20 11h.1M24 9h.1m4 2h.1m-8 6h.1m4 0h.1m4 0h.1m-6 6h.1m4 0h.1"/>',
+    doudou: '<circle class="b" cx="12" cy="11" r="7"/><circle class="b" cx="36" cy="11" r="7"/><circle class="a" cx="24" cy="21" r="16"/><path class="b" d="M10 39c0-4 6-6 14-6s14 2 14 6v5H10z"/><path class="eclat" d="M18 19h.1m12 0h.1"/><path class="l" d="M20 26c2 3 6 3 8 0"/>',
+    livre: '<path class="a" d="M24 12C18 7 11 7 4 8v30c7-1 14-1 20 4z"/><path class="b" d="M24 12c6-5 13-5 20-4v30c-7-1-14-1-20 4z"/><path class="l" d="M10 16l8 2m-8 6 8 2"/>',
+    jeu: '<rect class="a" x="6" y="6" width="26" height="26" rx="6"/><rect class="b" x="20" y="20" width="23" height="23" rx="6"/><path class="eclat" d="M13 13h.1m6 6h.1"/><path class="l" d="M27 27h.1m9 9h.1m-4.600-4.500h.1"/>',
+    crayons: '<path class="b" d="M5 7h27v35H5z"/><path class="l" d="M11 15h14M11 22h9"/><path class="a" d="m21 41 2-9 15-17 7 6-15 17z"/>',
+    casque: '<path class="l gros" d="M8 30v-6a16 16 0 0 1 32 0v6"/><rect class="a" x="4" y="25" width="11" height="17" rx="5"/><rect class="a" x="33" y="25" width="11" height="17" rx="5"/>',
+    autre: '<path class="a" d="M8 20h32v18a5 5 0 0 1-5 5H13a5 5 0 0 1-5-5z"/><path class="b" d="M5 13h38v9H5z"/><path class="l" d="M24 13v30M24 13c-9 0-11-9-5-9 4 0 5 5 5 9zm0 0c9 0 11-9 5-9-4 0-5 5-5 9z"/>',
+  };
+  const objet = c => `<svg class="objet" viewBox="0 0 48 48" aria-hidden="true">${o[c] || o.autre}</svg>`;
+  const i = { retour: 'M15 5l-7 7 7 7', plus: 'M12 5v14M5 12h14', suite: 'M9 5l7 7-7 7', crayon: 'M4 20l1-5L16 4l4 4L9 19zM14 6l4 4', gens: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21c0-5 3-7 7-7s7 2 7 7M16 3.500a4 4 0 0 1 0 7M18 14.500c3 .8 4 3 4 6.500', croix: 'M6 6l12 12M18 6L6 18', coche: 'M5 12.500l5 5L19.500 7', moins: 'M5 12h14' };
+  const icone = c => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${i[c]}"/></svg>`;
+  window.DESSINS = { valise, maison, objet, icone };
+})();
