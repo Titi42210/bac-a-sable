@@ -127,7 +127,7 @@ input::placeholder { color: #a896c9; opacity: 1; }
 @keyframes pop { 0% { transform: scale(.7); } 45% { transform: scale(1.18); } }
 .vignette { width: 84px; height: 52px; flex: none; object-fit: cover; object-position: 50% 25%; border-radius: 10px; background: #ffffff0d; }
 @media (max-width: 480px) { .vignette { width: 70px; height: 48px; } }
-.grande { display: block; max-width: min(100%, 560px); max-height: 420px; border-radius: 16px; margin-bottom: 14px; }
+.grande { display: block; max-width: min(100%, 760px); max-height: 480px; border-radius: 16px; margin-bottom: 14px; }
 .credit { margin: -4px 0 14px; max-width: 560px; } .credit b { color: var(--texte, inherit); font-weight: 600; }
 .voir { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 50%; color: var(--rose); }
 .voir .ic { width: 23px; height: 23px; }
