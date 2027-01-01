@@ -1,6 +1,6 @@
 (async function () {
   'use strict';
-  const VERSION = 18;
+  const VERSION = 19;
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const e = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const norme = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’`]/g, "'").toLowerCase();
@@ -74,8 +74,10 @@
   const coche = (id, nom, attr = 'data-coche') => `<button class="coche" role="checkbox" aria-checked="${attr === 'data-coche' ? fait(id) : !!ETAT.lit('e', id)}" ${attr}="${e(id)}" aria-label="${e(nom)}">${ic('check')}</button>`;
   const DETAIL = {};
   function ligne(o) {
-    const id = cle(o); if (o.detail) DETAIL[o.id] = o.detail;
-    const tete = `<span class="noms"><strong>${o.titre}</strong>${o.sous ? `<small>${o.sous}</small>` : ''}</span>${o.droite || ''}`;
+    const id = cle(o), im = vignette(o.id), plus = o.detail;
+    if (im) o = { ...o, detail: () => `<img class="grande" src="${im}" alt="${e(o.nom)}, photo prise dans le jeu">${plus ? plus() : ''}` };
+    if (o.detail) DETAIL[o.id] = o.detail;
+    const tete = `${im ? `<img class="vignette" src="${im}" alt="" loading="lazy" decoding="async">` : ''}<span class="noms"><strong>${o.titre}</strong>${o.sous ? `<small>${o.sous}</small>` : ''}</span>${o.droite || ''}`;
     return `<article class="ligne${o.tick !== false && fait(id) ? ' fait' : ''}" data-ligne="${e(o.id)}">
       ${o.tick === false ? '' : coche(id, o.nom)}
       ${o.detail ? `<button class="corps" aria-expanded="false" data-ouvre="${e(o.id)}">${tete}${ic('chevron-down', 'fleche')}</button>` : `<div class="corps">${tete}</div>`}
@@ -244,6 +246,15 @@
   // ---- Tenues : les pièces rangées par boutique, et les visuels personnels (jamais dans le dépôt)
   const QUI = { L: 'Lucia', J: 'Jason' }, TENUE = Object.fromEntries(T.tenues.map(t => [t.id, t])), PHOTO = /^data:image\/(webp|jpeg|png);base64,[\w+/=]+$/;
   const photo = i => [ETAT.lit('p', i), ETAT.photos[i]].find(v => PHOTO.test(v || '')) || '';
+  // Une adresse d'image par photo, faite une seule fois : les listes de plusieurs centaines de lignes restent fluides.
+  const URLS = {};
+  function vignette(i) {
+    const v = ETAT.photos[i]; if (!v) return ''; if (URLS[i]?.[0] === v) return URLS[i][1];
+    if (!PHOTO.test(v)) return ''; if (URLS[i]) URL.revokeObjectURL(URLS[i][1]);
+    const [t, b] = v.split(','); URLS[i] = [v, URL.createObjectURL(new Blob([Uint8Array.from(atob(b), c => c.charCodeAt(0))], { type: t.slice(5, -7) }))]; return URLS[i][1];
+  }
+  const bPaquet = vif => `<label class="bouton${vif ? ' vif' : ''}">${ic('upload')}Ouvrir le fichier de photos<input type="file" id="importer" accept=".json,application/json" class="cache"></label>`;
+  const invite = (l, quoi) => l.some(x => ETAT.photos[x.id]) ? '' : `<section class="paquet"><p>Les photos ${quoi} ne sont pas encore sur cet appareil.</p>${bPaquet(true)}</section>`;
   const adresse = i => { const [z, r] = T.lieux[i]; return z + (r ? ', vers ' + r : ''); };
   const nuancier = t => `<span class="nuancier">${t.c.map(c => `<i style="background:${e(c)}"></i>`).join('')}</span>`;
   VUES.tenues = () => {
@@ -254,7 +265,7 @@
     const styles = T.styles.filter(([k]) => fonds.some(t => t.st === k)), photos = tout && fonds.some(t => photo(t.id)), sansPhoto = !T.tenues.some(t => t.vedette && photo(t.id));
     const bouts = [...new Set(fonds.flatMap(t => t.p.map(p => p[2]).filter(Boolean)))].map(k => [k, T.boutiques[k][0]]).sort((a, b) => a[1].localeCompare(b[1], 'fr'));
     const choix = (quoi, nom, l, v) => `<label class="choix"><span>${nom}</span><select data-tenues="${quoi}" aria-label="${nom}">${l.map(([k, n]) => `<option value="${e(k)}" ${String(v || '') === k ? 'selected' : ''}>${e(n)}</option>`).join('')}</select>${ic('chevron-down')}</label>`;
-    const paquet = `<label class="bouton${sansPhoto ? ' vif' : ''}">${ic('upload')}Ouvrir le fichier de photos<input type="file" id="importer" accept=".json,application/json" class="cache"></label>`;
+    const paquet = bPaquet(sansPhoto);
     return [banniere('tenues', 'Chaque look pièce par pièce, et où acheter quoi.') + `<div class="cadre">${outils(F, 'Chercher un look, un vêtement, une boutique', '', false)}<div class="onglets">${Object.entries(QUI).map(([k, t]) => `<button data-act="qui" data-v="${k}" aria-pressed="${f === k}">${t}</button>`).join('')}</div><div class="onglets">${[['', 'Lookbook'], ['tout', 'Toutes les tenues']].map(([k, t]) => `<button data-act="collection" data-v="${k}" aria-pressed="${tout === !!k}">${t}</button>`).join('')}</div>${puces([['', 'Tout'], ...(photos ? [['photo', 'Avec visuel']] : []), ...styles], s, 'style')}<div class="tris">${choix('b', 'Budget', [['', 'Tous les prix'], ['150', 'Moins de 150 $'], ['500', 'Moins de 500 $'], ['1500', 'Moins de 1 500 $']], F.b)}${choix('m', 'Boutique', [['', 'Toutes'], ...bouts], F.m)}</div>${sansPhoto ? `<div class="paquet"><p>Les photos arrivent dans un fichier à part, à ouvrir une fois sur chaque appareil.</p>${paquet}</div>` : ''}`,
       (l.length ? `<div class="looks">${l.map(carte).join('')}</div>` : rien()) + `${sansPhoto ? '' : `<section class="bloc"><div class="tete"><h2>Tes visuels</h2></div><p class="intro">Les photos du lookbook restent sur cet appareil, sans être publiées sur le site. Ouvre aussi le fichier sur ton autre appareil. Une image que tu ajoutes toi-même depuis une fiche suit ta synchro.</p><div class="boutons">${paquet}</div></section>`}
       <section class="bloc"><div class="tete"><h2>Bon à savoir</h2></div><ul class="guide"><li>Un mannequin te plaît ? Le bouton Y de la manette Xbox permet d'essayer toute sa tenue d'un coup.</li><li>Ta garde-robe garde jusqu'à 15 tenues, et le coffre de chaque voiture à toi en garde 5.</li><li>Après un braquage, la police cherche tes vêtements : changer de haut et de bas aide à la semer.</li><li>Les prix peuvent varier d'une partie à l'autre.</li></ul></section>
@@ -276,9 +287,10 @@
       <div class="boutons">${t.u || src[1] ? `<a class="bouton" href="${lienSur(t.u || src[1])}" target="_blank" rel="noopener">${ic('book-open')}${e(t.a || t.src[0] === 'Y' ? 'Page d\'origine' : 'Guide : ' + src[0])}</a>` : ''}<label class="bouton">${ic('camera')}${im ? 'Changer le visuel' : 'Ajouter un visuel'}<input type="file" id="photo" data-v="${i}" accept="image/*" class="cache"></label>${im ? `<button class="bouton" data-act="oter-photo" data-v="${i}">${ic('x')}<span>Retirer le visuel</span></button>` : ''}</div></div></div>`, 'tenue');
     D.scrollTop = 0;
   }
+  const ILLUSTRES = new Set([...G.vehicules, ...G.standouts, ...plat(G.animaux, 'l')].map(x => x.id));
   async function ouvrirPhotos(l) {
-    const lot = Object.fromEntries(Object.entries(l).filter(([k, v]) => TENUE[k] && PHOTO.test(v))), n = Object.keys(lot).length;
-    try { await ETAT.garderPhotos(lot); rendre(true); annoncer(`${plur(n, 'photo')} dans ton lookbook`); } catch { annoncer('Pas assez de place sur cet appareil pour les photos'); }
+    const lot = Object.fromEntries(Object.entries(l).filter(([k, v]) => (TENUE[k] || ILLUSTRES.has(k)) && PHOTO.test(v))), n = Object.keys(lot).length;
+    try { await ETAT.garderPhotos(lot); rendre(true); annoncer(`${plur(n, 'photo')} sur cet appareil`); } catch { annoncer('Pas assez de place sur cet appareil pour les photos'); }
   }
   async function poserPhoto(i, f) {
     try {
@@ -410,12 +422,12 @@
     const un = v => ligne({ ...v, titre: `${e(v.nom)}${v.an ? ` <span class="an">${v.an}</span>` : ''}`, sous: v.lieu ? e(v.lieu) : v.p ? e(LIEU[v.p].zone) : '<i>Zone non publiée</i>', droite: v.st ? `<span class="mini"><b>${String(v.st[0]).replace('.', ',')}</b><small>Vitesse</small></span>` : '', carte: v.p ? bCarte([v.p], v.nom, true) : '', detail: () => `${v.st ? `<div class="jauges">${jauge('Vitesse', v.st[0])}${jauge('Maniabilité', v.st[1])}</div>` : ''}${info([['Catégorie', e(v.cl)], ['Année', v.an], ['Où en croiser', e(v.lieu)], ['Immatriculation', v.st && prix(v.st[2])]])}${v.st ? '' : '<p class="note">Aucune statistique fiable publiée pour ce modèle.</p>'}<div class="boutons">${v.p ? bCarte([v.p], v.nom) : bZone(v.lieu, v.nom)}${BLINDE[cle(v)] ? `<a class="bouton" href="#/blindes//${BLINDE[cle(v)]}">${ic('shield-check')}Guide de résistance</a>` : ''}</div>` });
     const l = cl.filter(c => !f || c === f).map(c => bloc(e(c), L.filter(v => v.cl === c && garde(F, cle(v), v.nom, v.cl, v.lieu, v.an)).map(un).join(''), L.filter(v => v.cl === c).map(cle))).join('');
     return [banniere('vehicules', 'Tous les modèles, plus les véhicules d\'exception cachés dans Leonida.', IDS.vehicules) + `<div class="cadre">${outils(F, 'Chercher un véhicule, un quartier')}
-      <div class="onglets"><button data-act="filtre" data-v="" aria-pressed="${!ex}">Modèles <b>${G.vehicules.length}</b></button><button data-act="filtre" data-v="x:" aria-pressed="${ex}">Exceptions <b>${G.standouts.length}</b></button></div>${puces([[ex ? 'x:' : '', 'Toutes'], ...cl.map(c => [(ex ? 'x:' : '') + c, c])], F.f)}`, l || rien()];
+      <div class="onglets"><button data-act="filtre" data-v="" aria-pressed="${!ex}">Modèles <b>${G.vehicules.length}</b></button><button data-act="filtre" data-v="x:" aria-pressed="${ex}">Exceptions <b>${G.standouts.length}</b></button></div>${puces([[ex ? 'x:' : '', 'Toutes'], ...cl.map(c => [(ex ? 'x:' : '') + c, c])], F.f)}${invite([...G.vehicules, ...G.standouts], 'des véhicules')}`, l || rien()];
   };
   VUES.animaux = () => {
     const F = filtre('animaux'); LOTS.length = 0;
     const l = G.animaux.filter(g => !F.f || g.nom === F.f).map(g => bloc(e(g.nom), g.l.filter(a => garde(F, a.id, a.nom, a.en, a.lieu)).map(a => ligne({ ...a, titre: e(a.nom), sous: [a.nom !== a.en ? e(a.en) : '', e(a.lieu)].filter(Boolean).join('. '), carte: a.lieu && zoneDe(a.lieu) ? `<button class="voir" data-act="zone" data-x="${zoneDe(a.lieu).x}" data-y="${zoneDe(a.lieu).y}" data-titre="${e(a.nom)}" data-nom="${e(zoneDe(a.lieu).n)}" aria-label="Zone sur la carte">${ic('map')}</button>` : '' })).join(''), g.l.map(a => a.id), g.nom === 'Animaux uniques' ? '<p class="intro">Les cibles des indices de Bret. Ils se cachent quand il pleut.</p>' : '')).join('');
-    return [banniere('animaux', 'Pour étudier un animal, approche sans arme et maintiens R1 ou RB.', IDS.animaux) + `<div class="cadre">${outils(F, 'Chercher un animal, en français ou en anglais')}${puces([['', 'Tous'], ...G.animaux.map(g => [g.nom, g.nom])], F.f)}`, l || rien()];
+    return [banniere('animaux', 'Pour étudier un animal, approche sans arme et maintiens R1 ou RB.', IDS.animaux) + `<div class="cadre">${outils(F, 'Chercher un animal, en français ou en anglais')}${puces([['', 'Tous'], ...G.animaux.map(g => [g.nom, g.nom])], F.f)}${invite(plat(G.animaux, 'l'), 'des animaux')}`, l || rien()];
   };
   VUES.defis = () => {
     const F = filtre('defis'); LOTS.length = 0;
@@ -508,7 +520,7 @@
       <section class="bloc"><div class="tete"><h2>Sauvegarde</h2></div><p class="intro">Un fichier à garder de côté, ou à ouvrir sur un autre appareil.</p><div class="boutons"><button class="bouton" data-act="exporter">${ic('download')}Enregistrer un fichier</button><label class="bouton">${ic('upload')}Ouvrir un fichier<input type="file" id="importer" accept=".json,application/json" class="cache"></label></div></section>
       <section class="bloc credits"><div class="tete"><h2>À propos</h2></div><p>Guide de fan gratuit, sans lien avec Rockstar Games ni Take-Two. Grand Theft Auto est leur marque. Les décors sont des créations originales.</p>
       <p><strong>Précision de la carte.</strong> Les repères utilisent les coordonnées du jeu, relevées par la communauté. Le fond de carte vient de la communauté et montre la carte du jeu de jour : il peut y avoir quelques mètres d'écart. Une zone est indiquée quand le point exact n'est pas publié.</p>
-      <p><strong>Sources.</strong> Lieux : <a href="https://gta6help.com/map/data/" target="_blank" rel="noopener">GTA6Help</a> (CC BY 4.0), <a href="https://jeanropke.github.io/GTAVIMap/" target="_blank" rel="noopener">GTAVIMap de jeanropke</a>, <a href="https://map.gtadb.org" target="_blank" rel="noopener">GTA VI Landmarks Data</a> (CC BY 4.0), Open GTA 6 Map de fbritoferreira (CC BY 4.0). Fond de carte : « GTA VI Map Tiles », version jour, par <a href="https://map.gtadb.org" target="_blank" rel="noopener">gtadb.org</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.fr" target="_blank" rel="noopener">CC BY 4.0</a>), redécoupée, couleurs légèrement renforcées. Coffres : <a href="https://gta6safecode.com/" target="_blank" rel="noopener">GTA6SafeCode</a> (CC BY 4.0), textes traduits. Lecture de la progression : format d'export de <a href="https://github.com/NotHGM/save-garage" target="_blank" rel="noopener">Save Garage</a>. Icônes <a href="https://lucide.dev" target="_blank" rel="noopener">Lucide</a>, police Archivo.</p><p class="note">Version ${VERSION}. Secrets mis à jour le ${S.derniere_maj ? new Date(S.derniere_maj + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : 'jour inconnu'}.</p></section>`];
+      <p><strong>Sources.</strong> Lieux : <a href="https://gta6help.com/map/data/" target="_blank" rel="noopener">GTA6Help</a> (CC BY 4.0), <a href="https://jeanropke.github.io/GTAVIMap/" target="_blank" rel="noopener">GTAVIMap de jeanropke</a>, <a href="https://map.gtadb.org" target="_blank" rel="noopener">GTA VI Landmarks Data</a> (CC BY 4.0), Open GTA 6 Map de fbritoferreira (CC BY 4.0). Fond de carte : « GTA VI Map Tiles », version jour, par <a href="https://map.gtadb.org" target="_blank" rel="noopener">gtadb.org</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.fr" target="_blank" rel="noopener">CC BY 4.0</a>), redécoupée, couleurs légèrement renforcées. Coffres : <a href="https://gta6safecode.com/" target="_blank" rel="noopener">GTA6SafeCode</a> (CC BY 4.0), textes traduits. Lecture de la progression : format d'export de <a href="https://github.com/NotHGM/save-garage" target="_blank" rel="noopener">Save Garage</a>. Photos à ouvrir sur l'appareil : images du jeu © Rockstar Games, relevées par <a href="https://gtatown.com" target="_blank" rel="noopener">GTA Town</a>, GTA Wiki et DKSus17 (Save Garage). Icônes <a href="https://lucide.dev" target="_blank" rel="noopener">Lucide</a>, police Archivo.</p><p class="note">Version ${VERSION}. Secrets mis à jour le ${S.derniere_maj ? new Date(S.derniere_maj + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : 'jour inconnu'}.</p></section>`];
   };
   const ERR = { adresse: 'Cette adresse n\'est pas complète. Elle finit par firebasedatabase.app.', refus: 'La base refuse l\'accès. Vérifie que la règle est bien publiée.', reseau: 'La base ne répond pas. Vérifie ta connexion.' };
   const lierA = async (p, b) => { b.disabled = true; $('#lien-etat').textContent = 'Connexion…'; try { await ETAT.connecter(p); localStorage.removeItem('leonida-code'); fermerFeuille(); annoncer('Appareil relié'); aller('#/reglages'); rendre(); } catch (x) { b.disabled = false; $('#lien-etat').textContent = ERR[x.message] || ERR.reseau; } };
@@ -845,7 +857,10 @@
   ETAT.abonner(quoi => {
     if (quoi === 'statut') { if (vue === 'reglages') rendre(true); return; }
     if (quoi === 'photos') {
-      if (vue !== 'tenues') return;
+      if (vue !== 'tenues') {
+        if (!['vehicules', 'animaux'].includes(vue)) return;
+        return document.activeElement?.matches('[data-cherche]') ? relister() : rendre(true);
+      }
       // Ne rien redessiner pendant qu'une recherche est en cours de frappe : seule la liste change.
       const d = $('#feuille'), i = d.open && $('.mag [data-v]', d) && lireRoute()[2]; document.activeElement?.matches('[data-cherche]') ? relister() : rendre(true); if (i) montrerTenue(i); return;
     }

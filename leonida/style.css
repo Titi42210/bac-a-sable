@@ -125,6 +125,8 @@ input::placeholder { color: #a896c9; opacity: 1; }
 .coche[aria-checked=true] .ic { background: var(--lagon); border-color: var(--lagon); stroke: #06251f; }
 .coche.pop .ic { animation: pop .35s cubic-bezier(.16, 1, .3, 1); }
 @keyframes pop { 0% { transform: scale(.7); } 45% { transform: scale(1.18); } }
+.vignette { width: 84px; height: 52px; flex: none; object-fit: cover; border-radius: 10px; background: #ffffff0d; }
+.grande { display: block; width: 100%; max-width: 560px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 16px; margin-bottom: 14px; }
 .voir { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 50%; color: var(--rose); }
 .voir .ic { width: 23px; height: 23px; }
 .detail { grid-column: 1 / -1; display: grid; grid-template-rows: 0fr; transition: grid-template-rows .3s cubic-bezier(.16, 1, .3, 1); }
