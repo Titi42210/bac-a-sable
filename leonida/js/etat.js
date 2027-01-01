@@ -121,6 +121,32 @@
   }
   const nouveauCode = () => { const a = 'abcdefghijkmnpqrstuvwxyz23456789'; return [...crypto.getRandomValues(new Uint8Array(24))].map(n => a[n % 32]).join(''); };
 
+  // Les photos du lookbook pèsent trop lourd pour localStorage et la synchro : elles ont leur propre base sur l'appareil.
+  const photos = {}; let base = null;
+  const ouvrirBase = () => base || (base = new Promise((ok, non) => {
+    const r = indexedDB.open('leonida-photos', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('photos'); r.onsuccess = () => ok(r.result); r.onerror = () => non(r.error);
+  }));
+  // lot : { identifiant: image } ; null efface. Tout est gardé, ou rien.
+  async function garderPhotos(lot) {
+    const b = await ouvrirBase();
+    await new Promise((ok, non) => {
+      const t = b.transaction('photos', 'readwrite'), m = t.objectStore('photos');
+      for (const k in lot) lot[k] ? m.put(lot[k], k) : m.delete(k);
+      t.oncomplete = ok; t.onerror = t.onabort = () => non(t.error);
+    });
+    for (const k in lot) if (lot[k]) photos[k] = lot[k]; else delete photos[k];
+    navigator.storage?.persist?.().catch(() => {});
+  }
+  async function lirePhotos() {
+    const m = (await ouvrirBase()).transaction('photos').objectStore('photos');
+    const tout = q => new Promise((ok, non) => { q.onsuccess = () => ok(q.result); q.onerror = () => non(q.error); });
+    const [k, v] = await Promise.all([tout(m.getAllKeys()), tout(m.getAll())]);
+    k.forEach((x, i) => photos[x] = v[i]);
+    if (k.length) prevenir('photos');
+  }
+  lirePhotos().catch(() => {});
+
   document.addEventListener('visibilitychange', () => { if (!document.hidden && partage && (!source || Date.now() - dernier > 40000)) { essai = 0; ouvrir(); } });
   addEventListener('online', () => { if (partage) { essai = 0; ouvrir(); } });
   addEventListener('offline', () => { if (partage) changer('horsligne'); });
@@ -130,6 +156,6 @@
   window.ETAT = {
     get tout() { return etat; }, get partage() { return partage; }, get statut() { return statut; },
     lit: (g, k) => etat[g]?.[k], modifier, connecter, quitter, ouvrir, versLien, depuisLien, nouveauCode, fusionner,
-    abonner: f => abonnes.push(f), lire, ecrire,
+    abonner: f => abonnes.push(f), lire, ecrire, photos, garderPhotos,
   };
 })();

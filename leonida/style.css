@@ -288,3 +288,20 @@ form input, textarea { background: var(--nuit); border: 1px solid var(--trait); 
 .pieces { list-style: none; padding: 0; margin: 10px 0 4px; display: grid; gap: 10px; } .pieces li { display: flex; justify-content: space-between; gap: 14px; }
 .pieces small { display: block; color: var(--doux); } .pieces em { display: block; font-size: .92em; opacity: .8; } .pieces li > strong { color: var(--or); white-space: nowrap; }
 @media (min-width: 760px) { .looks { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); } .look-haut:has(img) { grid-template-columns: 1fr 1fr; align-items: center; } }
+/* Tenues : fiche façon magazine */
+dialog.tenue .dedans { padding: 0; } dialog.tenue .fermer { z-index: 3; background: rgba(20, 8, 26, .72); }
+.mag-vue { position: relative; background: #140a1a; } .mag-vue img { display: block; width: 100%; aspect-ratio: 2 / 3; object-fit: cover; } .mag-vue .nuancier { height: 190px; }
+.mag-titre p { margin: 0 0 4px; color: var(--lagon); font-weight: 600; } .mag-titre h2 { margin: 0 0 16px; font-size: clamp(2.3rem, 11vw, 3.2rem); line-height: 1; }
+.mag-corps { padding: 20px 18px 28px; } .mag-corps h3 { margin: 24px 0 12px; }
+.bilan { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; } .bilan b { display: block; color: var(--or); font-size: 1.8rem; line-height: 1.1; } .bilan small { color: var(--doux); }
+.chapo { font-size: 1.1rem; line-height: 1.45; margin: 16px 0 0; } .credit { color: var(--doux); font-size: .88rem; margin: 18px 0; }
+.pieces .jai { display: flex; width: 100%; gap: 12px; align-items: flex-start; text-align: left; color: inherit; background: none; padding: 6px 0; min-height: 44px; } .jai span { flex: 1; min-width: 0; } .jai > strong { color: var(--or); white-space: nowrap; }
+.jai > i { flex: none; width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; background: var(--prune); color: transparent; box-shadow: inset 0 0 0 2px var(--doux); } .jai > i svg { width: 16px; height: 16px; }
+.jai[aria-pressed=true] > i { background: var(--lagon); color: #06262a; box-shadow: none; } .jai[aria-pressed=true] b, .jai[aria-pressed=true] > strong { opacity: .55; } .jai .avis { color: var(--or); }
+@media (min-width: 760px) { dialog.tenue { width: min(1080px, 94vw); max-width: none; } .mag { display: grid; grid-template-columns: minmax(0, 46%) 1fr; } .mag-vue img { position: sticky; top: 0; height: min(88vh, 860px); aspect-ratio: auto; } .mag-titre { padding-right: 56px; } .mag-corps { padding: 30px 30px 34px; } }
+/* Lookbook : filtres et fichier de photos */
+.tris { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; } .tris .choix { padding-left: 12px; min-width: 0; flex-direction: column; align-items: stretch; gap: 0; padding-top: 8px; } .tris .choix span { font-size: .84rem; } .tris .choix select { height: 36px; width: 100%; padding-right: 30px; text-overflow: ellipsis; } .tris .choix .ic { bottom: 9px; }
+.paquet { display: grid; gap: 12px; background: var(--prune); border-radius: 18px; padding: 16px; margin-top: 16px; } .paquet p { margin: 0; } .paquet .bouton { justify-content: center; }
+.onglets + .onglets { margin-top: 10px; }
+.look img { aspect-ratio: 2 / 3; }
+@media (min-width: 760px) { .tris { max-width: 620px; } .paquet { grid-template-columns: 1fr auto; align-items: center; } }
