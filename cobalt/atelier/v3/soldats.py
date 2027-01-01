@@ -45,7 +45,7 @@ def membres(k,C,T,mg,mb,mn,ms,genou=1,holster=1,genc=None):
     k.extrait(C,lambda p:abs(p.x)>H.x-.018 and p.z<1.25 and p.z>.9,.0035,mg,lisse=1)
     for s in(-1,1):
         q='l' if s>0 else 'r'
-        k.extrait(C,lambda p:p.z<.25 and p.x*s>0,.016,mb,sol=.012,vox=.008);k.boite((.088,.12,.05),(s*.21,-.185,.052),mb,'ball_'+q,(-.12,0,s*.03),.024,5)
+        k.extrait(C,lambda p:p.z<.25 and p.x*s>0,.016,mb,sol=.012,vox=.008);k.boite((.112,.17,.088),(s*.212,-.178,.052),mb,'ball_'+q,(-.1,0,s*.03),.04,6)
         k.boite((.094,.285,.028),(s*.209,-.105,.012),mn,'foot_'+q,(0,0,s*.03),.012,4);k.boite((.088,.09,.03),(s*.206,-.002,.028),mn,'foot_'+q,(0,0,0),.01)
         for i in range(5):k.boite((.06,.007,.008),(s*.207,-.078+i*.011-.0,.1+i*.02-.018),ms,'calf_'+q if i>1 else 'foot_'+q,(.6,0,0),.002)
         if genou:k.boite((.115,.035,.15),(s*.158,-.123,.535),genc or mn,'calf_'+q,(.06,0,0),.03,4,courbe=2.2,gonf=.014);k.boite((.07,.02,.07),(s*.158,-.15,.54),mn,'calf_'+q,(.06,0,0),.015,courbe=2);[k.cyl(.083,.022,(s*.16,-.03,z),mn,'calf_'+q,bis=.004) for z in(.475,)]
@@ -64,19 +64,38 @@ def visage(k,C,yeux,mt,mpeau,mn,lunettes):
     if lunettes:
         o=k.boite((.15,.02,.05),(0,-.162,1.684),lunettes,'head',(0,0,0),.018,5,courbe=5.5)
 def soldat(genre):
-    bpy.ops.wm.open_mainfile(filepath=f"/home/user/a3/out/{'sec' if genre=='cour' else 'athle'}.blend");O=bpy.data.objects;rig,C,T,Y=O['sq'],O['corps'],O['tissu'],O['yeux'];k=Kit(rig)
+    bpy.ops.wm.open_mainfile(filepath=f"/home/user/a3/out/athle.blend");O=bpy.data.objects;rig,C,T,Y=O['sq'],O['corps'],O['tissu'],O['yeux'];k=Kit(rig)
     noir=mat('noir',(.022,.023,.026),.5,usure=.35);cuir=mat('cuir',(.05,.04,.03),.6,usure=.3);peau=mat('peau',(.38,.2,.13),.5,pous=0);sem=mat('semelle',(.03,.028,.026),.85)
     if genre=='ami':
         tis=mat('tis',(.035,.06,.115),.85,tissu=120,camo=[(.018,.03,.062),(.075,.11,.17)]);g=mat('gil',(.045,.055,.07),.8,tissu=90,usure=.25);po=mat('poc',(.06,.07,.085),.85,tissu=90,usure=.2);cs=mat('cas',(.03,.085,.22),.5,usure=.7,camo=[(.02,.05,.12)]);bl=mat('cobalt',(.01,.13,.75),.45,usure=.2)
         k.garde(T,tis);visage(k,C,Y,mat('cag',(.05,.07,.1),.9,tissu=150),peau,noir,mat('lun',(.012,.02,.035),.06,.3,pous=0));casque(k,cs,noir);gilet(k,T,g,po,noir);ceinture(k,po,noir);membres(k,C,T,noir,cuir,sem,noir,genc=g);sac(k,mat('sacb',(.032,.055,.1),.85,tissu=90,usure=.25),noir)
         for s in(-1,1):k.boite((.022,.075,.085),(s*.262,-.02,1.4),bl,'upperarm_'+('l' if s>0 else 'r'),(0,s*-.72,0),.009,4,courbe=0)
         k.boite((.17,.01,.07),(0,.296,1.405),bl,'spine_03',(.05,0,0),.004);k.boite((.055,.045,.018),(0,.1,1.765),bl,'head',(.9,0,0),.006)
-    if genre=='fant':
+    if genre=='cour': # rapide : léger, cagoule claire, lunettes, sac plat
+        tis=mat('tis',(.10,.085,.075),.88,tissu=120,camo=[(.05,.04,.036),(.15,.12,.1)]);g=mat('gil',(.24,.03,.012),.7,tissu=90,usure=.4);po=mat('poc',(.045,.04,.038),.85,tissu=90,usure=.2);rg=mat('rouge',(1,.05,.02),.3,pous=0,lueur=(1,.06,.02))
+        k.garde(T,tis);visage(k,C,Y,mat('cag',(.26,.028,.012),.9,tissu=150),peau,noir,mat('lun',(.3,.06,.01),.08,.3,pous=0));gilet(k,T,g,po,noir,devant=2,radio=0,epais=.016);ceinture(k,po,noir);membres(k,C,T,noir,cuir,sem,noir,holster=0,genou=0)
+        k.boite((.16,.05,.24),(0,.18,1.3),g,'spine_03',(.05,0,0),.022);k.boite((.1,.012,.03),(0,.21,1.37),rg,'spine_03',(.05,0,0),.004)
+        for s in(-1,1):k.boite((.03,.05,.09),(s*.255,-.02,1.4),g,'upperarm_'+('l' if s>0 else 'r'),(0,s*-.72,0),.012,4)
+    if genre=='cost': # costaud : blindage épais, col et jambières
+        tis=mat('tis',(.045,.042,.044),.88,tissu=120,camo=[(.02,.019,.021),(.07,.06,.055)]);g=mat('gil',(.15,.012,.01),.42,.35,usure=1);ac=mat('acier',(.07,.07,.075),.4,.6,usure=1);po=mat('poc',(.045,.04,.038),.85,tissu=90,usure=.2);rg=mat('rouge',(1,.05,.02),.3,pous=0,lueur=(1,.06,.02))
+        k.garde(T,tis);visage(k,C,Y,mat('cag',(.03,.028,.028),.9,tissu=150),peau,noir,None);casque(k,ac,noir,0,1);gilet(k,T,g,po,noir,devant=3,radio=0,epais=.085);ceinture(k,po,noir);membres(k,C,T,noir,cuir,sem,noir,holster=0,genc=g)
+        k.boite((.18,.06,.17),(0,-.145,1.65),ac,'head',(.12,0,0),.03,5,courbe=5);k.boite((.13,.02,.016),(0,-.19,1.69),rg,'head',(0,0,0),.006,4,courbe=5);k.boite((.34,.2,.1),(0,.03,1.53),g,'spine_03',(0,0,0),.045,5);k.boite((.26,.03,.15),(0,-.24,1.0),g,'pelvis',(-.1,0,0),.025,4,courbe=.9)
+        for s in(-1,1):
+            q='l' if s>0 else 'r';k.boite((.1,.2,.2),(s*.29,-.02,1.44),g,'upperarm_'+q,(0,s*-.72,0),.04,5);k.boite((.02,.15,.05),(s*.345,-.02,1.46),ac,'upperarm_'+q,(0,s*-.72,0),.008);k.boite((.14,.05,.24),(s*.158,-.125,.36),ac,'calf_'+q,(.06,0,0),.03,4,courbe=2);k.boite((.15,.05,.24),(s*.135,-.14,.78),g,'thigh_'+q,(-.03,0,0),.03,4,courbe=1.6)
+        k.boite((.34,.17,.4),(0,.24,1.3),ac,'spine_03',(0,0,0),.05,5);[k.cyl(.06,.3,(s*.09,.35,1.3),g,'spine_03',bis=.02) for s in(-1,1)];k.boite((.05,.02,.16),(0,.345,1.32),rg,'spine_03',(0,0,0),.006)
+    if genre in('fant','boucl','lanc'):
         tis=mat('tis',(.055,.05,.05),.88,tissu=120,camo=[(.022,.02,.021),(.085,.07,.06)]);g=mat('gil',(.17,.014,.01),.5,usure=.8);po=mat('poc',(.045,.04,.038),.85,tissu=90,usure=.2);cs=mat('cas',(.19,.022,.018),.45,.2,usure=.8);rg=mat('rouge',(1,.05,.02),.3,pous=0,lueur=(1,.06,.02))
         k.garde(T,tis);visage(k,C,Y,mat('cag',(.03,.028,.028),.9,tissu=150),peau,noir,None);casque(k,cs,noir,0,1);gilet(k,T,g,po,noir,devant=2,radio=0,epais=.045);ceinture(k,po,noir);membres(k,C,T,noir,cuir,sem,noir,holster=0,genc=g)
         k.boite((.17,.055,.15),(0,-.142,1.655),cs,'head',(.12,0,0),.03,5,courbe=5);k.boite((.14,.02,.02),(0,-.184,1.687),rg,'head',(0,0,0),.007,4,courbe=5)
         for s in(-1,1):k.boite((.05,.14,.15),(s*.27,-.02,1.42),g,'upperarm_'+('l' if s>0 else 'r'),(0,s*-.72,0),.024,4);k.cyl(.02,.03,(s*.05,-.19,1.615),noir,'head',(1.2,0,s*.5))
         k.boite((.2,.1,.2),(0,.19,1.3),po,'spine_03',(0,0,0),.03);k.boite((.06,.01,.06),(0,.245,1.36),rg,'spine_03',(0,0,0),.004)
+        if genre=='boucl': # bouclier balistique à hublot, tenu devant le buste
+            ac=mat('acier',(.05,.05,.056),.42,.5,usure=1);k.boite((.62,.035,1.08),(.03,-.56,1.06),ac,'spine_02',(-.03,0,0),.05,5,courbe=.5);k.boite((.56,.02,.2),(.03,-.585,.86),g,'spine_02',(-.03,0,0),.008,3,courbe=.5);k.boite((.32,.02,.11),(.03,-.583,1.42),mat('vitre',(.01,.014,.02),.05,.4,pous=0),'spine_02',(-.03,0,0),.02,4,courbe=.5)
+            for x in(-.26,.32):k.boite((.03,.02,.9),(x,-.55,1.06),g,'spine_02',(-.03,0,0),.006)
+            k.boite((.3,.016,.02),(.03,-.592,1.2),rg,'spine_02',(-.03,0,0),.005,3,courbe=.5)
+        if genre=='lanc': # tube lance-grenades à l'épaule, munitions dans le dos
+            ac=mat('acier',(.05,.052,.045),.45,.5,usure=1);H=(math.pi/2,0,0);k.cyl(.075,1.0,(-.2,-.02,1.62),ac,'spine_03',H,bis=.012);k.cyl(.092,.14,(-.2,-.5,1.62),g,'spine_03',H,bis=.014);k.cyl(.088,.1,(-.2,.46,1.62),g,'spine_03',H,bis=.014);k.cyl(.055,.03,(-.2,-.575,1.62),rg,'spine_03',H);k.boite((.05,.14,.09),(-.2,-.1,1.53),noir,'spine_03',(0,0,0),.012)
+            for x in(-.07,0,.07):k.cyl(.032,.36,(x,.27,1.38),g,'spine_03',bis=.01);k.cyl(.033,.08,(x,.27,1.6),ac,'spine_03',r2=.006)
     return k,rig
 def assemble(k,rig):
     """Un seul objet haute définition, avec les poids du squelette"""

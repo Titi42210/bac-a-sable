@@ -16,7 +16,7 @@ for k in sys.argv[1:]:
         vide=X.sum(1)<.05;X[vide]=0;X[vide,D.argmin(1)[vide]]=1;X/=X.sum(1)[:,None]
         u,q=np.unique((P*2000).round().astype(int),axis=0,return_inverse=True);q=q.ravel();N=len(u);S=np.zeros((N,23));np.add.at(S,q,X);S/=S.sum(1)[:,None]
         E=np.concatenate([I[:,[0,1]],I[:,[1,2]],I[:,[2,0]]]);E=q[E];E=np.unique(np.sort(E,1),axis=0);E=E[E[:,0]!=E[:,1]];l=np.linalg.norm(u[E[:,0]]-u[E[:,1]],axis=1);w=1/(l+5)
-        for _ in range({'0':8,'1':4,'2':2}[n[-1]]):
+        for _ in range(({'0':8,'1':4,'2':2} if k in('ami','fant') else {'0':4,'1':2})[n[-1]]):
             T=np.zeros_like(S);G=np.zeros(N)
             for a,b in((0,1),(1,0)):np.add.at(T,E[:,a],S[E[:,b]]*w[:,None]);np.add.at(G,E[:,a],w)
             S=np.where(G[:,None]>0,.4*S+.6*T/np.maximum(G,1e-9)[:,None],S)

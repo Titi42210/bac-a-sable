@@ -1,6 +1,6 @@
 import sys,time,struct;from soldats import *;from fusil import fusil;import anim;from vue import *
 g=sys.argv[1];t0=time.time();S=bpy.context.scene;SORT='/home/user/a3/jeu/';import os;os.makedirs(SORT,exist_ok=True)
-NB={'ami':(7000,1600,420),'fant':(6000,1400,380),'fusil':(2200,420,110),'poteau3':(900,),'poutre3':(420,),'cage3':(2600,)}[g];TXS=(1024,512,256) if g in('ami','fant') else (512,256,128)
+NB={'ami':(7000,1600,420),'fant':(6000,1400,380),'cour':(1400,360),'cost':(1900,480),'boucl':(1600,440),'lanc':(1600,440),'fusil':(2200,420,110),'poteau3':(900,),'poutre3':(420,),'cage3':(2600,)}[g];TXS=(1024,512,256) if g in('ami','fant') else (512,256) if g in('cour','cost','boucl','lanc') else (512,256,128)
 FIXE={'poteau3':((900,8,8),.012),'poutre3':((420,8,8),.01),'cage3':((2600,8,8),.016)}
 vx=FIXE[g][1] if g in FIXE else (.0075 if g!='fusil' else .0035);fx=g in FIXE or g=='fusil'
 if fx:
@@ -49,7 +49,7 @@ for i,(nb,TX) in enumerate(zip(NB,TXS)):
     for p in b.data.polygons:p.use_smooth=True
     plein.hide_render=True
     for o in L:o.hide_render=True
-    m=bpy.data.materials.new('cu');m.use_nodes=True;n=m.node_tree.nodes.new('ShaderNodeTexImage');m.node_tree.nodes.active=n;b.data.materials.append(m);IM={};B.cage_extrusion=(.024,.03,.05)[i];B.max_ray_distance=(.07,.09,.14)[i]
+    m=bpy.data.materials.new('cu');m.use_nodes=True;n=m.node_tree.nodes.new('ShaderNodeTexImage');m.node_tree.nodes.active=n;b.data.materials.append(m);IM={};B.cage_extrusion=(.024,.03,.05)[i+3-max(3,0)*1 if 0 else min(2,i+(len(NB)==2))];B.max_ray_distance=(.07,.09,.14)[min(2,i+(len(NB)==2))]
     def cuit(nom,ty,ech,**kw):
         im=bpy.data.images.new(nom,TX,TX,float_buffer=True);im.colorspace_settings.name='Non-Color';n.image=im;S.cycles.samples=ech;bpy.ops.object.select_all(action='DESELECT');h.select_set(True);b.select_set(True);bpy.context.view_layer.objects.active=b;bpy.ops.object.bake(type=ty,**kw);a=np.empty(TX*TX*4,np.float32);im.pixels.foreach_get(a);IM[nom]=a.reshape(TX,TX,4)[...,:3]
     cuit('c','DIFFUSE',6,pass_filter={'COLOR'});cuit('n','NORMAL',3,normal_space='OBJECT',normal_r='NEG_X',normal_g='POS_Z',normal_b='POS_Y');cuit('r','ROUGHNESS',2);cuit('a','AO',24);cuit('e','EMIT',2);e=f'{g}{i}'

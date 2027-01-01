@@ -4,9 +4,9 @@ export const OSN = 23; const M = {}, X = new T.TextureLoader(); let base = 'mode
 export const sansCompte = u => { base = u; };
 export async function perso(k) {
   if (M[k]) return M[k]; const j = f => fetch(base + f).then(r => r.json()), b = f => fetch(base + f).then(r => r.arrayBuffer()), t = async (s, c) => { const q = await X.loadAsync(base + k + s + '.webp'); if (c) q.colorSpace = T.SRGBColorSpace; q.anisotropy = 4; return q; };
-  const [f, B, ...I] = await Promise.all([j(k + '.json'), b(k + '.bin'), ...[0, 1, 2].map(i => Promise.all([t(i + '_c', 1), t(i + '_n'), t(i + '_m')]))]), g = [0, 1, 2].map(i => { const d = f[k + i], q = new T.BufferGeometry(); let o = d.o; const a = (A, s, nb, norm) => { const r = new T.BufferAttribute(new A(B, o, d.v * nb), nb, norm); o += d.v * s; return r; };
+  const NV = ['cour', 'cost', 'boucl', 'lanc'].includes(k) ? [0, 1] : [0, 1, 2], [f, B, ...I] = await Promise.all([j(k + '.json'), b(k + '.bin'), ...NV.map(i => Promise.all([t(i + '_c', 1), t(i + '_n'), t(i + '_m')]))]), g = NV.map(i => { const d = f[k + i], q = new T.BufferGeometry(); let o = d.o; const a = (A, s, nb, norm) => { const r = new T.BufferAttribute(new A(B, o, d.v * nb), nb, norm); o += d.v * s; return r; };
     q.setAttribute('position', a(Float32Array, 12, 3)); q.setAttribute('normal', a(Int8Array, 4, 4, true)); q.setAttribute('uv', a(Uint16Array, 4, 2, true)); q.setAttribute('aOs', a(Uint8Array, 4, 4)); q.setAttribute('aPo', a(Uint8Array, 4, 4, true)); q.setIndex(new T.BufferAttribute(new Uint16Array(B, o, d.i), 1)); q.boundingSphere = new T.Sphere(new T.Vector3(0, 1, 0), 2); return q; });
-  return M[k] = [0, 1, 2].map(i => ({ g: g[i], c: I[i][0], n: I[i][1], m: I[i][2] }));
+  return M[k] = NV.map(i => ({ g: g[i], c: I[i][0], n: I[i][1], m: I[i][2] }));
 }
 export async function gestes(k) { const [j, b] = await Promise.all([fetch(base + k + '_anim.json').then(r => r.json()), fetch(base + k + '_anim.bin').then(r => r.arrayBuffer())]); const s = new Uint16Array(b), H = j.n[0], W = OSN * 3, d = new Uint16Array(W * H * 4); d.set(s); const t = new T.DataTexture(d, W, H, T.RGBAFormat, T.HalfFloatType); t.minFilter = t.magFilter = T.NearestFilter; t.needsUpdate = true; return { t, clips: j.clips }; }
 const SQ = `uniform highp sampler2D tOs;
