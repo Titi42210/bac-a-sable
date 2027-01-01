@@ -76,7 +76,8 @@ function home(){
   $('max').innerHTML=[0,1,2,3,4,5,6].filter(n=>!n||n>=S.round).map(n=>`<button data-m="${n}" aria-pressed="${S.max===n}">${n||'Libre'}</button>`).join('');
   $('next').hidden=!all||S.fin;$('finir').hidden=!all||S.fin;$('rejouer').hidden=$('prolonger').hidden=!S.fin;
   $('reset').hidden=!vu||S.fin;$('sure').hidden=true;$('add').hidden=$('add').hidden||(invite&&S.players.some(p=>p.k===I.moi));if(invite)for(const i of['reglages','next','finir','rejouer','prolonger','reset'])$(i).hidden=true;$('parity').disabled=invite;etatLien();
-  $('hist').innerHTML=S.round>1?`<div style="overflow-x:auto"><table><tr><th>Manche</th>${S.players.map(p=>`<th>${esc(p.name)}</th>`).join('')}</tr>${Array.from({length:S.round},(_,r)=>`<tr><td>${r+1}</td>${S.players.map(p=>`<td>${p.scores[r]?p.scores[r].pts:'–'}</td>`).join('')}</tr>`).join('')}<tr><td>Total</td>${S.players.map(p=>`<td>${sum(p)}</td>`).join('')}</tr></table></div>`:'';
+  const M=Array.from({length:S.round},(_,r)=>r),top=M.map(r=>Math.max(...S.players.map(p=>p.scores[r]?p.scores[r].pts:-1)));
+  $('hist').innerHTML=vu&&(S.round>1||S.fin)?`<h3>${S.fin?'Classement final':'Classement'}</h3><div style="overflow-x:auto"><table class="clas"><tr><th></th><th>Joueur</th>${M.map(r=>`<th>M${r+1}</th>`).join('')}<th>Total</th></tr>${rang.map(({p,rang})=>`<tr><td>${rang}</td><td>${esc(p.name)}</td>${M.map(r=>{const d=p.scores[r];return`<td${d&&d.pts===top[r]&&!seul?' class="top"':''}>${d?d.pts:'–'}</td>`}).join('')}<td>${sum(p)}</td></tr>`).join('')}</table></div>${seul?'':'<p class="soft">Souligné : le meilleur score de la manche.</p>'}`:'';
 }
 function histoire(){
   vue('histo');$('sur2').hidden=true;scrollTo(0,0);
