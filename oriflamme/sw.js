@@ -1,5 +1,5 @@
 // Garde le guide utilisable sans réseau. Changer CACHE à chaque nouvelle version, et VERSION dans js/app.js.
-const CACHE = 'oriflamme-5';
+const CACHE = 'oriflamme-6';
 const FICHIERS = ['./', 'style.css', 'manifest.webmanifest', 'js/regles.js', 'js/contenu.js', 'js/chapitres.js', 'js/mecanismes.js', 'js/drapeau.js', 'js/outils.js', 'js/app.js',
   'images/cavalier.webp', 'images/ville.webp', 'images/velin.webp', ...['debut', 'or', 'armee', 'fiefs', 'royaume', 'heros', 'mer', 'secrets', 'mecanismes', 'combat', 'quetes', 'rues'].map(n => `images/${n}.webp`), 'icones/oriflamme-192.png',
   'polices/grenze-gotisch.woff2', 'polices/alegreya.woff2', 'polices/alegreya-sans-500.woff2', 'polices/alegreya-sans-700.woff2'];

@@ -1,6 +1,6 @@
 // Tout le texte du guide. f : 2 = recoupé par plusieurs sources, 1 = une seule source.
 window.CONTENU = {
-  verifie: '30 décembre 2026',
+  verifie: '31 décembre 2026',
   envies: [{ titre: 'Garder mes villes fidèles' }],
   plans: [
     { id: 'conquise', nom: 'Je viens de la prendre', but: 'Passer les premiers jours sans révolte.', etapes: [
