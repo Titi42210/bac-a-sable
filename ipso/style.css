@@ -21,7 +21,7 @@ input[type=text],input[type=search]{font:500 17px Outfit,system-ui,sans-serif;mi
 #players{position:relative}
 .pl{position:relative;background:var(--deep);border-radius:20px;padding:14px 16px;margin:12px 0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center}
 .pl b{font-size:21px;overflow-wrap:anywhere}.pl strong{font-size:36px;line-height:1;font-weight:900}
-.pl .act{display:flex;gap:8px;grid-column:1/-1;margin-top:6px}.pl .act>:first-child{flex:1}
+.pl .act{display:flex;flex-wrap:wrap;gap:8px;grid-column:1/-1;margin-top:6px}.pl .act>:first-child{flex:1}
 .switch{display:flex;gap:12px;align-items:center;min-height:48px;cursor:pointer}
 .switch input{width:26px;height:26px;accent-color:var(--or);flex:none}
 .line{margin:14px 0}
@@ -72,3 +72,4 @@ h3{font-size:22px;margin:24px 0 8px}
 .st button[aria-pressed=true]{background:var(--or);color:var(--navy);outline:0}
 .note .soft,.soft .soft{opacity:1}
 .clas tr:last-child td:first-child{font-weight:900}
+#max button{font-size:15px}
