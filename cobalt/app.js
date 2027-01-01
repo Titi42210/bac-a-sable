@@ -3,6 +3,7 @@ import { Partie, robot, LARG } from './sim.js';
 import { DIFFICULTES, gainDiff, NIVEAUX, MONDES, AMELIOS, BONUS, BOSS, ARMES, prix } from './niveaux.js';
 import { Rendu } from './rendu.js';
 import { Son } from './son.js';
+import { ecris, lis, fusionne, resume } from './transfert.js';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)], CLE = 'cobalt-sauvegarde';
 let S = { or: 0, am: {}, et: {}, rec: 0, son: true, aide: 0, armes: ['fusil'], dep: 'fusil', diff: 1 };
 try { S = { ...S, ...JSON.parse(localStorage.getItem(CLE) || '{}') }; } catch {}
@@ -52,6 +53,23 @@ function difficulte() {
   const maj = () => { R.menace = S.diff; glisse(); $('#diffVal').textContent = `${Math.round(S.diff * 100)} %`; $('#diffOr').textContent = `Pièces gagnées : ${Math.round(gainDiff(S.diff) * 100)} %`; $$('#diffs button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.m === S.diff)); };
   $('#curseur').value = Math.round(S.diff * 100); $('#curseur').oninput = e => { S.diff = e.target.value / 100; garde(); maj(); }; $$('#diffs button').forEach(b => b.onclick = () => { S.diff = +b.dataset.m; $('#curseur').value = S.diff * 100; garde(); maj(); }); maj(); montre('difficulte');
 }
+// Transférer sa partie : envoyer par QR code ou lien, recevoir en ouvrant le lien ou en le collant
+function transfert(recu) {
+  $('#trEnvoi').hidden = !!recu; $('#trRecu').hidden = !recu; $('#trErr').textContent = ''; $('#trCode').value = '';
+  if (recu) {
+    $('#trTitre').textContent = 'Partie reçue'; $('#trLa').textContent = resume(recu); $('#trMoi').textContent = resume(S);
+    $('#trOui').onclick = () => { S = fusionne(S, recu); garde(); window.__cobalt.S = S; son.joue('gagne'); mondeVu = onglet = Math.floor((suivant() - 1) / 10); lanceDemo(); accueil(); };
+  } else {
+    const lien = location.origin + location.pathname + '#partie=' + ecris(S); $('#trTitre').textContent = 'Transférer ma partie'; $('#trIci').textContent = 'Ta partie : ' + resume(S) + '.';
+    $('#qr').hidden = typeof qrcode !== 'function'; if (!$('#qr').hidden) { const q = qrcode(0, 'M'); q.addData(lien); q.make(); $('#qr').innerHTML = `<img alt="QR code du lien de ta partie" src="${q.createDataURL(6, 12)}">`; }
+    const b = $('#trCopie'); b.textContent = 'Copier le lien'; b.onclick = async () => { try { await navigator.clipboard.writeText(lien); b.textContent = 'Lien copié'; } catch { $('#trCode').value = lien; $('#trCode').select(); $('#trErr').textContent = 'Copie impossible ici. Le lien est sélectionné ci-dessous : copie-le à la main.'; } };
+    $('#trPartage').hidden = !navigator.share; $('#trPartage').onclick = () => navigator.share({ title: 'Ma partie Escouade Cobalt', url: lien }).catch(() => {});
+    $('#trCode').oninput = e => { const v = e.target.value.trim(), r = v && lis(v); if (r) transfert(r); else $('#trErr').textContent = v ? 'Ce lien ne contient pas de partie complète. Recopie-le en entier.' : ''; };
+  }
+  montre('transfert');
+}
+$('#aTransfert').onclick = () => transfert(); $$('#transfert .retour').forEach(b => b.onclick = accueil);
+addEventListener('hashchange', () => { if (location.hash.startsWith('#partie=')) location.reload(); });
 let volet = 'amelios';
 function arsenal() {
   roule($('#bourse'), S.or, ' pièces'); $('#amelios').hidden = volet !== 'amelios'; $('#armes').hidden = volet !== 'armes'; $$('#volets button').forEach(b => { b.setAttribute('aria-selected', b.dataset.v === volet); b.onclick = () => { volet = b.dataset.v; arsenal(); }; });
@@ -106,4 +124,4 @@ function boucle(t) {
   if (P.etat === 'bonus' && ecran !== 'bonus') { fini += dt; if (fini > .7) { fini = 0; choixBonus(); } } else if ((P.etat === 'gagne' || P.etat === 'perdu') && !ecran) { fini += dt; if (fini > 1.3) fin(); }
 }
 window.__cobalt = { get P() { return P; }, R, S, joue, robot, niveaux: NIVEAUX };
-lanceDemo(); accueil(); requestAnimationFrame(boucle); document.body.classList.add('pret'); setTimeout(() => $('#charge').remove(), 600);
+lanceDemo(); accueil(); if (location.hash.startsWith('#partie=')) { const r = lis(location.hash.slice(1)); history.replaceState(null, '', location.pathname + location.search); if (r) transfert(r); else { transfert(); $('#trErr').textContent = 'Le lien reçu est incomplet. Recopie-le en entier.'; } } requestAnimationFrame(boucle); document.body.classList.add('pret'); setTimeout(() => $('#charge').remove(), 600);

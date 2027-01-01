@@ -88,6 +88,8 @@ em{font-style:normal;color:#ffffff30}em.oui{color:var(--or)}
 #geste{position:absolute;left:50%;bottom:16%;width:150px;height:44px;margin-left:-75px}#geste::before{content:"";position:absolute;left:50%;width:44px;height:44px;margin-left:-22px;border-radius:50%;background:#ffffffc9;animation:glisse 1.1s infinite ease-in-out alternate}@keyframes glisse{from{transform:translateX(-62px)}to{transform:translateX(62px)}}
 #flottants{position:fixed;inset:0;pointer-events:none;overflow:hidden}#flottants div{position:absolute;opacity:0;font-weight:700;font-size:40px;line-height:1;color:#a9d0ff;text-shadow:0 2px 10px #000c,0 0 2px #000}#flottants .moins{color:var(--rouge);font-size:28px}#flottants .fois{font-size:104px;color:var(--or)}#flottants .bon{color:#fff;font-size:30px}
 #diffs{display:grid;grid-template-columns:1fr 1fr;gap:8px}.ar.di{grid-template-columns:1fr;padding:9px 14px}#mesure{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:baseline;background:var(--verre2);border-radius:14px;padding:12px 16px}#mesure label{font-size:22px;font-weight:700}#mesure b{font-size:28px;color:var(--or);font-variant-numeric:tabular-nums}#curseur{grid-column:1/3;width:100%;height:44px;accent-color:var(--or)}.fin{font-size:20px;font-weight:600;min-height:46px;padding-block:8px}
+#trEnvoi,#trRecu{display:flex;flex-direction:column;gap:12px}#qr{align-self:center;background:#fff;border-radius:16px;padding:6px;line-height:0}#qr img{width:min(58vw,232px);height:auto;image-rendering:pixelated}#trEnvoi label{margin-top:10px}#trCode{min-height:50px;border-radius:14px;border:0;padding:8px 14px;background:var(--verre2);color:var(--clair);font:inherit;width:100%}#trErr{color:var(--rouge)}#trErr:empty{display:none}#trRecu dl{margin:0;background:var(--verre2);border-radius:14px;padding:12px 16px}#trRecu dt{font-size:22px;font-weight:700}#trRecu dd{margin:0 0 10px;color:var(--doux)}#trRecu dd:last-child{margin:0}
+[hidden]{display:none!important}
 .erreur{margin:auto;max-width:22em;font-size:22px;padding:20px}
 @media (min-width:800px){.bas{align-items:flex-start;justify-content:center;padding-left:7vw;background:linear-gradient(90deg,#0b0f14f0,#0b0f14a8 30%,#0b0f1400 58%)}#niveaux .col,#arsenal .col{max-width:620px}#niveaux #liste{grid-template-columns:1fr 1fr}}
 @media (max-height:640px){h1{font-size:54px}.intro{display:none}.principal.gros{padding-block:10px}}
@@ -120,7 +122,7 @@ em{font-style:normal;color:#ffffff30}em.oui{color:var(--or)}
   <button id="infini" class="gros"><b>Mode infini</b><span></span></button>
   <div class="deux"><button id="aNiveaux" class="gros"><b>Niveaux</b><span></span></button><button id="aArsenal" class="gros"><b>Arsenal</b><span></span></button></div>
   <button id="aDiff" class="gros plein fin"></button>
-  <div class="pied"><a class="simple" href="../index.html">Retour au site</a><button class="simple bSon"></button></div>
+  <div class="pied"><a class="simple" href="../index.html">Retour au site</a><button id="aTransfert" class="simple">Transférer ma partie</button><button class="simple bSon"></button></div>
 </div></section>
 
 <section id="niveaux" class="ecran voile" hidden><div class="col">
@@ -136,6 +138,15 @@ em{font-style:normal;color:#ffffff30}em.oui{color:var(--or)}
   <div id="mesure"><label for="curseur">Régler moi-même</label><b id="diffVal"></b><input id="curseur" type="range" min="40" max="250" step="5"><span id="diffOr" class="doux"></span></div><button class="gros plein retour">Retour</button>
 </div></section>
 
+<section id="transfert" class="ecran voile" hidden><div class="col">
+  <div class="tete"><h2 id="trTitre"></h2><button class="simple retour">Retour</button></div>
+  <div id="trEnvoi"><p id="trIci" class="doux"></p><div id="qr"></div><p>Scanne ce code avec l’appareil photo de l’autre appareil, ou envoie-lui le lien.</p>
+    <button id="trCopie" class="gros principal plein">Copier le lien</button><button id="trPartage" class="gros plein">Envoyer le lien</button>
+    <label for="trCode">Tu as déjà un lien ? Colle-le ici.</label><input id="trCode" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Lien de ta partie"><p id="trErr" role="alert"></p></div>
+  <div id="trRecu" hidden><dl><dt>Partie reçue</dt><dd id="trLa"></dd><dt>Sur cet appareil</dt><dd id="trMoi"></dd></dl><p class="doux">Le jeu garde le meilleur des deux. Tu ne perds rien.</p>
+    <button id="trOui" class="gros principal plein">Récupérer la partie</button><button class="gros plein retour">Ne rien changer</button></div>
+</div></section>
+
 <section id="bonus" class="ecran voile" hidden><div class="col"><h2 id="bonusTitre"></h2><p class="doux">Choisis un renfort pour la suite.</p><div id="cartes"></div></div></section>
 
 <section id="pause" class="ecran voile" hidden><div class="col"><h2>Pause</h2>
@@ -146,6 +157,7 @@ em{font-style:normal;color:#ffffff30}em.oui{color:var(--or)}
   <button id="resSuite" class="gros principal plein"></button><button id="resRejouer" class="gros plein">Rejouer</button><button id="resDiff" class="gros plein fin">Changer la difficulté</button><div class="deux"><button id="resArsenal" class="gros plein">Arsenal</button><button id="resMenu" class="gros plein">Menu</button></div>
 </div></section>
 </main>
+<script src="../js/qrcode.js" defer></script>
 <script type="module" src="app.js"></script>
 </body>
 </html>
