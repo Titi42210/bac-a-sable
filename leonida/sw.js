@@ -1,6 +1,6 @@
 // Garde le guide utilisable sans réseau. Changer CACHE à chaque nouvelle version.
-const CACHE = 'leonida-20', TUILES = 'leonida-tuiles-2';
-const FICHIERS = ['./', 'style.css', 'manifest.webmanifest', 'js/icones.js', 'js/etat.js', 'js/carte.js', 'js/qrcode.js', 'js/app.js', 'data/guide.json', 'data/carte.json', 'data/lieux.json', 'data/blindes.json', 'data/secteurs.json', 'data/argent.json', 'data/rues.json', 'data/tenues.json', 'data/especes.json', '../data/gta6-secrets.json', 'polices/archivo.woff2', 'icones/leonida-202.png',
+const CACHE = 'leonida-21', TUILES = 'leonida-tuiles-2';
+const FICHIERS = ['./', 'style.css', 'manifest.webmanifest', 'js/icones.js', 'js/etat.js', 'js/carte.js', 'js/qrcode.js', 'js/app.js', 'data/guide.json', 'data/carte.json', 'data/lieux.json', 'data/blindes.json', 'data/secteurs.json', 'data/argent.json', 'data/rues.json', 'data/tenues.json', 'data/especes.json', '../data/gta6-secrets.json', 'polices/archivo.woff2', 'icones/leonida-212.png',
   ...['hero', 'secrets', 'vehicules', 'armes', 'animaux', 'collection', 'histoire', 'codes', 'coffres', 'activites'].map(n => `images/${n}.webp`)];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FICHIERS.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('leonida-') && x !== CACHE && x !== TUILES).map(x => caches.delete(x)))).then(() => self.clients.claim())));
