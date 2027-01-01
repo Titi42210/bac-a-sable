@@ -1,6 +1,6 @@
 (async function () {
   'use strict';
-  const VERSION = 14;
+  const VERSION = 15;
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const e = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const norme = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’`]/g, "'").toLowerCase();
@@ -12,8 +12,8 @@
 
   // ================= Données =================
   const charger = f => fetch(f).then(r => { if (!r.ok) throw new Error(f); return r.json(); });
-  let G, C, S, X, B, Z, A, R;
-  try { [G, C, X, B, Z, A, R, S] = await Promise.all([charger('data/guide.json'), charger('data/carte.json'), charger('data/lieux.json'), charger('data/blindes.json'), charger('data/secteurs.json'), charger('data/argent.json'), charger('data/rues.json'), charger('../data/gta6-secrets.json').catch(() => ({ elements: [], sources: {}, absent: true }))]); }
+  let G, C, S, X, B, Z, A, R, T;
+  try { [G, C, X, B, Z, A, R, T, S] = await Promise.all([charger('data/guide.json'), charger('data/carte.json'), charger('data/lieux.json'), charger('data/blindes.json'), charger('data/secteurs.json'), charger('data/argent.json'), charger('data/rues.json'), charger('data/tenues.json'), charger('../data/gta6-secrets.json').catch(() => ({ elements: [], sources: {}, absent: true }))]); }
   catch { $('#page').innerHTML = '<div class="vide"><h1>Le guide ne se charge pas</h1><p>Vérifie ta connexion, puis recharge la page.</p><button class="bouton vif" onclick="location.reload()">Recharger</button></div>'; return; }
 
   const CAT = {}, LIEU = {};
@@ -60,12 +60,12 @@
     histoire: ['Histoire', 'book-open', 'histoire'], missions: ['Missions annexes', 'users', 'histoire'], defis: ['Défis', 'medal', 'activites'], trophees: ['Trophées', 'trophy', 'collection'], cent: ['Objectif 100 %', 'percent', 'hero'],
     secrets: ['Secrets', 'sparkles', 'secrets'], lieux: ['Lieux insolites', 'camera', 'activites'], collections: ['Collections', 'gem', 'collection'], animaux: ['Animaux', 'paw-print', 'animaux'],
     armes: ['Armes', 'crosshair', 'armes'], vehicules: ['Véhicules', 'car-front', 'vehicules'], blindes: ['Véhicules blindés', 'shield-check', 'vehicules'],
-    argent: ['Argent facile', 'banknote', 'coffres'],
+    argent: ['Argent facile', 'banknote', 'coffres'], tenues: ['Tenues', 'shirt', 'collection'],
     rues: ['Rues', 'signpost', 'activites'],
     codes: ['Codes de triche', 'gamepad-2', 'codes'], coffres: ['Coffres et digicodes', 'vault', 'coffres'], activites: ['Activités', 'flag', 'activites'], radios: ['Radios', 'radio', 'vehicules'],
     notes: ['Mes notes', 'notebook-pen', 'hero'], reglages: ['Synchro et réglages', 'settings', 'hero'],
   };
-  const MENU = [['', ['accueil', 'carte', 'autour', 'rues']], ['Progresser', ['histoire', 'missions', 'defis', 'trophees', 'cent']], ['Chercher', ['secrets', 'lieux', 'collections', 'animaux']], ['S\'équiper', ['argent', 'armes', 'vehicules', 'blindes']], ['Sous la main', ['codes', 'coffres', 'activites', 'radios', 'notes', 'reglages']]];
+  const MENU = [['', ['accueil', 'carte', 'autour', 'rues']], ['Progresser', ['histoire', 'missions', 'defis', 'trophees', 'cent']], ['Chercher', ['secrets', 'lieux', 'collections', 'animaux']], ['S\'équiper', ['argent', 'armes', 'vehicules', 'blindes', 'tenues']], ['Sous la main', ['codes', 'coffres', 'activites', 'radios', 'notes', 'reglages']]];
   const total = () => { const s = new Set(Object.values(IDS).flat()); return compte([...s]); };
   const pc = ([a, b]) => b ? (a === b ? 100 : Math.min(99, Math.floor(a / b * 100))) : 0;
   const barre = c => `<span class="barre"><i style="--p:${c[1] ? c[0] / c[1] : 0}"></i></span>`;
@@ -110,7 +110,7 @@
       <div id="sommaire"><a class="tuile carte" href="#/carte"><span><strong>Ouvrir la carte</strong><small>${nb(C.lieux.length)} lieux placés avec leurs coordonnées dans le jeu</small></span>${ic('map', 'geant')}</a>
       <a class="tuile carte autour" href="#/autour"><span><strong>Autour de moi</strong><small>Choisis ton secteur, fais cinq choses, passe au suivant</small></span>${ic('locate', 'geant')}</a>
       <div class="tuiles">${['secrets', 'lieux', 'collections', 'argent', 'vehicules', 'blindes', 'armes', 'histoire', 'animaux', 'activites', 'coffres'].map(k => tuile(k)).join('')}</div>
-      <div class="raccourcis">${lien('codes', plur(plat(G.codes, 'l').length, 'combinaison'))}${lien('missions', compte(IDS.missions).join(' sur '))}${lien('defis', compte(IDS.defis).join(' sur '))}${lien('trophees', compte(IDS.trophees).join(' sur '))}${lien('cent', 'Les compteurs du 100 %')}${lien('radios', plur(G.radios.length, 'station'))}${lien('notes', plur(Object.keys(ETAT.tout.m || {}).length, 'note'))}${lien('reglages', dire()[0])}</div></div></div>`;
+      <div class="raccourcis">${lien('tenues', plur(T.tenues.length, 'look') + ' et leurs boutiques')}${lien('codes', plur(plat(G.codes, 'l').length, 'combinaison'))}${lien('missions', compte(IDS.missions).join(' sur '))}${lien('defis', compte(IDS.defis).join(' sur '))}${lien('trophees', compte(IDS.trophees).join(' sur '))}${lien('cent', 'Les compteurs du 100 %')}${lien('radios', plur(G.radios.length, 'station'))}${lien('notes', plur(Object.keys(ETAT.tout.m || {}).length, 'note'))}${lien('reglages', dire()[0])}</div></div></div>`;
   };
 
   VUES.histoire = () => {
@@ -240,6 +240,42 @@
     return [banniere('rues', `${RUES.length} rues à ouvrir sur la carte, avec ce qu'on y trouve.`) + `<div class="cadre">${outils(F, 'Chercher une rue, un quartier', '', false)}<div class="onglets quatre">${[['toutes', 'Toutes'], ['axes', 'Axes'], ['noms', 'Rues'], ['num', 'N°']].map(([k, t]) => `<button data-act="filtre" data-v="${k}" aria-pressed="${f === k}">${t}</button>`).join('')}</div>`,
       (l || rien()) + `<p class="sources">Le jeu compte environ 400 noms de rues : les autres n'ont pas encore de position fiable. « À confirmer » : un seul indice situe la rue. Un tracé peut être incomplet. Positions tirées de la carte de Yanis v18 et des repères de <a href="https://map.gtadb.org" target="_blank" rel="noopener">gtadb.org</a> (CC BY 4.0), et de GTAVIMap par jeanropke.</p>`];
   };
+
+  // ---- Tenues : les pièces rangées par boutique, et les visuels personnels (jamais dans le dépôt)
+  const QUI = { L: 'Lucia', J: 'Jason' }, TENUE = Object.fromEntries(T.tenues.map(t => [t.id, t])), PHOTO = /^data:image\/(webp|jpeg|png);base64,[\w+/=]+$/;
+  const photo = i => { const v = ETAT.lit('p', i); return PHOTO.test(v || '') ? v : ''; };
+  const adresse = i => { const [z, r] = T.lieux[i]; return z + (r ? ', vers ' + r : ''); };
+  const nuancier = t => `<span class="nuancier">${t.c.map(c => `<i style="background:${e(c)}"></i>`).join('')}</span>`;
+  VUES.tenues = () => {
+    const F = filtre('tenues'), f = F.f || 'L', s = F.t;
+    const l = T.tenues.filter(t => t.v === f && (!s || (s === 'petit' ? t.t && t.t <= 150 : s === 'photo' ? photo(t.id) : t.st === s)) && garde({ q: F.q }, '', t.n, t.note, ...t.p.flatMap(p => [p[0], p[1], p[4], p[2] ? T.boutiques[p[2]][0] : '']))).sort((a, b) => !!photo(b.id) - !!photo(a.id));
+    const carte = t => { const p = photo(t.id), n = t.r.length; return `<button class="look ${p ? 'image' : ''}" data-act="tenue" data-v="${t.id}">${p ? `<img src="${p}" alt="" loading="lazy">` : nuancier(t)}<span><strong>${e(t.n)}</strong><small>${t.t ? nb(t.t) + ' $' : 'Gratuite'}${n ? '. ' + plur(n, 'boutique') : ''}</small></span></button>`; };
+    const styles = T.styles.filter(([k]) => T.tenues.some(t => t.v === f && t.st === k)), photos = T.tenues.some(t => t.v === f && photo(t.id));
+    return [banniere('tenues', 'Chaque look pièce par pièce, et où acheter quoi.') + `<div class="cadre">${outils(F, 'Chercher un look, un vêtement, une boutique', '', false)}<div class="onglets">${Object.entries(QUI).map(([k, t]) => `<button data-act="qui" data-v="${k}" aria-pressed="${f === k}">${t}</button>`).join('')}</div>${puces([['', 'Tout'], ...(photos ? [['photo', 'Avec visuel']] : []), ['petit', 'Moins de 150 $'], ...styles], s, 'style')}`,
+      (l.length ? `<div class="looks">${l.map(carte).join('')}</div>` : rien()) + `<section class="bloc"><div class="tete"><h2>Tes visuels</h2></div><p class="intro">Ouvre une tenue pour y mettre ton image. Elle reste dans ta mémoire à toi et suit ta synchro, sans être publiée sur le site.</p><div class="boutons"><label class="bouton">${ic('upload')}Ouvrir un paquet de visuels<input type="file" id="importer" accept=".json,application/json" class="cache"></label></div></section>
+      <section class="bloc"><div class="tete"><h2>Bon à savoir</h2></div><ul class="guide"><li>Un mannequin te plaît ? Le bouton Y de la manette Xbox permet d'essayer toute sa tenue d'un coup.</li><li>Ta garde-robe garde jusqu'à 15 tenues, et le coffre de chaque voiture à toi en garde 5.</li><li>Après un braquage, la police cherche tes vêtements : changer de haut et de bas aide à la semer.</li><li>Les prix peuvent varier d'une partie à l'autre.</li></ul></section>
+      <p class="sources">Prix et boutiques relevés par des joueurs, non vérifiés dans le jeu : ${Object.values(T.sources).map(([t, u]) => `<a href="${lienSur(u)}" target="_blank" rel="noopener">${e(t)}</a>`).join(', ')}. Le parcours choisit les adresses les plus proches entre elles. Toutes les adresses d'une enseigne ne vendent peut-être pas les mêmes pièces.</p>`];
+  };
+  function montrerTenue(i) {
+    const t = TENUE[i]; if (!t) return; const im = photo(i), src = T.sources[t.src];
+    const piece = p => `<li><span><b>${e(p[0])}</b><small>${[p[1], p[5]].filter(Boolean).map(e).join('. ')}${p[4] ? `<em lang="en">${e(p[4])}</em>` : ''}</small></span><strong>${p[3] ? nb(p[3]) + ' $' : p[2] ? 'Prix inconnu' : ''}</strong></li>`;
+    const arret = ([k, id], n) => { const [nom, ids] = T.boutiques[k]; return `<section class="arret"><div class="arret-t"><i>${n + 1}</i><span><strong>${e(nom)}</strong><small>${e(adresse(id))}</small></span><button class="voir" data-act="boutique" data-ids="${id}" data-titre="${e(nom)}" aria-label="Voir ${e(nom)} sur la carte">${ic('map-pin')}</button></div><ul class="pieces">${t.p.filter(p => p[2] === k).map(piece).join('')}</ul>${ids.length > 1 ? `<button class="lien" data-act="boutique" data-ids="${ids.join(',')}" data-titre="${e(nom)}">Voir les ${ids.length} adresses</button>` : ''}</section>`; };
+    const reste = t.p.filter(p => !p[2]), manque = t.part;
+    feuille(`<div class="look-haut">${im ? `<img src="${im}" alt="Visuel de la tenue ${e(t.n)}">` : ''}<div><p class="qui">${QUI[t.v]}</p><h2>${e(t.n)}</h2>${im ? '' : nuancier(t)}<p class="total">${t.t ? `${manque ? 'À partir de ' : ''}${nb(t.t)} $` : 'Gratuite'}</p>${t.note ? `<p class="intro">${e(t.note)}</p>` : ''}${t.ult ? '<p class="note">Stock 305 demande l\'édition Ultimate.</p>' : ''}${t.r.length > 1 ? `<button class="bouton vif" data-act="parcours" data-v="${i}">${ic('map-pin')}Voir les ${t.r.length} boutiques sur la carte</button>` : ''}</div></div>
+      ${t.r.map(arret).join('')}${reste.length ? `<section class="arret"><div class="arret-t"><span><strong>Pas en boutique</strong></span></div><ul class="pieces">${reste.map(piece).join('')}</ul></section>` : ''}
+      <div class="boutons"><label class="bouton">${ic('camera')}${im ? 'Changer le visuel' : 'Ajouter un visuel'}<input type="file" id="photo" data-v="${i}" accept="image/*" class="cache"></label>${im ? `<button class="bouton" data-act="oter-photo" data-v="${i}">${ic('x')}<span>Retirer le visuel</span></button>` : ''}<a class="bouton" href="${lienSur(src[1])}" target="_blank" rel="noopener">${ic('book-open')}${e(t.src === 'V' ? 'Voir le lookbook' : 'Guide : ' + src[0])}</a></div>`, 'tenue');
+    D.scrollTop = 0;
+  }
+  async function poserPhoto(i, f) {
+    try {
+      const b = await createImageBitmap(f), k = Math.min(1, 640 / b.width, 1000 / b.height), c = document.createElement('canvas'); c.width = Math.round(b.width * k); c.height = Math.round(b.height * k);
+      c.getContext('2d').drawImage(b, 0, 0, c.width, c.height); let v = c.toDataURL('image/webp', .72); if (!v.startsWith('data:image/webp')) v = c.toDataURL('image/jpeg', .72);
+      // la mémoire du navigateur est limitée : on s'arrête avant de gêner les coches
+      const pris = Object.values(ETAT.tout.p || {}).reduce((n, x) => n + x.length, 0) - (photo(i).length || 0);
+      if (pris + v.length > 3e6) return annoncer('Plus de place : retire d\'abord un visuel');
+      ETAT.modifier({ ['p/' + i]: v }); rendre(true); montrerTenue(i); annoncer('Visuel ajouté');
+    } catch { annoncer('Cette image ne s\'ouvre pas'); }
+  }
 
   // ---- Autour de moi : tout ce qui se trouve dans un secteur, quelle que soit sa rubrique
   const SECTEURS = plat(Z, 'l'), SECT = Object.fromEntries(SECTEURS.map(s => [s.id, s]));
@@ -599,7 +635,7 @@
   let INDEX = null;
   function index() {
     const a = (t, s, r, id, k) => ({ t, s, r, id, k, c: norme(t + ' ' + s), n: norme(t) });
-    INDEX = [...SECRETS.map(s => a(s.nom, s.region, 'secrets', s.id)), ...['visiter', 'faire', 'epaves'].flatMap(k => plat(X[k], 'l').map(x => a(x.nom, x.en || zoneL(x), 'lieux', x.id, k === 'epaves' ? 'vehicules' : k))), ...RUES.map(r => a(r.n, 'Rue ' + r.c, 'rue', r.i)), ...['coups', 'butins', 'autos'].flatMap(k => plat(A[k], 'l').map(x => a(x.nom, x.gain + ', argent', 'argent', x.id, k))), ...['voitures', 'versions'].flatMap(k => plat(B[k], 'l').map(x => a(x.nom, x.t + (k === 'versions' ? ', version de joueurs' : ', blindé pare-balles'), 'blindes', x.id, k))), ...G.armes.map(x => a(x.nom, x.type, 'armes', x.id, 'serie')), ...G.uniques.map(x => a(x.nom, x.lieu, 'armes', x.id, 'uniques')), ...G.equipement.map(x => a(x.nom, x.en, 'armes', x.id, 'equip')),
+    INDEX = [...SECRETS.map(s => a(s.nom, s.region, 'secrets', s.id)), ...['visiter', 'faire', 'epaves'].flatMap(k => plat(X[k], 'l').map(x => a(x.nom, x.en || zoneL(x), 'lieux', x.id, k === 'epaves' ? 'vehicules' : k))), ...RUES.map(r => a(r.n, 'Rue ' + r.c, 'rue', r.i)), ...T.tenues.map(t => a(t.n, `Tenue de ${QUI[t.v]}, ${nb(t.t)} $`, 'tenues', t.id, t.v)), ...['coups', 'butins', 'autos'].flatMap(k => plat(A[k], 'l').map(x => a(x.nom, x.gain + ', argent', 'argent', x.id, k))), ...['voitures', 'versions'].flatMap(k => plat(B[k], 'l').map(x => a(x.nom, x.t + (k === 'versions' ? ', version de joueurs' : ', blindé pare-balles'), 'blindes', x.id, k))), ...G.armes.map(x => a(x.nom, x.type, 'armes', x.id, 'serie')), ...G.uniques.map(x => a(x.nom, x.lieu, 'armes', x.id, 'uniques')), ...G.equipement.map(x => a(x.nom, x.en, 'armes', x.id, 'equip')),
       ...G.vehicules.map(x => a(x.nom, x.cl, 'vehicules', x.id, '')), ...G.standouts.map(x => a(x.nom, 'Véhicule d\'exception, ' + x.cl, 'vehicules', x.id, 'x:')), ...plat(G.codes, 'l').map(x => a(x.nom, x.deb, 'codes', x.id)), ...G.coffres.map(x => a(x.nom, x.zone, 'coffres', x.id)),
       ...plat(G.histoire, 'm').map(x => a(x.nom, x.qui, 'histoire', x.id)), ...plat(G.annexes, 'm').map(x => a(x.nom, 'Mission annexe', 'missions', x.id)), ...plat(G.animaux, 'l').map(x => a(x.nom, x.en, 'animaux', x.id)), ...plat(G.defis, 'l').map(x => a(x.nom, x.but, 'defis', x.id)), ...G.trophees.map(x => a(x.nom, x.but, 'trophees', x.id)),
       ...C.cats.map(c => a(c.nom, plur(c.lieux.length, 'lieu', 'lieux'), 'cat', c.id)), ...G.radios.map(x => a(x.nom, x.genre, 'radios', x.id)), ...SECTEURS.map(q => a('Autour de moi : ' + q.nom, q.z.join(', '), 'autour', q.id)), ...NOMS.filter(n => !/^\d/.test(n.n)).map(n => ({ ...a(n.n, 'Lieu ou quartier', 'nom', n.n), x: n.x, y: n.y })), ...Object.values(LIEU).filter(l => !/ \d+$/.test(l.nom) && l.cat.id !== 'landmark-named').map(l => a(l.nom, `${l.cat.nom}${l.zone ? ', ' + l.zone : ''}`, 'lieu', l.id))];
@@ -693,6 +729,7 @@
     $('#page').innerHTML = Array.isArray(r) ? `${r[0]}<div id="liste">${r[1]}</div></div>` : r;
     ouverts.forEach(i => deplier(i, true));
     if (garderPosition) scrollTo(0, h);
+    else if (ouvre && v === 'tenues') { scrollTo(0, 0); montrerTenue(ouvre); }
     else if (ouvre) { deplier(ouvre, true); const l = ligneDe(ouvre); if (l) { l.classList.add('vise'); l.scrollIntoView({ block: 'start' }); } }
     else if (change) scrollTo(0, 0);
   }
@@ -732,6 +769,11 @@
     lot: b => { const ids = LOTS[+b.dataset.v], v = compte(ids)[0] !== ids.length; const avant = ids.filter(fait); cocher(ids, v); annoncer(v ? `${ids.length - avant.length} cochés d'un coup` : `${ids.length} décochés`); },
     voir: b => voirPoints(b.dataset.ids.split(',').map(i => LIEU[i]), b.dataset.titre),
     rue: b => voirRue(RUES[+b.dataset.v]),
+    tenue: b => montrerTenue(b.dataset.v), style: b => { filtre('tenues').t = b.dataset.v; const p = $('.puces').scrollLeft; rendre(true); $('.puces').scrollLeft = p; },
+    qui: b => { Object.assign(filtre('tenues'), { f: b.dataset.v, t: '' }); rendre(true); },
+    parcours: b => { const t = TENUE[b.dataset.v]; fermerFeuille(); voirPoints(t.r.map(x => LIEU[x[1]]), t.n); },
+    boutique: b => { fermerFeuille(); voirPoints(b.dataset.ids.split(',').map(i => LIEU[i]), b.dataset.titre); },
+    'oter-photo': b => { if (!b.dataset.sur) { b.dataset.sur = 1; b.lastChild.textContent = 'Toucher encore pour retirer'; return; } ETAT.modifier({ ['p/' + b.dataset.v]: null }); rendre(true); montrerTenue(b.dataset.v); },
     zone: b => voirZone(b.dataset.x, b.dataset.y, b.dataset.titre, b.dataset.nom === 'position approximative' ? 'Position approximative' : `Zone approximative : ${b.dataset.nom}`, +b.dataset.s || 0.3),
     cat: b => voirCat(b.dataset.v), lecteur: b => lecteur(b.dataset.v), pas: () => FEUILLE.pas?.(),
     manette: b => { ETAT.ecrire('leonida-manette', b.dataset.v); rendre(true); },
@@ -775,7 +817,8 @@
     if (t.matches('[data-tri]')) { filtre('armes').t = t.value; relister(); }
     else if (t.dataset.compteur) compteur(t.dataset.compteur, 0, Math.floor(+t.value) || 0);
     else if (t.id === 'partie' && t.files[0]) { try { montrerPartie(lirePartie(JSON.parse(await t.files[0].text()))); } catch { annoncer('Ce fichier ne vient pas de l\'export de progression'); } t.value = ''; }
-    else if (t.id === 'importer' && t.files[0]) { try { const d = JSON.parse(await t.files[0].text()); if (d.appli !== 'leonida' || typeof d.etat !== 'object') throw 0; const lot = {}; for (const g of ['f', 'e', 'c', 'k', 'm']) for (const k in d.etat[g] || {}) if (/^[\w-]+$/.test(k) && ETAT.lit(g, k) === undefined) lot[g + '/' + k] = d.etat[g][k]; ETAT.modifier(lot); rendre(true); annoncer('Fichier ajouté à ta progression'); } catch { annoncer('Ce fichier n\'est pas une sauvegarde de Leonida'); } }
+    else if (t.id === 'photo' && t.files[0]) { const i = t.dataset.v; await poserPhoto(i, t.files[0]); }
+    else if (t.id === 'importer' && t.files[0]) { try { const d = JSON.parse(await t.files[0].text()); if (d.appli !== 'leonida' || typeof d.etat !== 'object') throw 0; const lot = {}; for (const g of ['f', 'e', 'c', 'k', 'm', 'p']) for (const k in d.etat[g] || {}) if (/^[\w-]+$/.test(k) && (g !== 'p' || PHOTO.test(d.etat[g][k])) && ETAT.lit(g, k) === undefined) lot[g + '/' + k] = d.etat[g][k]; ETAT.modifier(lot); rendre(true); annoncer(vue === 'tenues' ? 'Visuels ajoutés' : 'Fichier ajouté à ta progression'); } catch { annoncer('Ce fichier n\'est pas une sauvegarde de Leonida'); } }
   });
   document.addEventListener('submit', ev => { const f = ev.target.closest('[data-moncode]'); if (!f) return; ev.preventDefault(); ETAT.modifier({ ['k/' + f.dataset.moncode]: f.c.value.trim() || null }); rendre(true); annoncer('Code enregistré'); });
   document.addEventListener('keydown', ev => { if (ev.key === '/' && !ev.target.matches('input,textarea')) { const c = $(vue === 'carte' ? '#carte-cherche' : '#partout, [data-cherche]'); if (c) { ev.preventDefault(); c.focus(); } } });
