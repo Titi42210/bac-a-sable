@@ -1,34 +1,18 @@
+import { Musique } from './musique.js';
 // Musique et bruitages fabriqués en direct par le navigateur. Aucune musique existante n'est utilisée.
 const N = m => 440 * Math.pow(2, (m - 69) / 12);
-const MUS = [ // tempo, accords (notes graves), mélodie en 16 pas ; une ambiance par décor
-  { bpm: 128, acc: [[45, 0, 3, 7], [41, 0, 4, 7], [48, 0, 4, 7], [43, 0, 4, 7]], mel: [12, 0, 0, 15, 0, 0, 19, 0, 17, 0, 15, 0, 14, 0, 15, 0] },
-  { bpm: 116, acc: [[40, 0, 3, 7], [41, 0, 4, 7], [40, 0, 3, 7], [38, 0, 4, 7]], mel: [12, 0, 13, 0, 16, 0, 13, 12, 0, 0, 19, 0, 17, 16, 13, 0] },
-  { bpm: 136, acc: [[42, 0, 3, 7], [38, 0, 4, 7], [45, 0, 4, 7], [40, 0, 4, 7]], mel: [12, 0, 12, 0, 15, 0, 0, 12, 19, 0, 17, 0, 0, 15, 0, 14] },
-  { bpm: 122, acc: [[38, 0, 3, 7], [46, 0, 4, 7], [41, 0, 4, 7], [45, 0, 3, 7]], mel: [19, 0, 0, 0, 15, 0, 14, 0, 12, 0, 0, 14, 0, 0, 15, 0] },
-];
 export class Son {
   constructor() { this.actif = true; this.mode = 'menu'; this.m = 0; this.pas = 0; this.der = {}; }
   demarre() {
     if (this.c) { if (this.c.state === 'suspended') this.c.resume(); return; } const K = window.AudioContext || window.webkitAudioContext; if (!K) return;
-    const c = this.c = new K(), co = c.createDynamicsCompressor(); this.g = c.createGain(); this.g.gain.value = this.actif ? .8 : 0; this.g.connect(co); co.connect(c.destination); this.mu = c.createGain(); this.mu.gain.value = .34; this.mu.connect(this.g); this.fx = c.createGain(); this.fx.gain.value = .55; this.fx.connect(this.g);
-    const b = this.b = c.createBuffer(1, c.sampleRate, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; this.t = c.currentTime + .1; this.tic = setInterval(() => this.prevoit(), 60);
+    const c = this.c = new K(), co = c.createDynamicsCompressor(); this.g = c.createGain(); this.g.gain.value = this.actif ? .8 : 0; this.g.connect(co); co.connect(c.destination); this.mu = c.createGain(); this.mu.gain.value = .5; this.mu.connect(this.g); this.fx = c.createGain(); this.fx.gain.value = .55; this.fx.connect(this.g);
+    const b = this.b = c.createBuffer(1, c.sampleRate, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; const q = new Musique(c, this.mu); q.prepare().then(() => { q.t = c.currentTime + .1; this.mus = q; this.tic = setInterval(() => this.prevoit(), 60); }).catch(() => {}); // sans musique, le jeu continue
   }
   coupe(a) { this.actif = a; if (this.g) this.g.gain.setTargetAtTime(a ? .8 : 0, this.c.currentTime, .03); }
   veille(v) { if (this.c) v ? this.c.suspend() : this.c.resume(); }
   note(f, t, d, type, v, o = {}) { const c = this.c, s = c.createOscillator(), g = c.createGain(); s.type = type; s.frequency.setValueAtTime(f, t); if (o.vers) s.frequency.exponentialRampToValueAtTime(o.vers, t + d); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(v, t + (o.a || .005)); g.gain.exponentialRampToValueAtTime(.0001, t + d); let n = s; if (o.f) { const q = c.createBiquadFilter(); q.type = 'lowpass'; q.frequency.setValueAtTime(o.f, t); q.frequency.exponentialRampToValueAtTime(Math.max(80, o.f * .3), t + d); n.connect(q); n = q; } n.connect(g); g.connect(o.fx ? this.fx : this.mu); s.start(t); s.stop(t + d + .02); }
   souffle(t, d, v, f, type = 'highpass', fx, vers) { const c = this.c, s = c.createBufferSource(), q = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.b; q.type = type; q.frequency.setValueAtTime(f, t); if (vers) q.frequency.exponentialRampToValueAtTime(vers, t + d); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + d); s.connect(q); q.connect(g); g.connect(fx ? this.fx : this.mu); s.start(t, Math.random() * .5); s.stop(t + d + .02); }
-  prevoit() {
-    const c = this.c; if (c.state !== 'running') return; if (this.t < c.currentTime) this.t = c.currentTime + .05;
-    while (this.t < c.currentTime + .2) {
-      const M = MUS[this.m], s = this.pas % 16, me = Math.floor(this.pas / 16), A = M.acc[me % 4], r = A[0], t = this.t, B = this.mode === 'boss', J = this.mode !== 'menu', d = 15 / (M.bpm * (B ? 1.1 : 1));
-      if (s === 0) for (const k of A.slice(1)) this.note(N(r + 12 + k), t, d * 15, 'sawtooth', .055, { a: .15, f: 900 });
-      if (J) { if (s % 4 === 0 || (B && s % 8 === 6)) { this.note(140, t, .16, 'sine', .8, { vers: 42 }); } if (s % 8 === 4) { this.souffle(t, .16, .32, 1500); this.note(190, t, .08, 'triangle', .25, { vers: 110 }); } this.souffle(t, s % 4 === 2 ? .07 : .025, s % 2 ? .05 : .1, 7500); if (me % 4 === 3 && s > 11) this.souffle(t, .07, .22, 1300); }
-      if (J ? [0, 3, 6, 8, 11, 14].includes(s) : s % 8 === 0) this.note(N(r - 12 + (s === 14 ? 7 : 0)), t, d * 2.2, 'sawtooth', .3, { f: B ? 900 : 520 });
-      const n = M.mel[(s + (me % 2 ? 4 : 0)) % 16]; if (n && (J ? me % 8 > 1 : true)) this.note(N(r + 12 + n - (A[2] === 4 && n === 15 ? -1 : 0)), t, d * 2.4, B ? 'square' : 'triangle', B ? .07 : .17, { f: 2600 });
-      if (B) this.note(N(r + 24 + [0, 7, 12, 7][s % 4]), t, d, 'square', .035, { f: 2200 });
-      this.pas++; this.t += d;
-    }
-  }
+  prevoit() { const c = this.c, q = this.mus; if (c.state !== 'running') return; if (q.t < c.currentTime) q.t = c.currentTime + .05; q.m = this.m; q.mode = this.mode; q.tension = this.tension || 0; q.avance(c.currentTime + .25); }
   limite(k, e) { const t = this.c.currentTime; if (t - (this.der[k] || 0) < e) return false; this.der[k] = t; return true; }
   joue(s) {
     if (!this.c || !this.actif || this.c.state !== 'running') return; const t = this.c.currentTime, fx = { fx: 1 };
