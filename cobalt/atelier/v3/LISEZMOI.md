@@ -12,5 +12,5 @@ Les chemins visent l'ordinateur de travail (`/home/user/a3`, `/tmp/src/ph`, `/tm
 ## Sources, toutes libres de droits (CC0)
 
 - Corps humain : MakeHuman, données du paquet Python `anny`.
-- Poly Haven : namaqualand_cliff_01 et 02, namaqualand_boulder_02, 04 et 05, namaqualand_rocks_01, old_military_crate, covered_car, shrub_02, quiver_tree_02, dead_quiver_trunk, barrel_03, concrete_road_barrier_02, sandy_gravel_02, rocky_trail, worn_asphalt, ciel goegap ; pour la neige : snow_02, snow_floor, ciel snowy_hillside.
+- Poly Haven : namaqualand_cliff_01 et 02, namaqualand_boulder_02, 04 et 05, namaqualand_rocks_01, old_military_crate, covered_car, shrub_02, quiver_tree_02, dead_quiver_trunk, barrel_03, concrete_road_barrier_02, sandy_gravel_02, rocky_trail, worn_asphalt, ciel goegap ; pour la neige : snow_02, snow_floor, ciel snowy_hillside. Pour la mer et la ville (ciel_mv.py) : ciels small_harbour_sunset et shanghai_bund, sols concrete_floor_worn_001 et asphalt_02.
 - Soldats, fusil, portes, cage, mouvements et explosion : originaux.
