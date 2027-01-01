@@ -41,6 +41,15 @@ function range(){
 }
 const histKeep=()=>{try{localStorage.setItem(KEY+'-histoire',JSON.stringify(G))}catch{}};
 
+// Le classement bouge en direct : quand l'ordre change, chaque carte glisse de son ancienne place à la nouvelle.
+let places={},ordre='',mouv=null;
+function glisse(){
+  const L=[...$('players').children],o=L.map(e=>e.dataset.p).join(),N={};L.forEach(e=>N[e.dataset.p]=e.offsetTop);
+  if(ordre&&o!==ordre&&L.every(e=>e.dataset.p in places)){mouv={t:performance.now(),d:{}};for(const k in N)mouv.d[k]=places[k]-N[k]}
+  ordre=o;places=N;const t=mouv?performance.now()-mouv.t:1e9;
+  if(t>700||matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+  L.forEach(e=>{const d=mouv.d[e.dataset.p];if(!d)return;e.style.zIndex=d>0?2:1;e.animate([{transform:`translateY(${d}px)`},{transform:'none'}],{duration:700,easing:'cubic-bezier(.3,1.3,.5,1)'}).currentTime=t});
+}
 function home(){
   vue('home');const invite=!!I,pluriel=invite||!!S.code;
   const all=S.players.length>0&&S.players.every(done),vu=S.players.some(p=>p.scores.some(Boolean)),rang=classe();
@@ -61,7 +70,8 @@ function home(){
   const m=S.fin&&meilleure();$('podium').hidden=!S.fin;
   if(S.fin){const q=rang.slice(0,3),o=q.length===3?[q[1],q[0],q[2]]:q.length===2?[q[1],q[0]]:q;
     $('podium').innerHTML=`<div class="marches">${o.map(({p,rang})=>`<div class="r${rang}"><b>${esc(p.name)}</b><strong>${sum(p)}<small>${rang===1?'1er':rang+'e'}</small></strong></div>`).join('')}</div>${m?`<p class="note" style="margin-top:0">Meilleure manche : ${esc(m.nom)}, ${pl(m.pts,'point')}${S.round>1?' à la manche '+m.manche:''}.</p>`:''}`}
-  $('players').innerHTML=S.players.map((p,i)=>{const d=done(p),moi=invite&&p.k===I.moi,r=rang.find(x=>x.p===p).rang,libre=invite&&!S.players.some(x=>x.k===I.moi);return`<div class="pl ${moi?'moi':''}"><b>${esc(p.name)}${pluriel&&(S.venus||[]).includes(p.k)&&!moi?`<small class="lie ${presents().includes(p.k)?'':'non'}">${presents().includes(p.k)?'en ligne':'hors ligne'}</small>`:''}${vu&&!seul?`<small>${r===1?'1er':r+'e'}</small>`:''}</b><strong>${sum(p)}</strong><div class="act">${libre?`<button data-moi="${esc(p.k)}" class="main">C'est moi</button>`:invite&&!moi?`<span class="soft">${d?pl(d.pts,'point')+' cette manche':'Pas encore compté'}</span>`:`<button data-go="${i}" class="${d?'':'main'}">${d?'Corriger ('+d.pts+' cette manche)':'Compter'}</button>`}${invite||p.scores.some(Boolean)?'':`<button data-del="${i}" aria-label="Retirer ${esc(p.name)}">Retirer</button>`}</div></div>`}).join('');
+  $('players').innerHTML=rang.map(({p})=>{const i=S.players.indexOf(p),d=done(p),moi=invite&&p.k===I.moi,r=rang.find(x=>x.p===p).rang,libre=invite&&!S.players.some(x=>x.k===I.moi);return`<div data-p="${esc(p.k)}" class="pl ${moi?'moi':''}"><b>${esc(p.name)}${pluriel&&(S.venus||[]).includes(p.k)&&!moi?`<small class="lie ${presents().includes(p.k)?'':'non'}">${presents().includes(p.k)?'en ligne':'hors ligne'}</small>`:''}${vu&&!seul?`<small>${r===1?'1er':r+'e'}</small>`:''}</b><strong>${sum(p)}</strong><div class="act">${libre?`<button data-moi="${esc(p.k)}" class="main">C'est moi</button>`:invite&&!moi?`<span class="soft">${d?pl(d.pts,'point')+' cette manche':'Pas encore compté'}</span>`:`<button data-go="${i}" class="${d?'':'main'}">${d?'Corriger ('+d.pts+' cette manche)':'Compter'}</button>`}${invite||p.scores.some(Boolean)?'':`<button data-del="${i}" aria-label="Retirer ${esc(p.name)}">Retirer</button>`}</div></div>`}).join('');
+  glisse();
   $('add').hidden=S.players.length>=6||S.fin;$('parity').checked=S.parity;$('reglages').hidden=S.fin;
   $('max').innerHTML=[0,1,2,3,4,5,6].filter(n=>!n||n>=S.round).map(n=>`<button data-m="${n}" aria-pressed="${S.max===n}">${n||'Libre'}</button>`).join('');
   $('next').hidden=!all||S.fin;$('finir').hidden=!all||S.fin;$('rejouer').hidden=$('prolonger').hidden=!S.fin;
