@@ -124,7 +124,10 @@ function carteEtoile(im, P, T) {
   }
   if (!best) return null;
   const chiffre = T.some(q => Math.max(...q.p.slice(0, 10)) > .9 && q.h > .25 * C && Math.abs(U(q) - best.u) < .45 * C && Math.abs(V(q) - best.v) < .45 * C);
-  return !chiffre && best.z > .45 && best.a > .6 ? true : best.z < .3 ? false : null;
+  // Une tache de lumière sur la table est plus blanche que du carton : elle ne compte pas comme une carte.
+  let fort = 0, nb = 0; for (let i = -5; i <= 5; i++) for (let j = -5; j <= 5; j++) { const u = best.u + i * .08 * C, v = best.v + j * .08 * C, x = Math.round(u * c - v * s), y = Math.round(u * s + v * c); if (x < 0 || y < 0 || x >= w || y >= h) continue; const k = (y * w + x) * 4; nb++; if (Math.min(d[k] / bl[0], d[k + 1] / bl[1], d[k + 2] / bl[2]) > 1.2) fort++; }
+  const o = { oui: !chiffre && best.z > .45 && best.a > .6, x: (best.u - cx) / C, y: (v0 - best.v) / C, fort: fort / (nb || 1) };
+  P.etoile = o; return o.oui ? (o.fort > .45 ? null : true) : best.z < .3 ? false : null;
 }
 function passe(im) { const T = taches(im), G = groupes(T); return { im, P: pyramide(G), T }; }
 function reduit(im, max) { const s = Math.max(im.width, im.height) / max; if (s <= 1) return im; const W = Math.round(im.width / s), H = Math.round(im.height / s), o = new Uint8ClampedArray(W * H * 4); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = ((y * s | 0) * im.width + (x * s | 0)) * 4, j = (y * W + x) * 4; for (let k = 0; k < 4; k++) o[j + k] = im.data[i + k]; } return { width: W, height: H, data: o }; }
@@ -147,7 +150,36 @@ function analyse(im, sens = [0, 90, 270, 180]) {
     const c = p.indexOf(Math.max(...p)), sur = n[0][1] - n[1][1] > 2 && brut[0] === n[0][0] && c === n[0][0] % 5 && p[c] > .4  && !G.decale && !G.reflet;
     return { n: n[0][0], c: COL[n[0][0] % 5], s: ETOILES(n[0][0]), sure: sur, reflet: !!G.reflet };
   }));
-  return { trouve: b.P.trouve, sens: b.r, rows, etoile: carteEtoile(b.im, b.P, b.T) };
+  return { trouve: b.P.trouve, sens: b.r, rows, etoile: carteEtoile(b.im, b.P, b.T), ou: b.P.etoile };
 }
-g.Lecteur = { ETOILES, charge, analyse };
+// Combine plusieurs images de la même pyramide : chaque carte garde ses meilleures lectures, un reflet qui bouge ne cache plus rien.
+function fusion() {
+  const M = [2, 3, 4, 5].map(n => Array.from({ length: n }, () => new Map())), votes = { oui: 0, non: 0, ou: [] }; let vues = 0;
+  const tri = m => [...m].map(([n, q]) => ({ n, ...q })).sort((a, b) => b.p - a.p);
+  const carte = m => { let [a, b] = tri(m); if (!a) return null;
+    // Un reflet efface un chiffre, il n'en invente pas : entre un 7 douteux et un 87, on retient 87, à vérifier.
+    if (!a.net && a.n < 10) { const d = tri(m).find(q => q.n > 9 && String(q.n).includes(a.n)); if (d) { b = a; a = { ...d, net: 0 }; } } return { n: a.n, c: COL[a.n % 5], s: ETOILES(a.n), sure: a.net >= 1 && a.p >= 3 && (!b || b.p < a.p * .4) }; };
+  const F = {
+    votes,
+    ajoute(o) {
+      if (!o || o.trouve < 8) return;
+      // Une autre pyramide est passée devant la caméra : on repart de zéro.
+      let autre = 0; o.rows.forEach((r, y) => r.forEach((a, x) => { const k = carte(M[y][x]); if (a && a.sure && k && k.sure && k.n !== a.n) autre++; }));
+      if (autre >= 4) { M.forEach(l => l.forEach(m => m.clear())); votes.oui = votes.non = 0; votes.ou = []; vues = 0; } vues++;
+      o.rows.forEach((r, y) => r.forEach((a, x) => { if (!a) return; const m = M[y][x], q = m.get(a.n) || { p: 0, net: 0, vu: 0 }; q.p += a.sure ? 3 : a.reflet ? .6 : 1; q.vu++; if (a.sure) q.net++; m.set(a.n, q); }));
+      if (o.ou && o.ou.oui) votes.ou.push(o.ou); if (o.etoile === false) votes.non++;
+      // La carte reste à la même place au-dessus de la pyramide, un reflet se promène.
+      votes.oui = Math.max(0, ...votes.ou.map(a => votes.ou.filter(b => Math.hypot(a.x - b.x, a.y - b.y) < .22 && b.fort <= .45).length));
+    },
+    resultat() {
+      const rows = M.map(l => l.map(carte)), vu = {};
+      // Un numéro n'existe qu'une fois : en double, la lecture la moins appuyée prend son second choix, ou reste à vérifier.
+      rows.forEach((r, y) => r.forEach((a, x) => { if (!a) return; const p = M[y][x].get(a.n).p, d = vu[a.n]; if (d && d.p >= p) { a.sure = false; } else { if (d) rows[d.y][d.x].sure = false; vu[a.n] = { y, x, p }; } }));
+      return { trouve: rows.flat().filter(Boolean).length, rows, etoile: votes.oui >= Math.min(2, vues) && votes.oui * 2 >= votes.non && votes.oui * 2 >= votes.ou.length ? true : votes.oui + votes.non ? false : null };
+    },
+    etat() { const r = F.resultat(), l = r.rows.flat(); return { vues, sures: l.filter(a => a && a.sure).length, pret: l.every(a => a && a.sure), rows: r.rows }; }
+  };
+  return F;
+}
+g.Lecteur = { fusion, ETOILES, charge, analyse };
 })(typeof self !== 'undefined' ? self : globalThis);

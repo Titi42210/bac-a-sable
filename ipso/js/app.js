@@ -103,8 +103,13 @@ function openHand(i){
   keep();showPhoto(null);say('');$('aide').open=false;$('place').hidden=true;$('tire').value='';vue('count');$('name').textContent=p.name;scrollTo(0,0);hand();
 }
 function hand(){
-  const h=S.open.hand,R=scoreHand(h,S.parity),seen={};
-  h.rows.flat().forEach(k=>k.n&&(seen[k.n]=(seen[k.n]||0)+1));
+  const h=S.open.hand,R=scoreHand(h,S.parity),seen={},chez={};
+  // Chaque numéro n'existe qu'une fois dans le jeu : s'il est déjà dans une autre pyramide de la manche, une des deux lectures est fausse.
+  S.players.forEach((p,i)=>{const d=done(p);if(d&&i!==S.open.i)d.hand.rows.flat().forEach(k=>{if(k.n)chez[k.n]=p.name})});
+  h.rows.flat().forEach(k=>k.n&&(seen[k.n]=(seen[k.n]||0)+1+(chez[k.n]?1:0)));
+  const pris=[...new Set(h.rows.flat().map(k=>k.n).filter(n=>n&&seen[n]>1))],meme=Object.values(chez).find(nom=>pris.filter(n=>chez[n]===nom).length>7);
+  const pb=pris.slice(0,2).map(n=>chez[n]?`Le ${n} est déjà dans la pyramide de ${chez[n]}.`:`Le ${n} apparaît deux fois.`);if(pris.length>2)pb.push(`Et ${pl(pris.length-2,'autre')}.`);
+  $('croise').hidden=!pris.length;$('croise').textContent=meme?`C'est presque la même pyramide que celle de ${meme} : vérifie que tu comptes le bon joueur.`:pb.length?pb.join(' ')+' Chaque numéro est unique : vérifie-les ici et chez l\'autre joueur.':'';
   $('pyr').innerHTML=h.rows.map((r,y)=>`<div class="line ${R.L[y].ok?'':'dead'}"><div class="cards">${r.map((k,x)=>`<button class="card ${k.n?'':'empty'} ${k.d||seen[k.n]>1?'doubt':''}" style="--c:${HEX[k.c]||'#777ca8'}" data-c="${y},${x}" aria-label="Ligne ${y+1}, carte ${x+1} : ${k.n?k.n+' '+k.c+', '+pl(k.s,'étoile'):'vide'}${k.d||seen[k.n]>1?', à vérifier':''}"><i></i><span>${k.n||'+'}</span>${k.s?`<em>${'★'.repeat(k.s)}</em>`:''}</button>`).join('')}</div><div class="res ${R.L[y].ok?'ok':''}">${R.L[y].txt}</div></div>`).join('');
   const miss=h.rows.flat().filter(k=>!k.n).length;
   $('star').checked=h.star;$('tot').textContent=R.pts;$('save').disabled=miss>0;$('save').textContent=miss?'Manque '+pl(miss,'carte'):'Valider';keep();
@@ -152,18 +157,20 @@ async function reduire(src){
 // Un ouvrier neuf par photo, fermé aussitôt après : js/ouvrier.js lit les cartes à côté de l'affichage.
 const fermeOuvrier=()=>{if(ouvrier){ouvrier.terminate();ouvrier=null}};
 const lire=im=>new Promise((ok,non)=>{fermeOuvrier();ouvrier=new Worker('js/ouvrier.js');ouvrier.onmessage=e=>ok(e.data);ouvrier.onerror=non;ouvrier.postMessage({width:im.width,height:im.height,data:im.data},[im.data.buffer])});
-async function photo(src,direct){
+async function photo(src,F=Lecteur.fusion(),plus=[]){
   if(!src||!S.open)return;
   const slot=S.open,my=++tour;showPhoto(null);say('');busy(true);
   try{
     const c=await limite(reduire(src),15000),im=c.getContext('2d').getImageData(0,0,c.width,c.height),vue=await limite(new Promise(ok=>c.toBlob(ok,'image/jpeg',.85)),8000);c.width=c.height=0;
     if(tour!==my||S.open!==slot)return;if(vue)showPhoto(vue);
-    const lu=await limite(lire(im),40000).catch(x=>{if(direct)return direct;throw x}),o=direct&&lu.trouve<direct.trouve?direct:lu;if(tour!==my||S.open!==slot)return;
+    const lu=await limite(lire(im),40000).catch(x=>{if(F.etat().vues)return null;throw x});
+    F.ajoute(lu);for(const x of plus){if(F.etat().pret||tour!==my)break;F.ajoute(await limite(lire(x),20000).catch(()=>null))}
+    const o=F.etat().vues?F.resultat():lu;if(tour!==my||S.open!==slot)return;
     const{h,found}=adopt(o);
     if(!found){say("Je n'ai pas trouvé de pyramide sur cette photo. Reprends-la vue du dessus, avec plus de lumière, ou touche les cases pour saisir les cartes.");return}
     h.star=o.etoile===true||slot.hand.star;slot.hand=h;hand();
     const q=document.querySelectorAll('.doubt').length;
-    say((found<14?pl(found,'carte')+' sur 14 lues. Touche les cases « + » pour compléter. ':'')+(q?'Vérifie '+(q>1?'les '+q+' cartes marquées':'la carte marquée')+' « ? », touche pour corriger. ':'')+(o.etoile===true?'Carte Étoile repérée : 3 points ajoutés. Compare avec la photo avant de valider.':h.star?'Carte Étoile déjà cochée. Compare avec la photo avant de valider.':"Je n'ai pas vu de carte Étoile : coche-la si elle est gardée. Compare avec la photo avant de valider."));
+    say((found<14?pl(found,'carte')+' sur 14 lues. Touche les cases « + » pour compléter. ':'')+(q?'Vérifie '+(q>1?'les '+q+' cartes marquées':'la carte marquée')+' « ? », touche pour corriger. ':'')+(o.etoile===true?'Carte Étoile repérée : 3 points ajoutés. Compare avec la photo avant de valider.':h.star?'Carte Étoile déjà cochée. Compare avec la photo avant de valider.':(o.etoile===null?"Je ne suis pas sûr pour la carte Étoile":"Je n'ai pas vu de carte Étoile")+' : coche-la si elle est gardée. Compare avec la photo avant de valider.'));
   }catch(x){if(tour===my)say("La photo n'a pas pu être lue ("+(x==='trop long'?'trop long':'erreur')+"). Réessaie, ou touche les cases pour saisir les cartes.")}
   finally{if(tour===my){fermeOuvrier();busy(false)}}
 }
@@ -178,36 +185,38 @@ async function camera(){
     flux=f;$('vid').srcObject=f;$('pick').hidden=true;$('vue').hidden=false;$('vue').scrollIntoView({block:'center'});$('vid').play().catch(()=>{});direct(my);
   }catch{if(my===appel){$('secours').hidden=false;say("La caméra n'a pas pu s'ouvrir ici. Autorise-la pour ce site, ou utilise le bouton « Ouvrir l'appareil photo du téléphone ».")}}
 }
-// Lecture en direct : la photo part seule quand les 14 cartes sont lues deux fois de suite à l'identique, sans reflet.
+// Lecture en direct pendant le cadrage : les images se complètent, un reflet qui bouge ne cache plus la même carte. Le joueur déclenche.
+let fus=null;
+const attend=ms=>new Promise(r=>setTimeout(r,ms));
+// Une image de la caméra, à 1400 points, prête pour le lecteur.
+async function pixels(src){
+  const c=src instanceof HTMLCanvasElement?src:await reduire(src),z=Math.min(1,1400/Math.max(c.width,c.height)),p=document.createElement('canvas');p.width=Math.round(c.width*z);p.height=Math.round(c.height*z);
+  const x=p.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';x.drawImage(c,0,0,p.width,p.height);const im=x.getImageData(0,0,p.width,p.height);p.width=p.height=0;if(c!==src)c.width=c.height=0;return im;
+}
+const demande=(w,im,sens)=>limite(new Promise((ok,non)=>{w.onmessage=e=>ok(e.data);w.onerror=non;w.postMessage({width:im.width,height:im.height,data:im.data,sens},[im.data.buffer])}),20000);
+function suivi(e){$('mini').hidden=!e;if(e)$('mini').innerHTML=e.rows.map(r=>`<div>${r.map(a=>`<span class="${a&&a.sure?'sur':''}">${a?a.n:''}</span>`).join('')}</div>`).join('')}
 async function direct(my){
-  const v=$('vid'),vif=()=>flux&&my===appel,dit=t=>{$('live').textContent=t};let w=null,avant='',tours=[[0],[180],[90],[270]],k=0,rates=0;
-  dit('Place les 14 cartes dans le cadre.');
+  const v=$('vid'),vif=()=>flux&&my===appel,dit=t=>{$('live').textContent=t},F=fus=Lecteur.fusion(),tours=[[0],[180],[90],[270]];let w=null,k=0,rates=0;
+  suivi(null);dit('Place les 14 cartes dans le cadre.');
   try{
     w=new Worker('js/ouvrier.js');
     while(vif()){
-      if(!v.videoWidth){await new Promise(r=>setTimeout(r,150));continue}
-      const c=await reduire(v),z=Math.min(1,1400/Math.max(c.width,c.height)),p=document.createElement('canvas');p.width=Math.round(c.width*z);p.height=Math.round(c.height*z);
-      const x=p.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';x.drawImage(c,0,0,p.width,p.height);const im=x.getImageData(0,0,p.width,p.height);p.width=p.height=0;
-      const o=await limite(new Promise((ok,non)=>{w.onmessage=e=>ok(e.data);w.onerror=non;w.postMessage({width:im.width,height:im.height,data:im.data,sens:tours[k]},[im.data.buffer])}),20000);
-      if(!vif())return;
-      if(o.trouve<8){avant='';if(++rates>1){k=(k+1)%4;rates=0}dit('Place les 14 cartes dans le cadre.')}
-      else{
-        rates=0;const reflet=[],trou=[];o.rows.forEach((r,y)=>r.forEach(a=>{if(!a)trou.push(y+1);else if(a.reflet)reflet.push(y+1)}));
-        const cle=o.rows.flat().map(a=>a?a.n:'').join();
-        if(reflet.length)dit('Reflet sur la ligne '+reflet[0]+' : bouge un peu le téléphone, ou touche « Déclencher ».');
-        else if(trou.length)dit(o.trouve+' cartes sur 14. Il en manque sur la ligne '+trou[0]+'.');
-        else if(cle===avant){if(navigator.vibrate)navigator.vibrate(60);eteint();photo(c,o);return}
-        else dit('14 cartes vues, ne bouge plus.');
-        avant=reflet.length||trou.length?'':cle;
-      }
-      c.width=c.height=0;await new Promise(r=>setTimeout(r,80));
+      if(!v.videoWidth){await attend(150);continue}
+      const o=await demande(w,await pixels(v),tours[k]);if(!vif())return;
+      if(o.trouve<8){if(++rates>1){k=(k+1)%4;rates=0}if(!F.etat().vues)dit('Place les 14 cartes dans le cadre.')}
+      else{rates=0;F.ajoute(o);const e=F.etat();suivi(e);
+        dit(e.pret?'Les 14 cartes sont lues : tu peux déclencher.':pl(e.sures,'carte')+(e.sures>1?' sûres':' sûre')+' sur 14. Tu peux déclencher, ou bouger doucement si une carte brille.')}
+      await attend(60);
     }
   }catch{if(vif())dit('Touche « Déclencher » quand les 14 cartes sont dans le cadre.')}
   finally{if(w)w.terminate()}
 }
 async function clic(){
-  const v=$('vid');if(!v.videoWidth)return;
-  const c=await reduire(v);eteint();const b=await new Promise(ok=>c.toBlob(ok,'image/jpeg',.95));if(b)photo(b);
+  const v=$('vid');if(!v.videoWidth||$('clic').disabled)return;
+  const F=fus,c=await reduire(v),plus=[];$('clic').disabled=true;
+  // Lecture encore incomplète : deux images de plus, prises juste après.
+  try{if(F&&!F.etat().pret)for(let i=0;i<2;i++){await attend(300);if(flux&&v.videoWidth)plus.push(await pixels(v))}}catch{}
+  $('clic').disabled=false;if(!S.open)return;eteint();photo(c,F,plus);
 }
 const occupe=()=>!$('busy').hidden;
 const busy=b=>{$('busy').hidden=!b;$('pick').hidden=b;$('pyr').inert=b;if(b)$('save').disabled=true;else if(S.open)hand()};
@@ -272,7 +281,7 @@ $('aide').ontoggle=()=>{if($('aide').open&&S.open)conseil()};$('pioche').onsubmi
 $('poser').onclick=()=>{if(!pose)return;const h=S.open.hand;if(pose.gain)h.rows[pose.y][pose.x]=pose.k;h.star=false;pose=null;$('tire').value='';$('place').hidden=true;$('aide').open=false;hand();say("C'est fait, et l'Étoile est retirée. Tu peux valider.");$('msg').scrollIntoView({block:'center'})};
 // ---- Plusieurs téléphones : celui qui partage garde la partie, les autres lui envoient leurs pyramides (liaison directe, PeerJS).
 const PREFIXE='ipso-points-',ALPHA='ABCDEFGHJKMNPQRSTUVWXYZ';
-let pair=null,lien=null,C=new Set(),vus=[],essai=0,minuteur=0,signe=0,eveil=null,dernier='';
+let pair=null,lien=null,C=new Set(),vus=[],motif='',essai=0,minuteur=0,signe=0,eveil=null,dernier='';
 const script=src=>new Promise((ok,non)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>{s.remove();non()};document.head.append(s)});
 const entier=(v,a,b)=>Number.isInteger(v)&&v>=a&&v<=b;
 // Ne garde d'une pyramide reçue que ce qui est attendu.
@@ -289,7 +298,7 @@ function presence(c,moi,tel){
   // Le même téléphone qui revient remplace son ancienne liaison.
   if(typeof tel==='string'&&!c.tel){c.tel=tel;let n=0;C.forEach(x=>{if(x!==c&&x.tel===tel){C.delete(x);n++;x.close()}});if(n){diffuse();rafraichit()}}
   const k=typeof moi==='string'&&S.players.some(p=>p.k===moi)?moi:null;if((c.moi||null)===k)return;if(c.moi)S.venus=(S.venus||[]).filter(x=>x!==c.moi);c.moi=k;if(k&&!(S.venus||[]).includes(k))S.venus=[...(S.venus||[]),k];keep();rafraichit()}
-const publique=()=>({round:S.round,max:S.max,parity:S.parity,fin:S.fin,id:S.id,en:[...presents(),monJoueur()].filter(Boolean),venus:[...(S.venus||[]),monJoueur()].filter(Boolean),players:S.players.map(p=>({k:p.k,name:p.name,scores:p.scores.map(d=>d?{hand:d.hand}:null)}))});
+const publique=()=>({round:S.round,max:S.max,parity:S.parity,fin:S.fin,id:S.id,hote:monJoueur(),en:[...presents(),monJoueur()].filter(Boolean),venus:[...(S.venus||[]),monJoueur()].filter(Boolean),players:S.players.map(p=>({k:p.k,name:p.name,scores:p.scores.map(d=>d?{hand:d.hand}:null)}))});
 const paquet=()=>JSON.stringify({t:'etat',S:publique(),vus});
 function diffuse(force){if(I||!S.code||!C.size)return;const p=paquet();if(p===dernier&&!force)return;dernier=p;C.forEach(c=>{try{c.send(p)}catch{}})}
 const rafraichit=()=>{if(!$('home').hidden)home();else etatLien()};
@@ -305,7 +314,7 @@ function recu(c,t){let a;try{a=JSON.parse(t)}catch{return}if(!a||typeof a!=='obj
 function etatRecu(t){
   signe=Date.now();if(t===dernier)return;let m;try{m=JSON.parse(t)}catch{return}if(!I||!m||m.t!=='etat'||!m.S||!Array.isArray(m.S.players))return;
   dernier=t;const o=S.open,k=o&&S.players[o.i]&&S.players[o.i].k,ronde=S.round,jeu=S.id,N=m.S;
-  S={players:N.players.slice(0,6).map(p=>({k:String(p.k),name:String(p.name).slice(0,16),scores:(Array.isArray(p.scores)?p.scores:[]).map(d=>{const h=d&&propre(d.hand);return h?{hand:h}:null})})),round:entier(N.round,1,999)?N.round:1,max:entier(N.max,0,99)?N.max:0,parity:N.parity===true,fin:N.fin===true,id:+N.id||0,open:null,en:Array.isArray(N.en)?N.en.map(String):[],venus:Array.isArray(N.venus)?N.venus.map(String):[]};
+  S={players:N.players.slice(0,6).map(p=>({k:String(p.k),name:String(p.name).slice(0,16),scores:(Array.isArray(p.scores)?p.scores:[]).map(d=>{const h=d&&propre(d.hand);return h?{hand:h}:null})})),round:entier(N.round,1,999)?N.round:1,max:entier(N.max,0,99)?N.max:0,parity:N.parity===true,fin:N.fin===true,id:+N.id||0,open:null,hote:typeof N.hote==='string'?N.hote:null,en:Array.isArray(N.en)?N.en.map(String):[],venus:Array.isArray(N.venus)?N.venus.map(String):[]};
   S.players.forEach(fill);I.file=(I.file||[]).filter(a=>!(m.vus||[]).includes(a.id)&&!(a.t==='score'&&a.manche>S.round));I.file.forEach(applique);
   const i=S.players.findIndex(p=>p.k===k);if(o&&i>=0&&S.round===ronde){o.i=i;S.open=o}
   else if(o){arret();if($('dlg').open)$('dlg').close();vue('home')}
@@ -313,36 +322,44 @@ function etatRecu(t){
 }
 const absents=()=>S.players.filter(p=>(S.venus||[]).includes(p.k)&&!presents().includes(p.k)).map(p=>p.name);
 function etatLien(){
-  const e=$('etat'),ok=I?!!(lien&&lien.open):!!(pair&&pair.open);e.hidden=!I&&!S.code;e.classList.toggle('non',!ok||!I&&absents().length>0);
-  e.textContent=I?(ok?'Partie '+I.code+', scores en direct':(I.file||[]).length?'Connexion en cours. Ton score partira dès le retour de la liaison.':'Connexion à la partie '+I.code+' en cours…'):!ok?'Ouverture du partage en cours…':absents().length?liste(absents())+(absents().length>1?' ne sont plus en ligne. Rouvre l\'appli sur leurs téléphones':' n\'est plus en ligne. Rouvre l\'appli sur son téléphone')+' : la liaison reprend seule.':C.size?pl(C.size,'téléphone')+' avec toi':'Partage ouvert, en attente des autres téléphones';
+  const e=$('etat'),ok=I?!!(lien&&lien.open):!!(pair&&pair.open)||C.size>0;e.hidden=!I&&!S.code;e.classList.toggle('non',!ok||!I&&absents().length>0);
+  const h=I&&S.players.find(p=>p.k===S.hote),chez=h?' de '+h.name:'';$('relance').hidden=ok||e.hidden;
+  e.textContent=I?(ok?'Partie '+I.code+', scores en direct':(motif==='absent'?"Le téléphone"+chez+" qui partage ne répond pas : l'appli doit y être ouverte à l'écran.":motif==='reseau'?'Pas de réseau pour le moment.':motif==='direct'?'Les deux téléphones se voient, mais la liaison ne passe pas encore.':'Connexion à la partie '+I.code+' en cours…')+((I.file||[]).length?' Tes scores sont gardés et partiront dès la reprise.':'')):!ok?'Ouverture du partage en cours…':absents().length?liste(absents())+(absents().length>1?' ne sont plus en ligne. Rouvre l\'appli sur leurs téléphones':' n\'est plus en ligne. Rouvre l\'appli sur son téléphone')+' : la liaison reprend seule.':C.size?pl(C.size,'téléphone')+' avec toi':'Partage ouvert, en attente des autres téléphones';
   $('m0').hidden=!!(I||S.code);$('m1').hidden=!S.code||!!I;$('m2').hidden=!I;$('change1').hidden=$('change2').hidden=!monJoueur();if(I)$('lettres2').textContent=I.code;
   if(!I&&S.code&&$('lettres').textContent!==S.code){$('lettres').textContent=S.code;dessineQR()}
 }
 const adresse=()=>location.origin+location.pathname+'#partie='+S.code;
 async function dessineQR(){$('qr').innerHTML='';try{if(!self.qrcode)await script('js/qrcode.js');const q=qrcode(0,'M');q.addData(adresse());q.make();$('qr').innerHTML=`<img alt="Code à scanner pour rejoindre la partie ${S.code}" src="${q.createDataURL(8,24)}">`}catch{}}
 const coupe=()=>{clearTimeout(minuteur);const p=pair;pair=lien=null;C=new Set();dernier='';if(p)try{p.destroy()}catch{}};
-const plusTard=()=>{if(!I&&!S.code)return;clearTimeout(minuteur);minuteur=setTimeout(relie,Math.min(10000,1500*++essai))};
+const plusTard=()=>{if(!I&&!S.code)return;clearTimeout(minuteur);minuteur=setTimeout(relie,Math.min(5000,1000*++essai))};
+// Toute tentative a une durée limite : une liaison qui ne répond ni oui ni non est abandonnée et recommencée.
+const rate=p=>{if(pair!==p)return;motif=p.motif||motif;coupe();plusTard();etatLien()};
 async function relie(){
   coupe();if(!I&&!S.code)return;etatLien();
-  try{if(!self.Peer)await script('js/peerjs.min.js')}catch{plusTard();return}
-  if(!I&&!S.code)return;if(pair)return;
+  try{if(!self.Peer)await limite(script('js/peerjs.min.js'),10000)}catch{motif='reseau';plusTard();return}
+  if(!I&&!S.code||pair)return;
   const opt={debug:0,...self.IPSO_PEER},p=pair=I?new Peer(opt):new Peer(PREFIXE+S.code,{...opt,token:S.jeton||(S.jeton=cle())}),actuel=()=>pair===p;
-  p.on('error',()=>{if(actuel()&&!(lien&&lien.open)&&!C.size){coupe();plusTard();etatLien()}});
-  p.on('disconnected',()=>{if(actuel()&&!p.destroyed)setTimeout(()=>{if(actuel()&&p.disconnected&&!p.destroyed)try{p.reconnect()}catch{}},2000)});
-  if(I)p.on('open',()=>{if(!actuel())return;const c=lien=p.connect(PREFIXE+I.code,{reliable:true,serialization:'raw'});
-    minuteur=setTimeout(()=>{if(actuel()&&!c.open){coupe();plusTard();etatLien()}},15000);
-    c.on('open',()=>{if(!actuel())return;clearTimeout(minuteur);essai=0;signe=Date.now();c.send(JSON.stringify({t:'salut',moi:I.moi,tel:I.tel||(I.tel=cle())}));pousse();etatLien()});
-    c.on('data',t=>{if(actuel())etatRecu(t)});c.on('close',()=>{if(actuel()){coupe();plusTard();etatLien()}})});
-  else{p.on('open',()=>{if(actuel()){essai=0;etatLien()}});
+  p.motif='reseau';minuteur=setTimeout(()=>{if(!p.open)rate(p)},10000);
+  p.on('error',e=>{if(!actuel())return;if(e&&e.type==='peer-unavailable')p.motif='absent';if(!(lien&&lien.open)&&!C.size)rate(p)});
+  p.on('disconnected',()=>{if(actuel()&&!p.destroyed)setTimeout(()=>{if(actuel()&&p.disconnected&&!p.destroyed)try{p.reconnect()}catch{}},1000)});
+  if(I)p.on('open',()=>{if(!actuel()||lien)return;p.motif='direct';const c=lien=p.connect(PREFIXE+I.code,{reliable:true,serialization:'raw'});
+    clearTimeout(minuteur);minuteur=setTimeout(()=>{if(!c.open)rate(p)},12000);
+    c.on('open',()=>{if(!actuel())return;clearTimeout(minuteur);essai=0;motif='';signe=Date.now();c.send(JSON.stringify({t:'salut',moi:I.moi,tel:I.tel||(I.tel=cle())}));pousse();etatLien()});
+    c.on('data',t=>{if(actuel())etatRecu(t)});c.on('close',()=>rate(p));c.on('error',()=>rate(p))});
+  else{p.on('open',()=>{if(actuel()){clearTimeout(minuteur);essai=0;motif='';verif=Date.now();etatLien()}});
     p.on('connection',c=>{if(!actuel()||C.size>=8){c.close();return}c.on('open',()=>{C.add(c);c.vu=Date.now();try{c.send(paquet())}catch{}rafraichit()});c.on('data',t=>{c.vu=Date.now();recu(c,t)});const f=()=>{if(C.delete(c)){diffuse();rafraichit()}};c.on('close',f);c.on('error',f)})}
 }
 // Signe de vie : un téléphone muet est considéré comme parti, et l'invité se reconnecte seul.
-let battement=Date.now();
-setInterval(()=>{const pause=Date.now()-battement>12000;battement=Date.now();if(pause){C.forEach(c=>c.vu=Date.now()-25000);if(!I&&S.code&&pair&&!C.size){essai=0;relie();return}}
-  if(I&&lien&&lien.open){if(Date.now()-signe>16000&&!document.hidden){coupe();relie()}else{try{lien.send(JSON.stringify({t:'la',moi:I.moi}))}catch{}}}
-  else if(!I&&S.code){diffuse(true);C.forEach(c=>{if(Date.now()-c.vu>40000){C.delete(c);c.close();rafraichit()}})}},4000);
+// Le téléphone qui partage renouvelle sa mise en relation dès que quelqu'un manque : elle peut mourir sans prévenir après une mise en veille.
+let verif=0;
+setInterval(()=>{const t=Date.now();
+  if(I&&lien&&lien.open){if(t-signe>14000&&!document.hidden){coupe();relie()}else{try{lien.send(JSON.stringify({t:'la',moi:I.moi}))}catch{}}}
+  else if(!I&&S.code){diffuse(true);C.forEach(c=>{if(t-c.vu>25000){C.delete(c);c.close();rafraichit()}});
+    if(!document.hidden&&pair&&pair.open&&absents().length&&t-verif>14000){verif=t;if(C.size)pair.disconnect();else relie()}}},4000);
 const veille=async()=>{try{if((I||S.code)&&!document.hidden&&navigator.wakeLock&&!(eveil&&!eveil.released))eveil=await navigator.wakeLock.request('screen')}catch{}};
-document.addEventListener('visibilitychange',()=>{if(document.hidden||!I&&!S.code)return;veille();if(I?!(lien&&lien.open):!(pair&&pair.open)){essai=0;relie()}});
+let cache=0;
+document.addEventListener('visibilitychange',()=>{if(document.hidden)cache=Date.now();if(document.hidden||!I&&!S.code)return;veille();if(Date.now()-cache>12000||(I?!(lien&&lien.open):!(pair&&pair.open))){essai=0;relie()}});
+$('relance').onclick=()=>{essai=0;motif='';relie()};
 $('change1').onclick=$('change2').onclick=()=>{choisir(null);$('multi').open=false;scrollTo(0,0)};
 $('ouvre').onclick=()=>{S.code=Array.from(crypto.getRandomValues(new Uint32Array(5)),n=>ALPHA[n%ALPHA.length]).join('');S.id=S.id||Date.now();keep();home();relie();veille()};
 $('ferme').onclick=()=>{S.code='';S.venus=[];S.hote=null;$('lettres').textContent='';coupe();if(eveil)eveil.release().catch(()=>{});eveil=null;keep();home()};
