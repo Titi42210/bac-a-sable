@@ -273,3 +273,18 @@ form input, textarea { background: var(--nuit); border: 1px solid var(--trait); 
 .pli summary .fleche { transition: transform .2s; } .pli[open] summary .fleche { transform: rotate(180deg); }
 .puces + #liste > .avance { margin-top: 20px; }
 .gain { color: var(--or); font-weight: 650; }
+
+/* Tenues */
+.looks { display: grid; grid-template-columns: repeat(auto-fill, minmax(138px, 1fr)); gap: 12px; margin: 18px 0 26px; align-items: start; }
+.look { display: flex; flex-direction: column; text-align: left; background: var(--prune); border-radius: 18px; overflow: hidden; color: inherit; }
+.look img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; object-position: top; background: #fdf5ea; }
+.look > span:last-child { padding: 12px 14px 14px; display: grid; gap: 3px; } .look strong { line-height: 1.2; } .look small { color: var(--doux); }
+.nuancier { display: flex; height: 54px; width: 100%; } .nuancier i { flex: 1; }
+.look-haut { display: grid; gap: 18px; margin-bottom: 20px; } .look-haut img { width: 100%; border-radius: 16px; } .look-haut .nuancier { border-radius: 12px; overflow: hidden; margin: 10px 0; }
+.look-haut .qui { color: var(--lagon); } .look-haut .total { color: var(--or); font-size: 1.5rem; font-weight: 800; margin: 4px 0 8px; } .look-haut .bouton { margin-top: 12px; }
+.arret { background: var(--prune2); border-radius: 16px; padding: 14px; margin-bottom: 12px; }
+.arret-t { display: flex; align-items: center; gap: 12px; } .arret-t > span { flex: 1; min-width: 0; display: grid; } .arret-t small { color: var(--doux); }
+.arret-t > i { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--rose); color: #2b0a1e; font-style: normal; font-weight: 800; }
+.pieces { list-style: none; padding: 0; margin: 10px 0 4px; display: grid; gap: 10px; } .pieces li { display: flex; justify-content: space-between; gap: 14px; }
+.pieces small { display: block; color: var(--doux); } .pieces em { display: block; font-size: .92em; opacity: .8; } .pieces li > strong { color: var(--or); white-space: nowrap; }
+@media (min-width: 760px) { .looks { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); } .look-haut:has(img) { grid-template-columns: 1fr 1fr; align-items: center; } }
