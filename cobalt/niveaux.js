@@ -2,6 +2,7 @@
 //  p portes au choix      e échelle de +1 derrière une barrière (avec une horde à côté)
 //  c caisse d'arme        m mur de trois portes, dont des pièges
 //  h horde   r coureurs   k boucliers   b costauds   d drones   t lance-roquettes
+//  g soldats captifs à délivrer     a drone d'appui à récupérer
 //  v véhicule blindé      x horde avec barils explosifs     B boss (1 à 4)
 // Pour modifier un niveau : change son plan. La difficulté s'ajuste toute seule.
 export const MONDES = [
@@ -16,52 +17,62 @@ export const NIVEAUX = [
   ['Au pas de course', 'prhepr', 'Les coureurs arrivent vite : vise-les en premier.'],
   ['Caisse de munitions', 'pcheph', 'Une caisse détruite donne une nouvelle arme.'],
   ['Le Mastodonte', 'pehcpB', 'Boss : évite les zones rouges au sol.', 1],
-  ['Ligne de boucliers', 'pkephk', 'Les boucliers encaissent. Concentre le tir.'],
-  ['Zone piégée', 'pmhxeh', 'Tire sur un baril pour tout faire sauter autour.'],
-  ['Double assaut', 'phhepkh', 'Garde la frappe aérienne pour les moments chauds.'],
-  ['Les gros bras', 'pcbhepb', 'Un costaud au contact coûte quatre soldats.'],
+  ['Ligne de boucliers', 'pkcephk', 'Les boucliers encaissent. Concentre le tir.'],
+  ['Zone piégée', 'pmhgxeh', 'Ouvre la cage en tirant dessus : les soldats te rejoignent.'],
+  ['Double assaut', 'pchheph', 'Les portes × multiplient toute ton escouade.'],
+  ['Les gros bras', 'pcbhepgb', 'Un costaud au contact coûte quatre soldats.'],
   ['Le Frelon', 'pehrcpB', 'Boss : l’hélicoptère balaie des couloirs entiers.', 2],
 
-  ['Entrée du canyon', 'phepxh', 'Nouveau terrain, mêmes réflexes.'],
-  ['Essaim', 'pdhepd', 'Les drones zigzaguent et foncent sur toi.'],
-  ['Embuscade', 'rpehmrh', 'Les coureurs ouvrent le bal.'],
-  ['Roquettes', 'pthcet', 'Un cercle rouge au sol ? Bouge !'],
-  ['Mastodonte blindé', 'phecpkB', 'Boss : il appelle des renforts.', 1],
-  ['Convoi', 'pvhepv', 'Un blindé au contact écrase tout.'],
-  ['Mur de choc', 'pkkebmk', 'Cherche la bonne porte avant la mêlée.'],
-  ['Poudrière', 'pxxehx', 'Les barils font le travail à ta place.'],
-  ['Tempête de sable', 'prdhepdr', 'Rapides, et de tous les côtés.'],
+  ['Entrée du canyon', 'phcepgh', 'Nouveau terrain, mêmes réflexes.'],
+  ['Essaim', 'pdhcepd', 'Les drones zigzaguent et foncent sur toi.'],
+  ['Embuscade', 'rpehmcrh', 'Les coureurs ouvrent le bal.'],
+  ['Roquettes', 'pchtgept', 'Un cercle rouge au sol ? Bouge !'],
+  ['Mastodonte blindé', 'phacpkB', 'Boss : il appelle des renforts.', 1],
+  ['Convoi', 'pvhcepv', 'Un blindé au contact écrase tout.'],
+  ['Mur de choc', 'pkcgebmk', 'Cherche la bonne porte avant la mêlée.'],
+  ['Poudrière', 'pxacxeh', 'Les barils font le travail à ta place.'],
+  ['Tempête de sable', 'prdhcgdr', 'Rapides, et de tous les côtés.'],
   ['La Batterie', 'pehtcpB', 'Boss : des salves de roquettes en série.', 3],
 
-  ['Couvre-feu', 'phepkh', 'La ville est à eux. Plus pour longtemps.'],
-  ['Toits hostiles', 'ptdhept', 'Roquettes et drones ensemble.'],
-  ['Marée rouge', 'pehhhxh', 'Très nombreux. Vraiment.'],
-  ['Avenue bloquée', 'pvkecpv', 'Les blindés arrivent par l’avenue.'],
-  ['Frelon de nuit', 'pedrcpB', 'Boss : les couloirs s’allument avant le tir.', 2],
-  ['Choix difficiles', 'pmhmemh', 'Certaines portes montent quand tu tires dessus.'],
-  ['Brigade lourde', 'pbkebvb', 'Il faut de la puissance, pas seulement du nombre.'],
-  ['Essaim noir', 'pdddexd', 'Garde ta frappe pour la dernière vague.'],
-  ['Dernier carrefour', 'phtvepkh', 'Un peu de tout, sans pause.'],
-  ['La Batterie lourde', 'pektcmB', 'Boss : reste en mouvement.', 3],
+  ['Couvre-feu', 'pcheagkh', 'La ville est à eux. Plus pour longtemps.'],
+  ['Toits hostiles', 'phcetdhct', 'Roquettes et drones ensemble.'],
+  ['Marée rouge', 'pehghchxh', 'Très nombreux. Vraiment.'],
+  ['Avenue bloquée', 'pvkacepv', 'Les blindés arrivent par l’avenue.'],
+  ['Frelon de nuit', 'pcehdrpB', 'Boss : les couloirs s’allument avant le tir.', 2],
+  ['Choix difficiles', 'pmhcmgmh', 'Certaines portes montent quand tu tires dessus.'],
+  ['Brigade lourde', 'pbkcaebv', 'Il faut de la puissance, pas seulement du nombre.'],
+  ['Essaim noir', 'pdgdcexd', 'Garde ta frappe pour la dernière vague.'],
+  ['Dernier carrefour', 'phtcvepakh', 'Un peu de tout, sans pause.'],
+  ['La Batterie lourde', 'pekgtcmB', 'Boss : reste en mouvement.', 3],
 
-  ['Cercle polaire', 'phekpdh', 'Le froid ne les ralentit pas.'],
-  ['Motoneiges', 'prrehprr', 'Des vagues éclair.'],
-  ['Hangar 7', 'pvbecvt', 'Ils défendent quelque chose.'],
-  ['Blizzard', 'pdkhexdk', 'Tiens la ligne.'],
+  ['Cercle polaire', 'pchegkpdh', 'Le froid ne les ralentit pas.'],
+  ['Motoneiges', 'prrachprr', 'Des vagues éclair.'],
+  ['Hangar 7', 'pvbgecvt', 'Ils défendent quelque chose.'],
+  ['Blizzard', 'pdkchaxdk', 'Tiens la ligne.'],
   ['Le Colosse', 'pehbcpB', 'Boss : la machine qu’ils cachaient.', 4],
-  ['Champ de mines', 'pxmxexmh', 'Barils et pièges à volonté.'],
-  ['Colonne blindée', 'pvvekvpv', 'Trois vagues de blindés.'],
-  ['Assaut total', 'phrkbedph', 'Toutes leurs unités, à la suite.'],
-  ['Avant-poste zéro', 'pbtvekdvh', 'La dernière porte avant le cœur de la base.'],
-  ['Colosse, dernier acte', 'phkecvpmB', 'Boss final. Tout se joue ici.', 4],
+  ['Champ de mines', 'pxmcxgexmh', 'Barils et pièges à volonté.'],
+  ['Colonne blindée', 'pvcvaekpv', 'Trois vagues de blindés.'],
+  ['Assaut total', 'phrckgbedph', 'Toutes leurs unités, à la suite.'],
+  ['Avant-poste zéro', 'pbtcvaekgvh', 'La dernière porte avant le cœur de la base.'],
+  ['Colosse, dernier acte', 'phakecvpmB', 'Boss final. Tout se joue ici.', 4],
 ].map(([nom, plan, conseil, boss], i) => ({ n: i + 1, nom, plan, conseil, boss: boss || 0, monde: Math.floor(i / 10) }));
 
+// niv : niveau où l'arme apparaît. cad cadence, deg dégâts, perce ennemis traversés, zone rayon d'explosion, portee en mètres,
+// n projectiles par tir, rebond et arc : ennemis touchés en plus par ricochet ou par éclair. eff : puissance réelle mesurée.
 export const ARMES = {
-  fusil: { nom: 'Fusil d’assaut', cad: 1, deg: 1, perce: 0, zone: 0, vit: 32, disp: .012 },
-  rafale: { nom: 'Mitrailleuse', cad: 2.1, deg: .8, perce: 0, zone: 0, vit: 36, disp: .035 },
-  percant: { nom: 'Fusil perforant', cad: .9, deg: 1, perce: 2, zone: 0, vit: 46, disp: .004 },
-  grenade: { nom: 'Lance-grenades', cad: .6, deg: .55, perce: 0, zone: 1.25, vit: 24, disp: .02 },
+  fusil: { nom: 'Fusil d’assaut', mot: 'Fiable et précis', niv: 1, cad: 1, deg: 1, perce: 0, zone: 0, vit: 34, disp: .012, eff: 1, boss: 1 },
+  rafale: { nom: 'Mitrailleuse', mot: 'Cadence doublée', niv: 4, cad: 2.1, deg: .8, perce: 0, zone: 0, vit: 38, disp: .035, eff: 1.65, boss: 1 },
+  pompe: { nom: 'Fusil à pompe', mot: 'Dévastateur de près', niv: 6, cad: .55, deg: .85, perce: 1, zone: 0, vit: 34, disp: .13, n: 5, portee: 26, eff: 1.8, boss: .8 },
+  percant: { nom: 'Fusil perforant', mot: 'Traverse trois ennemis', niv: 8, cad: .9, deg: 1, perce: 2, zone: 0, vit: 50, disp: .004, eff: 1.8, boss: 1.9 },
+  ricochet: { nom: 'Ricochet', mot: 'Les balles rebondissent', niv: 11, cad: 1.05, deg: .85, perce: 0, zone: 0, vit: 36, disp: .015, rebond: 3, eff: 2, boss: 2 },
+  grenade: { nom: 'Lance-grenades', mot: 'Explose en zone', niv: 14, cad: .6, deg: .6, perce: 0, zone: 1.25, vit: 26, disp: .02, eff: 1.9, boss: 5.5 },
+  flammes: { nom: 'Lance-flammes', mot: 'Brûle tout devant toi', niv: 17, cad: 2.4, deg: .5, perce: 4, zone: 0, vit: 27, disp: .09, portee: 25, eff: 2.2, boss: 1.6 },
+  minigun: { nom: 'Minigun', mot: 'Un mur de balles', niv: 20, cad: 3.6, deg: .75, perce: 0, zone: 0, vit: 42, disp: .05, eff: 2.4, boss: .9 },
+  roquettes: { nom: 'Lance-roquettes', mot: 'Grosses explosions', niv: 24, cad: .38, deg: 1.1, perce: 0, zone: 2.1, vit: 28, disp: .01, eff: 2.5, boss: 6 },
+  arc: { nom: 'Canon à arc', mot: 'L’éclair saute de cible en cible', niv: 28, cad: .85, deg: .95, perce: 0, zone: 0, vit: 44, disp: .01, arc: 4, eff: 2.7, boss: 3 },
+  laser: { nom: 'Rail laser', mot: 'Traverse toute la colonne', niv: 32, cad: .7, deg: 1.15, perce: 12, zone: 0, vit: 90, disp: .002, eff: 2.9, boss: 3.2 },
 };
+export const debloque = n => Object.keys(ARMES).filter(a => ARMES[a].niv <= n);
 export const ENNEMIS = {
   fant: { pv: 1, v: 1.7, poids: .5, r: .4 },
   cour: { pv: .8, v: 4.4, poids: .5, r: .38 },
@@ -77,6 +88,14 @@ export const BOSS = [null,
   { nom: 'La Batterie', r: 2.2, z: -21, cycle: ['salve', 'obus', 'salve', 'renfort'] },
   { nom: 'Le Colosse', r: 2.4, z: -19, cycle: ['couloir', 'salve', 'renfort', 'obus', 'drones'] },
 ];
+// Difficulté choisie par le joueur : mult multiplie la force des vagues
+export const DIFFICULTES = [
+  { nom: 'Recrue', mult: .65, mot: 'Pour se détendre' },
+  { nom: 'Soldat', mult: 1, mot: 'L’équilibre prévu' },
+  { nom: 'Vétéran', mult: 1.3, mot: 'Peu d’erreurs permises' },
+  { nom: 'Élite', mult: 1.65, mot: 'Arsenal renforcé conseillé' },
+];
+export const gainDiff = m => Math.max(.6, Math.min(2, .35 + .65 * m)); // plus c'est dur, plus ça rapporte
 export const AMELIOS = {
   effectif: { nom: 'Effectif', max: 10, txt: n => `Départ avec ${1 + n} soldat${n ? 's' : ''}` },
   degats: { nom: 'Munitions', max: 10, txt: n => `Dégâts +${n * 10} %` },
@@ -95,7 +114,9 @@ export const BONUS = [
   { id: 'gilet', nom: 'Plaques', txt: () => '+10 % de chances de survivre à un choc' },
   { id: 'frappe', nom: 'Liaison radio', txt: () => 'Frappe aérienne : recharge +30 %' },
   { id: 'givre', nom: 'Barbelés', txt: () => 'Ennemis ralentis de 8 %' },
-  { id: 'arme', nom: 'Caisse mystère', txt: () => 'Une nouvelle arme au hasard' },
+  { id: 'drone', nom: 'Drone d’appui', txt: () => 'Un drone tire à tes côtés' },
+  { id: 'rebond', nom: 'Balles à rebond', txt: () => 'Chaque balle ricoche une fois de plus' },
+  { id: 'arme', nom: 'Caisse mystère', txt: () => 'Une nouvelle arme, un rang plus haut' },
 ];
 // Dureté de chaque niveau, calculée en faisant jouer un robot (voir essais.mjs). Plus grand = plus dur.
-export const REGLAGE = [1, 1.5, 1.2, 2.2, 2, 1.1, .95, .6, 1.6, 1.8, .95, 2.4, 1.3, .6, 2.2, 1.6, 1.45, 1.1, 1.6, .8, 1.45, 1.05, 1.85, 2.1, 2.7, 2.1, 1.9, 2.1, 1.65, 2.5, 2.5, 1.7, 1.45, 1.9, 2.8, 1.7, 2.5, 2.1, 2.1, 2.8];
+export const REGLAGE = [1.14, 1.41, 1.14, 2.4, 2.2, 2.4, 1.14, 1.14, 1.41, 2.2, 1.14, 2.4, 1.14, 2.2, 1.41, 2.4, 2.4, 1.76, 2.4, 1.76, 2.4, 0.65, 2.7, 2.2, 2.2, 2.7, 2.2, 2.7, 2.7, 2.2, 2.7, 2.7, 1.41, 2.7, 2.2, 2.7, 2.2, 2.7, 1.41, 2.2];

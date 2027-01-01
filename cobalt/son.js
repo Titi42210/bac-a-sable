@@ -35,10 +35,13 @@ export class Son {
     switch (s.type || s) {
       case 'tir': if (this.limite('tir', .07)) { this.souffle(t, .05, .1, 1900, 'bandpass', 1, 600); this.note(320 + Math.random() * 60, t, .04, 'square', .035, { ...fx, vers: 120 }); } break;
       case 'mort': if (this.limite('mort', .045)) this.note(260 + Math.random() * 160, t, .07, 'triangle', .13, { ...fx, vers: 90 }); break;
-      case 'plus': if (this.limite('plus', .05)) { this.ser = t - (this.dp || 0) < .9 ? Math.min(12, (this.ser || 0) + 1) : 0; this.dp = t; const k = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26, 28][this.ser]; this.note(N(72 + k), t, .18, 'triangle', .3, fx); this.note(N(79 + k), t + .05, .2, 'sine', .2, fx); } break;
+      case 'plus': if (s.fois) { [0, 7, 12, 19, 24].forEach((k, i) => this.note(N(60 + k), t + i * .045, .32, 'triangle', .3, fx)); this.note(70, t, .4, 'sine', .7, { ...fx, vers: 150 }); } else if (this.limite('plus', .05)) { this.ser = t - (this.dp || 0) < .9 ? Math.min(12, (this.ser || 0) + 1) : 0; this.dp = t; const k = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26, 28][this.ser]; this.note(N(72 + k), t, .18, 'triangle', .3, fx); this.note(N(79 + k), t + .05, .2, 'sine', .2, fx); } break;
       case 'perte': if (this.limite('perte', .08)) this.note(200, t, .16, 'sawtooth', .17, { ...fx, vers: 70, f: 900 }); break;
       case 'boum': if (this.limite('boum', .06)) { const g = s.r > 1 ? 1 : .35; this.souffle(t, .45 * g + .1, .7 * g, 1400, 'lowpass', 1, 90); this.note(110, t, .35 * g, 'sine', .7 * g, { ...fx, vers: 32 }); } break;
       case 'rayon': this.souffle(t, .5, .6, 3000, 'bandpass', 1, 200); this.note(700, t, .35, 'sawtooth', .16, { ...fx, vers: 80 }); break;
+      case 'rebond': if (this.limite('reb', .07)) this.note(1500 + Math.random() * 900, t, .09, 'sine', .07, { ...fx, vers: 700 }); break;
+      case 'eclair': if (this.limite('ecl', .09)) { this.souffle(t, .08, .16, 4200, 'highpass', 1); this.note(1100, t, .07, 'sawtooth', .05, { ...fx, vers: 200 }); } break;
+      case 'libere': case 'drone': [0, 4, 7, 11].forEach((k, i) => this.note(N(67 + k), t + i * .06, .2, 'triangle', .2, fx)); break;
       case 'casse': this.souffle(t, .3, .55, 900, 'bandpass', 1, 250); this.note(150, t, .2, 'square', .16, { ...fx, vers: 50, f: 800 }); break;
       case 'arme': [0, 5, 12].forEach((k, i) => this.note(N(64 + k), t + i * .07, .16, 'square', .11, { ...fx, f: 3000 })); break;
       case 'roquette': case 'obus': if (this.limite('roq', .1)) this.souffle(t, .5, .2, 700, 'bandpass', 1, 2600); break;
