@@ -15,7 +15,7 @@ button,.btn{font:700 17px Outfit,system-ui,sans-serif;min-height:48px;border:0;b
 button:disabled{opacity:.45;cursor:default}
 .link{background:none;color:var(--soft);padding:8px 0;font-weight:500;text-decoration:underline}
 :focus-visible,.btn:focus-within{outline:3px solid #fff;outline-offset:2px}
-input[type=text]{font:500 17px Outfit,system-ui,sans-serif;min-height:48px;border:0;border-radius:14px;padding:10px 14px;background:var(--ink);color:var(--navy);width:100%}
+input[type=text],input[type=search]{font:500 17px Outfit,system-ui,sans-serif;min-height:48px;border:0;border-radius:14px;padding:10px 14px;background:var(--ink);color:var(--navy);width:100%}
 .file{position:absolute;opacity:0;width:1px;height:1px}
 .row{display:flex;gap:10px;margin:14px 0}.row>*{flex:1}.row .fix{flex:none}
 .pl{background:var(--deep);border-radius:20px;padding:14px 16px;margin:12px 0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center}
@@ -43,8 +43,26 @@ dialog::backdrop{background:#0009}
 #num{font-size:48px;font-weight:900;line-height:1;min-width:70px;text-align:center}
 .pad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:12px 0}
 .sw{display:flex;gap:7px;margin:12px 0}.sw button{flex:1;padding:4px;font-size:14px;color:var(--navy);background:var(--c)}
-.sw button[aria-pressed=true]{outline:4px solid #fff;outline-offset:-1px}
+.sw button[aria-pressed=true]{outline:4px solid #fff;outline-offset:-1px}#max button{min-width:0;padding:4px}
 .st button{color:var(--ink);background:#34388c;font-size:17px}
 table{width:100%;border-collapse:collapse;font-size:16px}th,td{padding:8px 4px;text-align:center;overflow-wrap:anywhere}th{color:var(--soft);font-weight:500}tr:last-child td{font-weight:900;font-size:20px}
+#nav{display:flex;gap:6px;background:var(--deep);border-radius:18px;padding:5px;margin-bottom:20px}#nav button{flex:1;background:none;color:var(--soft);padding:8px 4px}#nav button[aria-current=page]{background:#34388c;color:var(--ink)}
+a{color:inherit}#regles input{margin-top:14px}.regle ul{margin:6px 0 0;padding-left:20px}.regle li{margin:6px 0}.regle h3{margin:0}.regle{background:var(--deep);border-radius:20px;padding:14px 16px;margin:10px 0}mark{background:var(--or);color:var(--navy);border-radius:4px;padding:0 2px}
+.etat::before{content:"";display:inline-block;width:12px;height:12px;border-radius:50%;background:#58c25a;margin-right:8px}.etat.non::before{background:#f5dc4a}
+#qr img{display:block;width:220px;max-width:100%;margin:12px auto;border-radius:16px;image-rendering:pixelated}#lettres{text-align:center;font-size:40px;font-weight:900;letter-spacing:6px;line-height:1}#code{text-transform:uppercase}#code::placeholder{text-transform:none}
+.pl.moi{outline:3px solid var(--or)}.pl b small{font:500 15px Outfit,system-ui,sans-serif;color:var(--soft);margin-left:8px}
+#live{text-align:center;font-weight:700}
+#podium{margin:16px 0 20px}
+.marches{display:flex;align-items:flex-end;justify-content:center;gap:8px}
+.marches div{flex:1;max-width:160px;text-align:center}.marches b{display:block;font-size:19px;overflow-wrap:anywhere;line-height:1.15;margin-bottom:6px}
+.marches strong{display:block;border-radius:16px 16px 0 0;background:#34388c;font-size:34px;font-weight:900;padding-top:12px;line-height:1}
+.marches .r1 strong{background:var(--or);color:var(--navy);height:150px;font-size:46px}.marches .r2 strong{height:104px}.marches .r3 strong{height:76px}
+.marches small{display:block;font:500 15px Outfit,system-ui,sans-serif;margin-top:6px}
+details{background:var(--deep);border-radius:20px;padding:4px 16px;margin:14px 0}summary{min-height:48px;display:flex;align-items:center;font-weight:700;cursor:pointer}summary::after{content:"+";margin-left:auto;font-size:26px}details[open] summary::after{content:"–"}
+.bilan{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0}.bilan div{background:var(--deep);border-radius:20px;padding:14px 16px}.bilan strong{display:block;font-size:36px;font-weight:900;line-height:1.1}
+h3{font-size:22px;margin:24px 0 8px}
+.partie{background:var(--deep);border-radius:16px;padding:12px 16px;margin:8px 0;overflow-wrap:anywhere}
+.mini .card{pointer-events:none}
 .spin{width:52px;height:52px;margin:20px auto;border:6px solid #fff3;border-top-color:var(--or);border-radius:50%;animation:r 1s linear infinite}@keyframes r{to{transform:rotate(1turn)}}
 @media(prefers-reduced-motion:reduce){.spin{animation-duration:4s}}
+#stats tr:last-child td{font-weight:500;font-size:16px}
