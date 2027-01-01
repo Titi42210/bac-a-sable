@@ -1,6 +1,6 @@
 (async function () {
   'use strict';
-  const VERSION = 17;
+  const VERSION = 18;
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const e = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const norme = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’`]/g, "'").toLowerCase();
@@ -250,7 +250,7 @@
     const F = filtre('tenues'), f = F.f || 'L', s = F.t, tout = F.v === 'tout', max = +F.b || 0;
     const fonds = T.tenues.filter(t => t.v === f && (tout || t.vedette));
     const l = fonds.filter(t => (!s || (s === 'photo' ? photo(t.id) : t.st === s)) && (!max || (!t.part && t.t <= max)) && (!F.m || t.p.some(p => p[2] === F.m)) && garde({ q: F.q }, '', t.n, t.note, ...t.p.flatMap(p => [p[0], p[1], p[4], p[2] ? T.boutiques[p[2]][0] : '']))).sort((a, b) => !!photo(b.id) - !!photo(a.id));
-    const carte = t => { const p = photo(t.id), n = t.r.length; return `<button class="look ${p ? 'image' : ''} ${'VY'.includes(t.src) ? 'affiche' : ''}" data-act="tenue" data-v="${t.id}">${p ? `<img src="${p}" alt="" loading="lazy">` : nuancier(t)}<span><strong>${e(t.n)}</strong><small>${t.t ? nb(t.t) + ' $' : 'Gratuite'}${n ? '. ' + plur(n, 'boutique') : ''}</small></span></button>`; };
+    const carte = t => { const p = photo(t.id), n = t.r.length; return `<button class="look ${p ? 'image' : ''} ${'VY'.includes(t.src[0]) ? 'affiche' : ''}" data-act="tenue" data-v="${t.id}">${p ? `<img src="${p}" alt="" loading="lazy">` : nuancier(t)}<span><strong>${e(t.n)}</strong><small>${t.t ? nb(t.t) + ' $' : 'Gratuite'}${n ? '. ' + plur(n, 'boutique') : ''}</small></span></button>`; };
     const styles = T.styles.filter(([k]) => fonds.some(t => t.st === k)), photos = tout && fonds.some(t => photo(t.id)), sansPhoto = !T.tenues.some(t => t.vedette && photo(t.id));
     const bouts = [...new Set(fonds.flatMap(t => t.p.map(p => p[2]).filter(Boolean)))].map(k => [k, T.boutiques[k][0]]).sort((a, b) => a[1].localeCompare(b[1], 'fr'));
     const choix = (quoi, nom, l, v) => `<label class="choix"><span>${nom}</span><select data-tenues="${quoi}" aria-label="${nom}">${l.map(([k, n]) => `<option value="${e(k)}" ${String(v || '') === k ? 'selected' : ''}>${e(n)}</option>`).join('')}</select>${ic('chevron-down')}</label>`;
@@ -269,11 +269,11 @@
     const piece = p => { const k = cleP(p); return `<li><button class="jai" data-act="jai" data-v="${k}" data-t="${i}" aria-pressed="${fait(k)}"><i>${ic('check')}</i><span><b>${e(p[0])}</b>${p[1] ? `<small>${e(p[1])}</small>` : ''}${p[4] ? `<em lang="en">${e(p[4])}</em>` : ''}${p[5] ? `<small class="avis">${e(p[5])}</small>` : ''}</span><strong>${p[3] ? nb(p[3]) + ' $' : p[2] ? 'Prix inconnu' : ''}</strong></button></li>`; };
     const arret = ([k, id], n) => { const [nom, ids] = T.boutiques[k]; return `<section class="arret"><div class="arret-t"><i>${n + 1}</i><span><strong>${e(nom)}</strong><small>${e(adresse(id))}</small></span><button class="voir" data-act="boutique" data-ids="${id}" data-titre="${e(nom)}" aria-label="Voir ${e(nom)} sur la carte">${ic('map-pin')}</button></div><ul class="pieces">${t.p.filter(p => p[2] === k).map(piece).join('')}</ul>${ids.length > 1 ? `<button class="lien" data-act="boutique" data-ids="${ids.join(',')}" data-titre="${e(nom)}">Voir les ${ids.length} adresses</button>` : ''}</section>`; };
     const reste = t.p.filter(p => !p[2]), st = (T.styles.find(x => x[0] === t.st) || [])[1];
-    feuille(`<div class="mag"><div class="mag-vue ${im && 'VY'.includes(t.src) ? 'affiche' : ''}">${im ? `<img src="${im}" alt="${QUI[t.v]} porte la tenue ${e(t.n)}">` : nuancier(t)}</div>
+    feuille(`<div class="mag"><div class="mag-vue ${im && 'VY'.includes(t.src[0]) ? 'affiche' : ''}">${im ? `<img src="${im}" alt="${QUI[t.v]} porte la tenue ${e(t.n)}">` : nuancier(t)}</div>
       <div class="mag-corps"><div class="mag-titre"><p>${[QUI[t.v], st].filter(Boolean).map(e).join(', ')}</p><h2>${e(t.n)}</h2></div><div class="bilan"><span id="bilan">${bilan(t)}</span>${t.r.length > 1 ? `<button class="bouton vif" data-act="parcours" data-v="${i}">${ic('map-pin')}Voir le parcours</button>` : ''}</div>${t.note ? `<p class="chapo">${e(t.note)}</p>` : ''}${t.ult ? '<p class="note">Stock 305 demande l\'édition Ultimate.</p>' : ''}
       <h3>${t.r.length > 1 ? `${t.r.length} arrêts, dans cet ordre` : 'Un seul arrêt'}</h3>${t.r.map(arret).join('')}${reste.length ? `<section class="arret"><div class="arret-t"><span><strong>Pas en boutique</strong></span></div><ul class="pieces">${reste.map(piece).join('')}</ul></section>` : ''}
       <p class="credit">${t.a ? `Photo de ${e(t.a)}, relevée sur ${e(src[0])}. Les pièces sont reconnues d'après la photo. ` : ''}Prix relevés par des joueurs, à vérifier en boutique.</p>
-      <div class="boutons">${t.u || src[1] ? `<a class="bouton" href="${lienSur(t.u || src[1])}" target="_blank" rel="noopener">${ic('book-open')}${e(t.a || t.src === 'Y' ? 'Page d\'origine' : 'Guide : ' + src[0])}</a>` : ''}<label class="bouton">${ic('camera')}${im ? 'Changer le visuel' : 'Ajouter un visuel'}<input type="file" id="photo" data-v="${i}" accept="image/*" class="cache"></label>${im ? `<button class="bouton" data-act="oter-photo" data-v="${i}">${ic('x')}<span>Retirer le visuel</span></button>` : ''}</div></div></div>`, 'tenue');
+      <div class="boutons">${t.u || src[1] ? `<a class="bouton" href="${lienSur(t.u || src[1])}" target="_blank" rel="noopener">${ic('book-open')}${e(t.a || t.src[0] === 'Y' ? 'Page d\'origine' : 'Guide : ' + src[0])}</a>` : ''}<label class="bouton">${ic('camera')}${im ? 'Changer le visuel' : 'Ajouter un visuel'}<input type="file" id="photo" data-v="${i}" accept="image/*" class="cache"></label>${im ? `<button class="bouton" data-act="oter-photo" data-v="${i}">${ic('x')}<span>Retirer le visuel</span></button>` : ''}</div></div></div>`, 'tenue');
     D.scrollTop = 0;
   }
   async function ouvrirPhotos(l) {
