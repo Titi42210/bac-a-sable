@@ -103,8 +103,13 @@ function openHand(i){
   keep();showPhoto(null);say('');$('aide').open=false;$('place').hidden=true;$('tire').value='';vue('count');$('name').textContent=p.name;scrollTo(0,0);hand();
 }
 function hand(){
-  const h=S.open.hand,R=scoreHand(h,S.parity),seen={};
-  h.rows.flat().forEach(k=>k.n&&(seen[k.n]=(seen[k.n]||0)+1));
+  const h=S.open.hand,R=scoreHand(h,S.parity),seen={},chez={};
+  // Chaque numéro n'existe qu'une fois dans le jeu : s'il est déjà dans une autre pyramide de la manche, une des deux lectures est fausse.
+  S.players.forEach((p,i)=>{const d=done(p);if(d&&i!==S.open.i)d.hand.rows.flat().forEach(k=>{if(k.n)chez[k.n]=p.name})});
+  h.rows.flat().forEach(k=>k.n&&(seen[k.n]=(seen[k.n]||0)+1+(chez[k.n]?1:0)));
+  const pris=[...new Set(h.rows.flat().map(k=>k.n).filter(n=>n&&seen[n]>1))],meme=Object.values(chez).find(nom=>pris.filter(n=>chez[n]===nom).length>7);
+  const pb=pris.slice(0,2).map(n=>chez[n]?`Le ${n} est déjà dans la pyramide de ${chez[n]}.`:`Le ${n} apparaît deux fois.`);if(pris.length>2)pb.push(`Et ${pl(pris.length-2,'autre')}.`);
+  $('croise').hidden=!pris.length;$('croise').textContent=meme?`C'est presque la même pyramide que celle de ${meme} : vérifie que tu comptes le bon joueur.`:pb.length?pb.join(' ')+' Chaque numéro est unique : vérifie-les ici et chez l\'autre joueur.':'';
   $('pyr').innerHTML=h.rows.map((r,y)=>`<div class="line ${R.L[y].ok?'':'dead'}"><div class="cards">${r.map((k,x)=>`<button class="card ${k.n?'':'empty'} ${k.d||seen[k.n]>1?'doubt':''}" style="--c:${HEX[k.c]||'#777ca8'}" data-c="${y},${x}" aria-label="Ligne ${y+1}, carte ${x+1} : ${k.n?k.n+' '+k.c+', '+pl(k.s,'étoile'):'vide'}${k.d||seen[k.n]>1?', à vérifier':''}"><i></i><span>${k.n||'+'}</span>${k.s?`<em>${'★'.repeat(k.s)}</em>`:''}</button>`).join('')}</div><div class="res ${R.L[y].ok?'ok':''}">${R.L[y].txt}</div></div>`).join('');
   const miss=h.rows.flat().filter(k=>!k.n).length;
   $('star').checked=h.star;$('tot').textContent=R.pts;$('save').disabled=miss>0;$('save').textContent=miss?'Manque '+pl(miss,'carte'):'Valider';keep();
@@ -152,18 +157,20 @@ async function reduire(src){
 // Un ouvrier neuf par photo, fermé aussitôt après : js/ouvrier.js lit les cartes à côté de l'affichage.
 const fermeOuvrier=()=>{if(ouvrier){ouvrier.terminate();ouvrier=null}};
 const lire=im=>new Promise((ok,non)=>{fermeOuvrier();ouvrier=new Worker('js/ouvrier.js');ouvrier.onmessage=e=>ok(e.data);ouvrier.onerror=non;ouvrier.postMessage({width:im.width,height:im.height,data:im.data},[im.data.buffer])});
-async function photo(src,direct){
+async function photo(src,F=Lecteur.fusion(),plus=[]){
   if(!src||!S.open)return;
   const slot=S.open,my=++tour;showPhoto(null);say('');busy(true);
   try{
     const c=await limite(reduire(src),15000),im=c.getContext('2d').getImageData(0,0,c.width,c.height),vue=await limite(new Promise(ok=>c.toBlob(ok,'image/jpeg',.85)),8000);c.width=c.height=0;
     if(tour!==my||S.open!==slot)return;if(vue)showPhoto(vue);
-    const lu=await limite(lire(im),40000).catch(x=>{if(direct)return direct;throw x}),o=direct&&lu.trouve<direct.trouve?direct:lu;if(tour!==my||S.open!==slot)return;
+    const lu=await limite(lire(im),40000).catch(x=>{if(F.etat().vues)return null;throw x});
+    F.ajoute(lu);for(const x of plus){if(F.etat().pret||tour!==my)break;F.ajoute(await limite(lire(x),20000).catch(()=>null))}
+    const o=F.etat().vues?F.resultat():lu;if(tour!==my||S.open!==slot)return;
     const{h,found}=adopt(o);
     if(!found){say("Je n'ai pas trouvé de pyramide sur cette photo. Reprends-la vue du dessus, avec plus de lumière, ou touche les cases pour saisir les cartes.");return}
     h.star=o.etoile===true||slot.hand.star;slot.hand=h;hand();
     const q=document.querySelectorAll('.doubt').length;
-    say((found<14?pl(found,'carte')+' sur 14 lues. Touche les cases « + » pour compléter. ':'')+(q?'Vérifie '+(q>1?'les '+q+' cartes marquées':'la carte marquée')+' « ? », touche pour corriger. ':'')+(o.etoile===true?'Carte Étoile repérée : 3 points ajoutés. Compare avec la photo avant de valider.':h.star?'Carte Étoile déjà cochée. Compare avec la photo avant de valider.':"Je n'ai pas vu de carte Étoile : coche-la si elle est gardée. Compare avec la photo avant de valider."));
+    say((found<14?pl(found,'carte')+' sur 14 lues. Touche les cases « + » pour compléter. ':'')+(q?'Vérifie '+(q>1?'les '+q+' cartes marquées':'la carte marquée')+' « ? », touche pour corriger. ':'')+(o.etoile===true?'Carte Étoile repérée : 3 points ajoutés. Compare avec la photo avant de valider.':h.star?'Carte Étoile déjà cochée. Compare avec la photo avant de valider.':(o.etoile===null?"Je ne suis pas sûr pour la carte Étoile":"Je n'ai pas vu de carte Étoile")+' : coche-la si elle est gardée. Compare avec la photo avant de valider.'));
   }catch(x){if(tour===my)say("La photo n'a pas pu être lue ("+(x==='trop long'?'trop long':'erreur')+"). Réessaie, ou touche les cases pour saisir les cartes.")}
   finally{if(tour===my){fermeOuvrier();busy(false)}}
 }
@@ -178,35 +185,38 @@ async function camera(){
     flux=f;$('vid').srcObject=f;$('pick').hidden=true;$('vue').hidden=false;$('vue').scrollIntoView({block:'center'});$('vid').play().catch(()=>{});direct(my);
   }catch{if(my===appel){$('secours').hidden=false;say("La caméra n'a pas pu s'ouvrir ici. Autorise-la pour ce site, ou utilise le bouton « Ouvrir l'appareil photo du téléphone ».")}}
 }
-// Lecture en direct, pour prévenir d'un reflet ou d'une carte oubliée : c'est toujours le joueur qui déclenche.
+// Lecture en direct pendant le cadrage : les images se complètent, un reflet qui bouge ne cache plus la même carte. Le joueur déclenche.
+let fus=null;
+const attend=ms=>new Promise(r=>setTimeout(r,ms));
+// Une image de la caméra, à 1400 points, prête pour le lecteur.
+async function pixels(src){
+  const c=src instanceof HTMLCanvasElement?src:await reduire(src),z=Math.min(1,1400/Math.max(c.width,c.height)),p=document.createElement('canvas');p.width=Math.round(c.width*z);p.height=Math.round(c.height*z);
+  const x=p.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';x.drawImage(c,0,0,p.width,p.height);const im=x.getImageData(0,0,p.width,p.height);p.width=p.height=0;if(c!==src)c.width=c.height=0;return im;
+}
+const demande=(w,im,sens)=>limite(new Promise((ok,non)=>{w.onmessage=e=>ok(e.data);w.onerror=non;w.postMessage({width:im.width,height:im.height,data:im.data,sens},[im.data.buffer])}),20000);
+function suivi(e){$('mini').hidden=!e;if(e)$('mini').innerHTML=e.rows.map(r=>`<div>${r.map(a=>`<span class="${a&&a.sure?'sur':''}">${a?a.n:''}</span>`).join('')}</div>`).join('')}
 async function direct(my){
-  const v=$('vid'),vif=()=>flux&&my===appel,dit=t=>{$('live').textContent=t};let w=null,avant='',tours=[[0],[180],[90],[270]],k=0,rates=0;
-  dit('Place les 14 cartes dans le cadre.');
+  const v=$('vid'),vif=()=>flux&&my===appel,dit=t=>{$('live').textContent=t},F=fus=Lecteur.fusion(),tours=[[0],[180],[90],[270]];let w=null,k=0,rates=0;
+  suivi(null);dit('Place les 14 cartes dans le cadre.');
   try{
     w=new Worker('js/ouvrier.js');
     while(vif()){
-      if(!v.videoWidth){await new Promise(r=>setTimeout(r,150));continue}
-      const c=await reduire(v),z=Math.min(1,1400/Math.max(c.width,c.height)),p=document.createElement('canvas');p.width=Math.round(c.width*z);p.height=Math.round(c.height*z);
-      const x=p.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';x.drawImage(c,0,0,p.width,p.height);const im=x.getImageData(0,0,p.width,p.height);p.width=p.height=0;
-      const o=await limite(new Promise((ok,non)=>{w.onmessage=e=>ok(e.data);w.onerror=non;w.postMessage({width:im.width,height:im.height,data:im.data,sens:tours[k]},[im.data.buffer])}),20000);
-      if(!vif())return;
-      if(o.trouve<8){avant='';if(++rates>1){k=(k+1)%4;rates=0}dit('Place les 14 cartes dans le cadre.')}
-      else{
-        rates=0;const reflet=[],trou=[];o.rows.forEach((r,y)=>r.forEach(a=>{if(!a)trou.push(y+1);else if(a.reflet)reflet.push(y+1)}));
-        const cle=o.rows.flat().map(a=>a?a.n:'').join();
-        if(reflet.length)dit('Reflet sur la ligne '+reflet[0]+' : bouge un peu le téléphone, ou touche « Déclencher ».');
-        else if(trou.length)dit(o.trouve+' cartes sur 14. Il en manque sur la ligne '+trou[0]+'.');
-        else dit('14 cartes vues : tu peux déclencher.');
-        avant=reflet.length||trou.length?'':cle;
-      }
-      c.width=c.height=0;await new Promise(r=>setTimeout(r,80));
+      if(!v.videoWidth){await attend(150);continue}
+      const o=await demande(w,await pixels(v),tours[k]);if(!vif())return;
+      if(o.trouve<8){if(++rates>1){k=(k+1)%4;rates=0}if(!F.etat().vues)dit('Place les 14 cartes dans le cadre.')}
+      else{rates=0;F.ajoute(o);const e=F.etat();suivi(e);
+        dit(e.pret?'Les 14 cartes sont lues : tu peux déclencher.':pl(e.sures,'carte')+(e.sures>1?' sûres':' sûre')+' sur 14. Tu peux déclencher, ou bouger doucement si une carte brille.')}
+      await attend(60);
     }
   }catch{if(vif())dit('Touche « Déclencher » quand les 14 cartes sont dans le cadre.')}
   finally{if(w)w.terminate()}
 }
 async function clic(){
-  const v=$('vid');if(!v.videoWidth)return;
-  const c=await reduire(v);eteint();const b=await new Promise(ok=>c.toBlob(ok,'image/jpeg',.95));if(b)photo(b);
+  const v=$('vid');if(!v.videoWidth||$('clic').disabled)return;
+  const F=fus,c=await reduire(v),plus=[];$('clic').disabled=true;
+  // Lecture encore incomplète : deux images de plus, prises juste après.
+  try{if(F&&!F.etat().pret)for(let i=0;i<2;i++){await attend(300);if(flux&&v.videoWidth)plus.push(await pixels(v))}}catch{}
+  $('clic').disabled=false;if(!S.open)return;eteint();photo(c,F,plus);
 }
 const occupe=()=>!$('busy').hidden;
 const busy=b=>{$('busy').hidden=!b;$('pick').hidden=b;$('pyr').inert=b;if(b)$('save').disabled=true;else if(S.open)hand()};
