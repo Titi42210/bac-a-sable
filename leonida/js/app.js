@@ -1,6 +1,6 @@
 (async function () {
   'use strict';
-  const VERSION = 20;
+  const VERSION = 21;
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const e = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const norme = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’`]/g, "'").toLowerCase();
@@ -256,7 +256,10 @@
     const [t, b] = v.split(','); URLS[i] = [v, URL.createObjectURL(new Blob([Uint8Array.from(atob(b), c => c.charCodeAt(0))], { type: t.slice(5, -7) }))]; return URLS[i][1];
   }
   const bPaquet = vif => `<label class="bouton${vif ? ' vif' : ''}">${ic('upload')}Ouvrir le fichier de photos<input type="file" id="importer" accept=".json,application/json" class="cache"></label>`;
-  const invite = (l, quoi) => l.some(x => ETAT.photos[x.id]) ? '' : `<section class="paquet"><p>Les photos ${quoi} ne sont pas encore sur cet appareil.</p>${bPaquet(true)}</section>`;
+  // Tant que les photos de l'appareil ne sont pas lues, rien ne s'affiche : sinon l'invitation apparaît puis disparaît.
+  const aPhoto = l => l.filter(x => ETAT.photos[x.id]).length;
+  const invite = (l, quoi) => !ETAT.photosLues() || aPhoto(l) ? '' : `<section class="paquet"><p>Les photos ${quoi} ne sont pas encore sur cet appareil.</p>${bPaquet(true)}</section>`;
+  const reprise = (l, quoi) => !aPhoto(l) ? '' : `<section class="bloc"><div class="tete"><h2>Photos</h2></div><p class="intro">${nb(aPhoto(l))} photos ${quoi} sont sur cet appareil. Pour en ajouter, ouvre un fichier de photos.</p><div class="boutons">${bPaquet()}</div></section>`;
   const adresse = i => { const [z, r] = T.lieux[i]; return z + (r ? ', vers ' + r : ''); };
   const nuancier = t => `<span class="nuancier">${t.c.map(c => `<i style="background:${e(c)}"></i>`).join('')}</span>`;
   VUES.tenues = () => {
@@ -264,7 +267,7 @@
     const fonds = T.tenues.filter(t => t.v === f && (tout || t.vedette));
     const l = fonds.filter(t => (!s || (s === 'photo' ? photo(t.id) : t.st === s)) && (!max || (!t.part && t.t <= max)) && (!F.m || t.p.some(p => p[2] === F.m)) && garde({ q: F.q }, '', t.n, t.note, ...t.p.flatMap(p => [p[0], p[1], p[4], p[2] ? T.boutiques[p[2]][0] : '']))).sort((a, b) => !!photo(b.id) - !!photo(a.id));
     const carte = t => { const p = photo(t.id), n = t.r.length; return `<button class="look ${p ? 'image' : ''} ${'VY'.includes(t.src[0]) ? 'affiche' : ''}" data-act="tenue" data-v="${t.id}">${p ? `<img src="${p}" alt="" loading="lazy">` : nuancier(t)}<span><strong>${e(t.n)}</strong><small>${t.t ? nb(t.t) + ' $' : 'Gratuite'}${n ? '. ' + plur(n, 'boutique') : ''}</small></span></button>`; };
-    const styles = T.styles.filter(([k]) => fonds.some(t => t.st === k)), photos = tout && fonds.some(t => photo(t.id)), sansPhoto = !T.tenues.some(t => t.vedette && photo(t.id));
+    const styles = T.styles.filter(([k]) => fonds.some(t => t.st === k)), photos = tout && fonds.some(t => photo(t.id)), sansPhoto = ETAT.photosLues() && !T.tenues.some(t => t.vedette && photo(t.id));
     const bouts = [...new Set(fonds.flatMap(t => t.p.map(p => p[2]).filter(Boolean)))].map(k => [k, T.boutiques[k][0]]).sort((a, b) => a[1].localeCompare(b[1], 'fr'));
     const choix = (quoi, nom, l, v) => `<label class="choix"><span>${nom}</span><select data-tenues="${quoi}" aria-label="${nom}">${l.map(([k, n]) => `<option value="${e(k)}" ${String(v || '') === k ? 'selected' : ''}>${e(n)}</option>`).join('')}</select>${ic('chevron-down')}</label>`;
     const paquet = bPaquet(sansPhoto);
@@ -416,7 +419,7 @@
       const a = G.uniques.filter(a => garde(F, a.id, a.nom, a.base, a.lieu));
       l = a.length ? `<section class="bloc">${a.map(a => ligne({ ...a, titre: e(a.nom), sous: a.lieu ? e(a.lieu) : '<i>Emplacement pas encore connu</i>', detail: () => info([['Modèle de base', e(a.base)], ['Où la trouver', e(a.lieu) || 'Aucune source fiable pour l\'instant']]) + `<div class="boutons">${bZone(a.lieu, a.nom)}</div>` })).join('')}</section>` : '';
     } else l = `<section class="bloc">${G.equipement.filter(a => garde(F, a.id, a.nom, a.en)).map(a => ligne({ ...a, titre: e(a.nom), sous: `${e(a.en)}${a.lieu ? '. ' + e(a.lieu) : ''}` })).join('')}</section>`;
-    return [banniere('armes', 'Statistiques, prix et emplacements des versions uniques.', IDS.armes) + `<div class="cadre">${outils(F, 'Chercher une arme', f === 'serie' ? tri(F) : '')}${puces([['serie', `De série (${G.armes.length})`], ['uniques', `Uniques (${G.uniques.length})`], ['equip', `Équipement (${G.equipement.length})`]], f)}${invite([...G.armes, ...G.uniques], 'des armes')}`, l || rien()];
+    return [banniere('armes', 'Statistiques, prix et emplacements des versions uniques.', IDS.armes) + `<div class="cadre">${outils(F, 'Chercher une arme', f === 'serie' ? tri(F) : '')}${puces([['serie', `De série (${G.armes.length})`], ['uniques', `Uniques (${G.uniques.length})`], ['equip', `Équipement (${G.equipement.length})`]], f)}${invite([...G.armes, ...G.uniques], 'des armes')}`, (l || rien()) + reprise([...G.armes, ...G.uniques], 'des armes')];
   };
   VUES.vehicules = () => {
     const F = filtre('vehicules'); LOTS.length = 0; const ex = F.f.startsWith('x:'), f = ex ? F.f.slice(2) : F.f, L = ex ? G.standouts : G.vehicules;
@@ -424,12 +427,12 @@
     const un = v => ligne({ ...v, titre: `${e(v.nom)}${v.an ? ` <span class="an">${v.an}</span>` : ''}`, sous: v.lieu ? e(v.lieu) : v.p ? e(LIEU[v.p].zone) : '<i>Zone non publiée</i>', droite: v.st ? `<span class="mini"><b>${String(v.st[0]).replace('.', ',')}</b><small>Vitesse</small></span>` : '', carte: v.p ? bCarte([v.p], v.nom, true) : '', detail: () => `${v.st ? `<div class="jauges">${jauge('Vitesse', v.st[0])}${jauge('Maniabilité', v.st[1])}</div>` : ''}${info([['Catégorie', e(v.cl)], ['Année', v.an], ['Où en croiser', e(v.lieu)], ['Immatriculation', v.st && prix(v.st[2])]])}${v.st ? '' : '<p class="note">Aucune statistique fiable publiée pour ce modèle.</p>'}<div class="boutons">${v.p ? bCarte([v.p], v.nom) : bZone(v.lieu, v.nom)}${BLINDE[cle(v)] ? `<a class="bouton" href="#/blindes//${BLINDE[cle(v)]}">${ic('shield-check')}Guide de résistance</a>` : ''}</div>` });
     const l = cl.filter(c => !f || c === f).map(c => bloc(e(c), L.filter(v => v.cl === c && garde(F, cle(v), v.nom, v.cl, v.lieu, v.an)).map(un).join(''), L.filter(v => v.cl === c).map(cle))).join('');
     return [banniere('vehicules', 'Tous les modèles, plus les véhicules d\'exception cachés dans Leonida.', IDS.vehicules) + `<div class="cadre">${outils(F, 'Chercher un véhicule, un quartier')}
-      <div class="onglets"><button data-act="filtre" data-v="" aria-pressed="${!ex}">Modèles <b>${G.vehicules.length}</b></button><button data-act="filtre" data-v="x:" aria-pressed="${ex}">Exceptions <b>${G.standouts.length}</b></button></div>${puces([[ex ? 'x:' : '', 'Toutes'], ...cl.map(c => [(ex ? 'x:' : '') + c, c])], F.f)}${invite([...G.vehicules, ...G.standouts], 'des véhicules')}`, l || rien()];
+      <div class="onglets"><button data-act="filtre" data-v="" aria-pressed="${!ex}">Modèles <b>${G.vehicules.length}</b></button><button data-act="filtre" data-v="x:" aria-pressed="${ex}">Exceptions <b>${G.standouts.length}</b></button></div>${puces([[ex ? 'x:' : '', 'Toutes'], ...cl.map(c => [(ex ? 'x:' : '') + c, c])], F.f)}${invite([...G.vehicules, ...G.standouts], 'des véhicules')}`, (l || rien()) + reprise([...G.vehicules, ...G.standouts], 'des véhicules')];
   };
   VUES.animaux = () => {
     const F = filtre('animaux'); LOTS.length = 0;
     const l = G.animaux.filter(g => !F.f || g.nom === F.f).map(g => bloc(e(g.nom), g.l.filter(a => garde(F, a.id, a.nom, a.en, a.lieu)).map(a => ligne({ ...a, titre: e(a.nom), sous: [a.nom !== a.en ? e(a.en) : '', e(a.lieu)].filter(Boolean).join('. '), carte: a.lieu && zoneDe(a.lieu) ? `<button class="voir" data-act="zone" data-x="${zoneDe(a.lieu).x}" data-y="${zoneDe(a.lieu).y}" data-titre="${e(a.nom)}" data-nom="${e(zoneDe(a.lieu).n)}" aria-label="Zone sur la carte">${ic('map')}</button>` : '' })).join(''), g.l.map(a => a.id), g.nom === 'Animaux uniques' ? '<p class="intro">Les cibles des indices de Bret. Ils se cachent quand il pleut.</p>' : '')).join('');
-    return [banniere('animaux', 'Pour étudier un animal, approche sans arme et maintiens R1 ou RB.', IDS.animaux) + `<div class="cadre">${outils(F, 'Chercher un animal, en français ou en anglais')}${puces([['', 'Tous'], ...G.animaux.map(g => [g.nom, g.nom])], F.f)}${invite(plat(G.animaux, 'l').filter(a => E[a.id]), 'des animaux')}`, l || rien()];
+    return [banniere('animaux', 'Pour étudier un animal, approche sans arme et maintiens R1 ou RB.', IDS.animaux) + `<div class="cadre">${outils(F, 'Chercher un animal, en français ou en anglais')}${puces([['', 'Tous'], ...G.animaux.map(g => [g.nom, g.nom])], F.f)}${invite(plat(G.animaux, 'l').filter(a => E[a.id]), 'de tous les animaux')}`, (l || rien()) + (aPhoto(plat(G.animaux, 'l').filter(a => E[a.id])) ? reprise(plat(G.animaux, 'l'), 'd\'animaux') : '')];
   };
   VUES.defis = () => {
     const F = filtre('defis'); LOTS.length = 0;
