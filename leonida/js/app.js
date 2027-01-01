@@ -1,6 +1,6 @@
 (async function () {
   'use strict';
-  const VERSION = 15;
+  const VERSION = 16;
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const e = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const norme = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’`]/g, "'").toLowerCase();
@@ -243,16 +243,20 @@
 
   // ---- Tenues : les pièces rangées par boutique, et les visuels personnels (jamais dans le dépôt)
   const QUI = { L: 'Lucia', J: 'Jason' }, TENUE = Object.fromEntries(T.tenues.map(t => [t.id, t])), PHOTO = /^data:image\/(webp|jpeg|png);base64,[\w+/=]+$/;
-  const photo = i => { const v = ETAT.lit('p', i); return PHOTO.test(v || '') ? v : ''; };
+  const photo = i => [ETAT.lit('p', i), ETAT.photos[i]].find(v => PHOTO.test(v || '')) || '';
   const adresse = i => { const [z, r] = T.lieux[i]; return z + (r ? ', vers ' + r : ''); };
   const nuancier = t => `<span class="nuancier">${t.c.map(c => `<i style="background:${e(c)}"></i>`).join('')}</span>`;
   VUES.tenues = () => {
-    const F = filtre('tenues'), f = F.f || 'L', s = F.t;
-    const l = T.tenues.filter(t => t.v === f && (!s || (s === 'petit' ? t.t && t.t <= 150 : s === 'photo' ? photo(t.id) : t.st === s)) && garde({ q: F.q }, '', t.n, t.note, ...t.p.flatMap(p => [p[0], p[1], p[4], p[2] ? T.boutiques[p[2]][0] : '']))).sort((a, b) => !!photo(b.id) - !!photo(a.id));
+    const F = filtre('tenues'), f = F.f || 'L', s = F.t, tout = F.v === 'tout', max = +F.b || 0;
+    const fonds = T.tenues.filter(t => t.v === f && (tout || t.vedette));
+    const l = fonds.filter(t => (!s || (s === 'photo' ? photo(t.id) : t.st === s)) && (!max || (!t.part && t.t <= max)) && (!F.m || t.p.some(p => p[2] === F.m)) && garde({ q: F.q }, '', t.n, t.note, ...t.p.flatMap(p => [p[0], p[1], p[4], p[2] ? T.boutiques[p[2]][0] : '']))).sort((a, b) => !!photo(b.id) - !!photo(a.id));
     const carte = t => { const p = photo(t.id), n = t.r.length; return `<button class="look ${p ? 'image' : ''}" data-act="tenue" data-v="${t.id}">${p ? `<img src="${p}" alt="" loading="lazy">` : nuancier(t)}<span><strong>${e(t.n)}</strong><small>${t.t ? nb(t.t) + ' $' : 'Gratuite'}${n ? '. ' + plur(n, 'boutique') : ''}</small></span></button>`; };
-    const styles = T.styles.filter(([k]) => T.tenues.some(t => t.v === f && t.st === k)), photos = T.tenues.some(t => t.v === f && photo(t.id));
-    return [banniere('tenues', 'Chaque look pièce par pièce, et où acheter quoi.') + `<div class="cadre">${outils(F, 'Chercher un look, un vêtement, une boutique', '', false)}<div class="onglets">${Object.entries(QUI).map(([k, t]) => `<button data-act="qui" data-v="${k}" aria-pressed="${f === k}">${t}</button>`).join('')}</div>${puces([['', 'Tout'], ...(photos ? [['photo', 'Avec visuel']] : []), ['petit', 'Moins de 150 $'], ...styles], s, 'style')}`,
-      (l.length ? `<div class="looks">${l.map(carte).join('')}</div>` : rien()) + `<section class="bloc"><div class="tete"><h2>Tes visuels</h2></div><p class="intro">Ouvre une tenue pour y mettre ton image. Elle reste dans ta mémoire à toi et suit ta synchro, sans être publiée sur le site.</p><div class="boutons"><label class="bouton">${ic('upload')}Ouvrir un paquet de visuels<input type="file" id="importer" accept=".json,application/json" class="cache"></label></div></section>
+    const styles = T.styles.filter(([k]) => fonds.some(t => t.st === k)), photos = tout && fonds.some(t => photo(t.id)), sansPhoto = !T.tenues.some(t => t.vedette && photo(t.id));
+    const bouts = [...new Set(fonds.flatMap(t => t.p.map(p => p[2]).filter(Boolean)))].map(k => [k, T.boutiques[k][0]]).sort((a, b) => a[1].localeCompare(b[1], 'fr'));
+    const choix = (quoi, nom, l, v) => `<label class="choix"><span>${nom}</span><select data-tenues="${quoi}" aria-label="${nom}">${l.map(([k, n]) => `<option value="${e(k)}" ${String(v || '') === k ? 'selected' : ''}>${e(n)}</option>`).join('')}</select>${ic('chevron-down')}</label>`;
+    const paquet = `<label class="bouton${sansPhoto ? ' vif' : ''}">${ic('upload')}Ouvrir le fichier de photos<input type="file" id="importer" accept=".json,application/json" class="cache"></label>`;
+    return [banniere('tenues', 'Chaque look pièce par pièce, et où acheter quoi.') + `<div class="cadre">${outils(F, 'Chercher un look, un vêtement, une boutique', '', false)}<div class="onglets">${Object.entries(QUI).map(([k, t]) => `<button data-act="qui" data-v="${k}" aria-pressed="${f === k}">${t}</button>`).join('')}</div><div class="onglets">${[['', 'Lookbook'], ['tout', 'Toutes les tenues']].map(([k, t]) => `<button data-act="collection" data-v="${k}" aria-pressed="${tout === !!k}">${t}</button>`).join('')}</div>${puces([['', 'Tout'], ...(photos ? [['photo', 'Avec visuel']] : []), ...styles], s, 'style')}<div class="tris">${choix('b', 'Budget', [['', 'Tous les prix'], ['150', 'Moins de 150 $'], ['500', 'Moins de 500 $'], ['1500', 'Moins de 1 500 $']], F.b)}${choix('m', 'Boutique', [['', 'Toutes'], ...bouts], F.m)}</div>${sansPhoto ? `<div class="paquet"><p>Les photos arrivent dans un fichier à part, à ouvrir une fois sur chaque appareil.</p>${paquet}</div>` : ''}`,
+      (l.length ? `<div class="looks">${l.map(carte).join('')}</div>` : rien()) + `${sansPhoto ? '' : `<section class="bloc"><div class="tete"><h2>Tes visuels</h2></div><p class="intro">Les photos du lookbook restent sur cet appareil, sans être publiées sur le site. Ouvre aussi le fichier sur ton autre appareil. Une image que tu ajoutes toi-même depuis une fiche suit ta synchro.</p><div class="boutons">${paquet}</div></section>`}
       <section class="bloc"><div class="tete"><h2>Bon à savoir</h2></div><ul class="guide"><li>Un mannequin te plaît ? Le bouton Y de la manette Xbox permet d'essayer toute sa tenue d'un coup.</li><li>Ta garde-robe garde jusqu'à 15 tenues, et le coffre de chaque voiture à toi en garde 5.</li><li>Après un braquage, la police cherche tes vêtements : changer de haut et de bas aide à la semer.</li><li>Les prix peuvent varier d'une partie à l'autre.</li></ul></section>
       <p class="sources">Prix et boutiques relevés par des joueurs, non vérifiés dans le jeu : ${Object.values(T.sources).map(([t, u]) => `<a href="${lienSur(u)}" target="_blank" rel="noopener">${e(t)}</a>`).join(', ')}. Le parcours choisit les adresses les plus proches entre elles. Toutes les adresses d'une enseigne ne vendent peut-être pas les mêmes pièces.</p>`];
   };
@@ -272,12 +276,16 @@
       <div class="boutons"><a class="bouton" href="${lienSur(t.u || src[1])}" target="_blank" rel="noopener">${ic('book-open')}${e(t.a ? 'Page d\'origine' : t.src === 'V' ? 'Voir le lookbook' : 'Guide : ' + src[0])}</a><label class="bouton">${ic('camera')}${im ? 'Changer le visuel' : 'Ajouter un visuel'}<input type="file" id="photo" data-v="${i}" accept="image/*" class="cache"></label>${im ? `<button class="bouton" data-act="oter-photo" data-v="${i}">${ic('x')}<span>Retirer le visuel</span></button>` : ''}</div></div></div>`, 'tenue');
     D.scrollTop = 0;
   }
+  async function ouvrirPhotos(l) {
+    const lot = Object.fromEntries(Object.entries(l).filter(([k, v]) => TENUE[k] && PHOTO.test(v))), n = Object.keys(lot).length;
+    try { await ETAT.garderPhotos(lot); rendre(true); annoncer(`${plur(n, 'photo')} dans ton lookbook`); } catch { annoncer('Pas assez de place sur cet appareil pour les photos'); }
+  }
   async function poserPhoto(i, f) {
     try {
       const b = await createImageBitmap(f), k = Math.min(1, 640 / b.width, 1000 / b.height), c = document.createElement('canvas'); c.width = Math.round(b.width * k); c.height = Math.round(b.height * k);
       c.getContext('2d').drawImage(b, 0, 0, c.width, c.height); let v = c.toDataURL('image/webp', .72); if (!v.startsWith('data:image/webp')) v = c.toDataURL('image/jpeg', .72);
       // la mémoire du navigateur est limitée : on s'arrête avant de gêner les coches
-      const pris = Object.values(ETAT.tout.p || {}).reduce((n, x) => n + x.length, 0) - (photo(i).length || 0);
+      const pris = Object.values(ETAT.tout.p || {}).reduce((n, x) => n + x.length, 0) - (ETAT.lit('p', i)?.length || 0);
       if (pris + v.length > 3e6) return annoncer('Plus de place : retire d\'abord un visuel');
       ETAT.modifier({ ['p/' + i]: v }); rendre(true); montrerTenue(i); annoncer('Visuel ajouté');
     } catch { annoncer('Cette image ne s\'ouvre pas'); }
@@ -771,16 +779,17 @@
     blinde: b => { aller('#/blindes//' + b.dataset.v); rendre(); },
     filtre: b => { const F = filtre(sousVue ? vue + '/' + sousVue : vue); F.f = b.dataset.v; F.t = ''; const p = $('.puces')?.scrollLeft; rendre(true); if ($('.puces')) $('.puces').scrollLeft = p; },
     masquer: b => { const F = filtre(sousVue ? vue + '/' + sousVue : vue); F.m = !F.m; b.setAttribute('aria-pressed', F.m); b.querySelector('svg').outerHTML = ic(F.m ? 'eye-off' : 'eye'); relister(); },
-    raz: () => { Object.assign(filtre(sousVue ? vue + '/' + sousVue : vue), { q: '', f: '', m: false }); rendre(true); },
+    raz: () => { Object.assign(filtre(sousVue ? vue + '/' + sousVue : vue), { q: '', m: false, ...(vue === 'tenues' ? { t: '', b: '' } : { f: '' }) }); rendre(true); },
     lot: b => { const ids = LOTS[+b.dataset.v], v = compte(ids)[0] !== ids.length; const avant = ids.filter(fait); cocher(ids, v); annoncer(v ? `${ids.length - avant.length} cochés d'un coup` : `${ids.length} décochés`); },
     voir: b => voirPoints(b.dataset.ids.split(',').map(i => LIEU[i]), b.dataset.titre),
     rue: b => voirRue(RUES[+b.dataset.v]),
     tenue: b => montrerTenue(b.dataset.v), style: b => { filtre('tenues').t = b.dataset.v; const p = $('.puces').scrollLeft; rendre(true); $('.puces').scrollLeft = p; },
-    qui: b => { Object.assign(filtre('tenues'), { f: b.dataset.v, t: '' }); rendre(true); },
+    qui: b => { Object.assign(filtre('tenues'), { f: b.dataset.v, t: '', m: '' }); rendre(true); },
+    collection: b => { Object.assign(filtre('tenues'), { v: b.dataset.v, t: '', m: '' }); rendre(true); },
     jai: b => { const k = b.dataset.v, v = !fait(k); cocher([k], v); b.setAttribute('aria-pressed', v); $('#bilan').innerHTML = bilan(TENUE[b.dataset.t]); },
     parcours: b => { const t = TENUE[b.dataset.v]; fermerFeuille(); voirPoints(t.r.map(x => LIEU[x[1]]), t.n); },
     boutique: b => { fermerFeuille(); voirPoints(b.dataset.ids.split(',').map(i => LIEU[i]), b.dataset.titre); },
-    'oter-photo': b => { if (!b.dataset.sur) { b.dataset.sur = 1; b.lastChild.textContent = 'Toucher encore pour retirer'; return; } ETAT.modifier({ ['p/' + b.dataset.v]: null }); rendre(true); montrerTenue(b.dataset.v); },
+    'oter-photo': async b => { if (!b.dataset.sur) { b.dataset.sur = 1; b.lastChild.textContent = 'Toucher encore pour retirer'; return; } ETAT.modifier({ ['p/' + b.dataset.v]: null }); await ETAT.garderPhotos({ [b.dataset.v]: null }).catch(() => {}); rendre(true); montrerTenue(b.dataset.v); },
     zone: b => voirZone(b.dataset.x, b.dataset.y, b.dataset.titre, b.dataset.nom === 'position approximative' ? 'Position approximative' : `Zone approximative : ${b.dataset.nom}`, +b.dataset.s || 0.3),
     cat: b => voirCat(b.dataset.v), lecteur: b => lecteur(b.dataset.v), pas: () => FEUILLE.pas?.(),
     manette: b => { ETAT.ecrire('leonida-manette', b.dataset.v); rendre(true); },
@@ -821,11 +830,12 @@
   });
   document.addEventListener('change', async ev => {
     const t = ev.target;
-    if (t.matches('[data-tri]')) { filtre('armes').t = t.value; relister(); }
+    if (t.matches('[data-tenues]')) { const c = t.dataset.tenues; filtre('tenues')[c] = t.value; rendre(true); $(`[data-tenues=${c}]`).focus({ preventScroll: true }); }
+    else if (t.matches('[data-tri]')) { filtre('armes').t = t.value; relister(); }
     else if (t.dataset.compteur) compteur(t.dataset.compteur, 0, Math.floor(+t.value) || 0);
     else if (t.id === 'partie' && t.files[0]) { try { montrerPartie(lirePartie(JSON.parse(await t.files[0].text()))); } catch { annoncer('Ce fichier ne vient pas de l\'export de progression'); } t.value = ''; }
     else if (t.id === 'photo' && t.files[0]) { const i = t.dataset.v; await poserPhoto(i, t.files[0]); }
-    else if (t.id === 'importer' && t.files[0]) { try { const d = JSON.parse(await t.files[0].text()); if (d.appli !== 'leonida' || typeof d.etat !== 'object') throw 0; const lot = {}; for (const g of ['f', 'e', 'c', 'k', 'm', 'p']) for (const k in d.etat[g] || {}) if (/^[\w-]+$/.test(k) && (g !== 'p' || PHOTO.test(d.etat[g][k])) && ETAT.lit(g, k) === undefined) lot[g + '/' + k] = d.etat[g][k]; ETAT.modifier(lot); rendre(true); annoncer(vue === 'tenues' ? 'Visuels ajoutés' : 'Fichier ajouté à ta progression'); } catch { annoncer('Ce fichier n\'est pas une sauvegarde de Leonida'); } }
+    else if (t.id === 'importer' && t.files[0]) { try { const d = JSON.parse(await t.files[0].text()); if (d.appli !== 'leonida' || typeof d.etat !== 'object') throw 0; if (d.photos) return await ouvrirPhotos(d.photos); const lot = {}; for (const g of ['f', 'e', 'c', 'k', 'm', 'p']) for (const k in d.etat[g] || {}) if (/^[\w-]+$/.test(k) && (g !== 'p' || PHOTO.test(d.etat[g][k])) && ETAT.lit(g, k) === undefined) lot[g + '/' + k] = d.etat[g][k]; ETAT.modifier(lot); rendre(true); annoncer(vue === 'tenues' ? 'Visuels ajoutés' : 'Fichier ajouté à ta progression'); } catch { annoncer('Ce fichier n\'est pas une sauvegarde de Leonida'); } }
   });
   document.addEventListener('submit', ev => { const f = ev.target.closest('[data-moncode]'); if (!f) return; ev.preventDefault(); ETAT.modifier({ ['k/' + f.dataset.moncode]: f.c.value.trim() || null }); rendre(true); annoncer('Code enregistré'); });
   document.addEventListener('keydown', ev => { if (ev.key === '/' && !ev.target.matches('input,textarea')) { const c = $(vue === 'carte' ? '#carte-cherche' : '#partout, [data-cherche]'); if (c) { ev.preventDefault(); c.focus(); } } });
@@ -834,6 +844,11 @@
   let attente = 0, minuteurSect = 0;
   ETAT.abonner(quoi => {
     if (quoi === 'statut') { if (vue === 'reglages') rendre(true); return; }
+    if (quoi === 'photos') {
+      if (vue !== 'tenues') return;
+      // Ne rien redessiner pendant qu'une recherche est en cours de frappe : seule la liste change.
+      const d = $('#feuille'), i = d.open && $('.mag [data-v]', d) && lireRoute()[2]; document.activeElement?.matches('[data-cherche]') ? relister() : rendre(true); if (i) montrerTenue(i); return;
+    }
     // Au plus une mise à jour par image, même si la base envoie tout d'un coup.
     if (attente) return; attente = requestAnimationFrame(() => {
       attente = 0; if (vue === 'carte') { majCarte(); fiche(); if (!$('#carte-panneau').hidden) $('#carte-fiche').hidden = true; }

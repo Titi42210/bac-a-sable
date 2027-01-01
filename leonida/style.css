@@ -299,3 +299,9 @@ dialog.tenue .dedans { padding: 0; } dialog.tenue .fermer { z-index: 3; backgrou
 .jai > i { flex: none; width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; background: var(--prune); color: transparent; box-shadow: inset 0 0 0 2px var(--doux); } .jai > i svg { width: 16px; height: 16px; }
 .jai[aria-pressed=true] > i { background: var(--lagon); color: #06262a; box-shadow: none; } .jai[aria-pressed=true] b, .jai[aria-pressed=true] > strong { opacity: .55; } .jai .avis { color: var(--or); }
 @media (min-width: 760px) { dialog.tenue { width: min(1080px, 94vw); max-width: none; } .mag { display: grid; grid-template-columns: minmax(0, 46%) 1fr; } .mag-vue img { position: sticky; top: 0; height: min(88vh, 860px); aspect-ratio: auto; } .mag-titre { padding-right: 56px; } .mag-corps { padding: 30px 30px 34px; } }
+/* Lookbook : filtres et fichier de photos */
+.tris { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; } .tris .choix { padding-left: 12px; min-width: 0; flex-direction: column; align-items: stretch; gap: 0; padding-top: 8px; } .tris .choix span { font-size: .84rem; } .tris .choix select { height: 36px; width: 100%; padding-right: 30px; text-overflow: ellipsis; } .tris .choix .ic { bottom: 9px; }
+.paquet { display: grid; gap: 12px; background: var(--prune); border-radius: 18px; padding: 16px; margin-top: 16px; } .paquet p { margin: 0; } .paquet .bouton { justify-content: center; }
+.onglets + .onglets { margin-top: 10px; }
+.look img { aspect-ratio: 2 / 3; }
+@media (min-width: 760px) { .tris { max-width: 620px; } .paquet { grid-template-columns: 1fr auto; align-items: center; } }
