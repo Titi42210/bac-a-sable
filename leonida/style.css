@@ -305,3 +305,5 @@ dialog.tenue .dedans { padding: 0; } dialog.tenue .fermer { z-index: 3; backgrou
 .onglets + .onglets { margin-top: 10px; }
 .look img { aspect-ratio: 2 / 3; }
 @media (min-width: 760px) { .tris { max-width: 620px; } .paquet { grid-template-columns: 1fr auto; align-items: center; } }
+.look.affiche img { object-position: left top; }
+.mag-vue.affiche img { aspect-ratio: auto; height: auto; object-fit: contain; }
