@@ -2,6 +2,7 @@
 import { gainDiff, REGLAGE, debloque, ARMES, ENNEMIS, BOSS, NIVEAUX } from './niveaux.js';
 export const LARG = 5.6, DEFILE = 2.3, LOIN = -64, PORTEE = -35, CAD = 2.3, MAXI = 600;
 export const VMAX = 15;
+export const VITE = .7, LENT = .6, SOUFFLE = 2.6, REPRISE = 8; // accélérer : +70 % ; freiner : -60 % pendant 2,6 s au plus, puis 8 s pour récupérer
 export const REGL = { g: 1.35, i: 1, s: .6, c: .4 }; // g, i, c : difficulté du mode infini ; s : part de la pression qui suit la puissance réelle
 export function hasard(g) { // tirage reproductible : un niveau est toujours le même
   let a = g >>> 0;
@@ -12,7 +13,7 @@ export const rayon = n => Math.min(2.5, .3 + .33 * Math.sqrt(n));
 // ---------- Composer une suite d'événements à partir d'un plan ----------
 function composer(plan, o) {
   const { rnd, niv, diff, puiss, t0, cible } = o;
-  let E = o.E, t = t0, arme = 0, mult = 0; const ev = [];
+  let E = o.E, t = t0, arme = 0, mult = 0, np = 0; const ev = [];
   const gains = [...plan].filter(c => 'pemg'.includes(c)).length || 1;
   const pas = Math.max(2, (cible - E) / gains);
   const entre = (a, b) => a + rnd() * (b - a);
@@ -34,10 +35,13 @@ function composer(plan, o) {
     if (c === 'p') {
       // Multiplicateurs : dès le niveau 2, de plus en plus souvent, et des ×3 à partir du 12
       const peut = E > 2.5 && E < 170 && niv > 1 && !(mult % 2 && rnd() < .55), f = niv > 11 && E < 45 && rnd() < .35 ? 3 : 2, bonne = peut ? { op: '*', val: f } : { op: '+', val: g }; if (c === 'p') mult++;
+      // Porte à tempo : elle alterne entre un gain et une perte, il faut régler sa vitesse pour passer au bon moment
+      const tempo = niv > 5 && np++ % 3 === 1, per = Math.max(1.15, 1.75 - niv * .015), pire = bonne.op === '*' && niv > 9 ? { op: '/', val: 2 } : { op: '-', val: Math.max(1, Math.round(g * .6)) };
+      if (tempo && np % 2 === 0) { aj(t, DEFILE, { k: 'portes', p: [{ x: 0, l: 10.6, ...bonne, tempo: per, faces: [bonne, pire] }] }); E = peut ? E * (1 + (f - 1) * .8) : E + g * .7; t += 4.5; continue; }
       if (peut && niv > 8 && rnd() < .4) { aj(t, DEFILE, { k: 'portes', p: [{ x: 0, l: 3.6, ...bonne, va: 2.9, vv: .9 + rnd() * .5 }] }); E *= 1 + (f - 1) * .8; t += 4.5; continue; } // porte qui se déplace
       const r = rnd(), autre = r < .35 && niv > 3 ? { op: '-', val: Math.max(1, Math.round(g * .5)) }
         : r < .6 && niv > 6 ? { op: '+', val: -Math.round(g * .4), charge: 1 } : { op: '+', val: Math.max(1, Math.round(g * .45)) };
-      aj(t, DEFILE, { k: 'portes', p: [{ x: cote * 2.9, l: 5.2, ...bonne }, { x: -cote * 2.9, l: 5.2, ...autre }] });
+      aj(t, DEFILE, { k: 'portes', p: [{ x: cote * 2.9, l: 5.2, ...bonne, ...(tempo ? { tempo: per, faces: [bonne, pire] } : {}) }, { x: -cote * 2.9, l: 5.2, ...autre }] });
       E = peut ? E * (1 + (f - 1) * .9) : E + g * .85; t += 4.5;
     } else if (c === 'm') {
       const x2 = E > 2.5 && E < 170 && niv > 4, l = [x2 ? { op: '*', val: 2 } : { op: '+', val: g }, { op: '-', val: Math.round(g * .6) }, rnd() < .5 ? { op: '/', val: 2 } : { op: '+', val: -Math.round(g * .5), charge: 1 }];
@@ -90,7 +94,7 @@ export class Partie {
     this.st = { cad: 1 + .06 * a('cadence'), deg: 1 + .1 * a('degats'), perce: 0, crit: 0, gilet: .04 * a('gilet'), rech: 1 + .12 * a('frappe'), lent: 1 };
     this.mult = o.mult || 1; this.butin = (1 + .1 * a('butin')) * gainDiff(this.mult);
     this.n = (this.infini ? 5 : 1) + a('effectif'); this.recrues = this.n; this.pertes = 0; this.pic = this.n;
-    this.x = 0; this.cx = 0; this.t = 0; this.arme = o.arme || 'fusil'; this.rang = 1; this.drones = 0; this.st.rebond = 0; this.tirD = 0; this.vues = [];
+    this.x = 0; this.cx = 0; this.t = 0; this.rt = 0; this.gaz = 0; this.allure = 1; this.souffle = 1; this.arme = o.arme || 'fusil'; this.rang = 1; this.drones = 0; this.st.rebond = 0; this.tirD = 0; this.vues = [];
     this.ennemis = []; this.balles = []; this.objets = []; this.zones = []; this.evts = [];
     this.boss = null; this.etat = 'jeu'; this.vague = 0; this.kills = 0; this.or = 0; this.charge = .35; this.bombes = [];
     this.accu = 0; this.accuPerte = 0; this.sig = []; this.id = 0; this.ralenti = 0;
@@ -144,7 +148,7 @@ export class Partie {
   cree(e) {
     // La pression suit en partie la puissance réelle : ni promenade, ni mur infranchissable
     const adapte = Math.max(.6, Math.min(6, Math.pow(this.n * CAD * this.st.cad * this.st.deg * ARMES[this.arme].eff * this.forceArme * (1 + this.drones * .08) / e.ref, REGL.s)));
-    const retard = (this.infini ? this.tv : this.t), z = Math.max(LOIN, -e.v * (e.T - retard));
+    const retard = (this.infini ? this.tv : this.rt), z = Math.max(LOIN, -e.v * (e.T - retard));
     if (e.k === 'horde') {
       const d = ENNEMIS[e.type];
       for (let i = 0; i < e.n; i++) {
@@ -152,7 +156,7 @@ export class Partie {
         const x = e.x + (c - (rang - 1) / 2) * e.ec + (this.alea() - .5) * .2;
         this.ennemis.push({ id: ++this.id, type: e.type, x, x0: x, z: z - l * e.ec * (e.type === 'fant' ? .95 : 1.1) + (this.alea() - .5) * .2, pv: d.pv * e.pv * adapte, pvm: d.pv * e.pv * adapte, r: d.r, v: d.v, poids: d.poids, ph: this.alea() * 6.28, off: this.alea() * 2 - 1, fl: 0, tir: 1 + this.alea() * 2 });
       }
-    } else if (e.k === 'portes') { const gr = ++this.id; for (const p of e.p) this.objets.push({ id: ++this.id, k: 'porte', gr, z, x: p.x, l: p.l, op: p.op, val: p.val, charge: p.charge || 0, acc: 0, x0: p.x, va: p.va || 0, vv: p.vv || 0 }); }
+    } else if (e.k === 'portes') { const gr = ++this.id; for (const p of e.p) this.objets.push({ id: ++this.id, k: 'porte', gr, z, x: p.x, l: p.l, op: p.op, val: p.val, charge: p.charge || 0, acc: 0, x0: p.x, va: p.va || 0, vv: p.vv || 0, tempo: p.tempo || 0, faces: p.faces }); }
     else if (e.k === 'echelle') {
       this.objets.push({ id: ++this.id, k: 'barriere', z, x: e.x, l: e.l, pv: e.pv, pvm: e.pv, fl: 0 });
       for (let i = 0; i < e.n; i++) this.objets.push({ id: ++this.id, k: 'porte', gr: ++this.id, z: z - 1.8 - i * 1.55, x: e.x, l: e.l, op: '+', val: e.val, petit: 1, charge: 0 });
@@ -192,8 +196,12 @@ export class Partie {
 
   pas(dt) {
     if (this.etat !== 'jeu') return;
-    this.t += dt; if (this.infini) this.tv += dt;
-    const T = this.infini ? this.tv : this.t, st = this.st, A = ARMES[this.arme], R = rayon(this.n), bord = LARG - R * .75;
+    // Allure : gaz de -1 (freiner) à 1 (accélérer). Le frein a une réserve, sinon ralentir sans cesse rendrait tout facile.
+    let gz = Math.max(-1, Math.min(1, this.gaz)); if (gz >= 0) this.bloque = 0; if (this.souffle <= 0) this.bloque = 1; if (this.bloque) gz = 0;
+    this.souffle = Math.max(0, Math.min(1, this.souffle + (gz < 0 ? gz * dt / SOUFFLE : dt / REPRISE)));
+    this.allure += (1 + gz * (gz > 0 ? VITE : LENT) - this.allure) * Math.min(1, dt * 7);
+    const avance = DEFILE * this.allure; this.t += dt; this.rt += dt * this.allure; if (this.infini) this.tv += dt * this.allure;
+    const T = this.infini ? this.tv : this.rt, st = this.st, A = ARMES[this.arme], R = rayon(this.n), bord = LARG - R * .75;
     this.cx = Math.max(-bord, Math.min(bord, this.cx));
     const dx = this.cx - this.x; this.x += Math.max(-VMAX * dt, Math.min(VMAX * dt, dx * Math.min(1, dt * 18)));
     while (this.i < this.plan.ev.length && this.plan.ev[this.i].t <= T) this.cree(this.plan.ev[this.i++]);
@@ -220,7 +228,7 @@ export class Partie {
       const v = e.v * st.lent, dX = this.x + e.off * R * .6 - e.x;
       if (e.type === 'lanc' && e.z > -19 - Math.abs(e.off) * 3 && T < this.duree + 14) {
         e.arret = 1; e.tir -= dt; if (e.tir <= 0) { e.tir = 3.4; this.zone(this.x, 0, 1.35, 1.5, Math.max(1, Math.round(this.n * .09))); this.s('roquette', { x: e.x, z: e.z, tx: this.x, t: 1.5 }); }
-      } else if (e.arret = 0, e.z < -.6) e.z += (v + DEFILE) * dt;
+      } else if (e.arret = 0, e.z < -.6) e.z += (v + avance) * dt;
       else e.z += Math.max(-4, Math.min(4, (-e.z) * 4)) * dt;
       if (e.type === 'drone') e.x = e.x0 + Math.sin(e.ph * .28) * 1.4;
       if (e.z > -11 && !e.arret) { const m = Math.max(-1, Math.min(1, dX)) * (e.z > -3 ? 5.5 : 2.6 + e.v * .5) * dt; e.x += m; e.x0 += m; }
@@ -229,7 +237,7 @@ export class Partie {
     }
     // --- Objets sur la route
     for (const o of this.objets) {
-      o.z += DEFILE * dt; if (o.fl > 0) o.fl -= dt; if (o.va) o.x = o.x0 + Math.sin(this.t * o.vv) * o.va;
+      o.z += avance * dt; if (o.tempo && !o.passe) { const q = this.t / o.tempo, k = Math.floor(q) % 2, c = o.faces[k]; o.reste = 1 - q % 1; if (o.face !== k) { if (o.face !== undefined && o.z > -16) this.s('tempo', { x: o.x, z: o.z }); o.face = k; o.op = c.op; o.val = c.val; } if (o.z > -30 && !this.vuT) { this.vuT = 1; this.s('aideTempo'); } } if (o.fl > 0) o.fl -= dt; if (o.va) o.x = o.x0 + Math.sin(this.t * o.vv) * o.va;
       if (o.mort) continue;
       if (o.k === 'porte') {
         if (!o.passe && o.z >= 0) { o.passe = 1; if (Math.abs(this.x - o.x) < o.l / 2 + .15 && !this.objets.some(q => q.gr === o.gr && q.pris)) { o.pris = 1; this.franchit(o); if (this.etat !== 'jeu') return; } }
@@ -304,11 +312,14 @@ export class Partie {
 }
 
 // ---------- Joueur automatique, pour régler la difficulté ----------
-export function robot(p, adresse = 1) {
+export function robot(p, adresse = 1, rythme = 1) {
+  // Porte à tempo : il essaie les trois allures et garde celle qui arrive sur la bonne face, loin d'un changement
+  p.gaz = 0; const pt = rythme && p.objets.filter(o => o.tempo && !o.passe && o.z > -9).sort((a, b) => b.z - a.z)[0];
+  if (pt) { const note = v => { const q = (p.t - pt.z / (DEFILE * v)) / pt.tempo, c = pt.faces[Math.floor(q) % 2], b = c.op === '*' || c.op === '+'; return (b ? 1 : 0) * Math.min(.3, q % 1, 1 - q % 1); }; let m = note(1); for (const [g, v] of [[1, 1 + VITE], [.5, 1 + VITE / 2], [-.5, 1 - LENT / 2], [-1, 1 - LENT]]) if ((g > 0 || p.souffle > .2) && note(v) > m + .08) { m = note(v); p.gaz = g; } }
   let cible = p.x; const R = rayon(p.n);
   const proches = p.ennemis.filter(e => e.z > -34).sort((a, b) => b.z - a.z), danger = proches.length && proches[0].z > -9;
   const portes = p.objets.filter(o => o.k === 'porte' && !o.passe && !o.petit && o.z > -7);
-  const val = o => o.op === '*' ? p.n * (o.val - 1) : o.op === '/' ? -p.n / 2 : o.op === '-' ? -o.val : o.val;
+  const val = o => o.tempo && rythme && o.z < -3 ? (o.faces[0].op === '*' ? p.n : o.faces[0].val) : o.op === '*' ? p.n * (o.val - 1) : o.op === '/' ? -p.n / 2 : o.op === '-' ? -o.val : o.val;
   const ech = p.objets.find(o => o.petit && !o.passe && o.z > -3.5), bar = p.objets.find(o => ['barriere', 'caisse', 'cage', 'appui'].includes(o.k) && !o.passe && o.z > -26);
   if (portes.length) { const z = Math.max(...portes.map(o => o.z)); cible = portes.filter(o => o.z === z).sort((a, b) => val(b) - val(a))[0].x; }
   else if (bar && !danger) cible = bar.x;
