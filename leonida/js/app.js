@@ -1,6 +1,6 @@
 (async function () {
   'use strict';
-  const VERSION = 19;
+  const VERSION = 20;
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const e = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const norme = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’`]/g, "'").toLowerCase();
@@ -12,8 +12,8 @@
 
   // ================= Données =================
   const charger = f => fetch(f).then(r => { if (!r.ok) throw new Error(f); return r.json(); });
-  let G, C, S, X, B, Z, A, R, T;
-  try { [G, C, X, B, Z, A, R, T, S] = await Promise.all([charger('data/guide.json'), charger('data/carte.json'), charger('data/lieux.json'), charger('data/blindes.json'), charger('data/secteurs.json'), charger('data/argent.json'), charger('data/rues.json'), charger('data/tenues.json'), charger('../data/gta6-secrets.json').catch(() => ({ elements: [], sources: {}, absent: true }))]); }
+  let G, C, S, X, B, Z, A, R, T, E;
+  try { [G, C, X, B, Z, A, R, T, E, S] = await Promise.all([charger('data/guide.json'), charger('data/carte.json'), charger('data/lieux.json'), charger('data/blindes.json'), charger('data/secteurs.json'), charger('data/argent.json'), charger('data/rues.json'), charger('data/tenues.json'), charger('data/especes.json'), charger('../data/gta6-secrets.json').catch(() => ({ elements: [], sources: {}, absent: true }))]); }
   catch { $('#page').innerHTML = '<div class="vide"><h1>Le guide ne se charge pas</h1><p>Vérifie ta connexion, puis recharge la page.</p><button class="bouton vif" onclick="location.reload()">Recharger</button></div>'; return; }
 
   const CAT = {}, LIEU = {};
@@ -73,9 +73,11 @@
   // ================= Petits éléments =================
   const coche = (id, nom, attr = 'data-coche') => `<button class="coche" role="checkbox" aria-checked="${attr === 'data-coche' ? fait(id) : !!ETAT.lit('e', id)}" ${attr}="${e(id)}" aria-label="${e(nom)}">${ic('check')}</button>`;
   const DETAIL = {};
+  // Animaux sans photo du jeu : photo réelle de l'espèce, avec son auteur et sa licence.
+  const espece = i => { const x = E[i]; return x ? `<p class="note credit"><b>Photo réelle${x[0] ? ` de l'espèce (${e(x[0])})` : ' de la race'}, pas du jeu.</b>${x[4] ? ' Dans le jeu, sa couleur ou son allure est différente.' : ''} <a href="${e(x[3])}" target="_blank" rel="noopener">${e(x[1] || 'Auteur')}, ${e(x[2])}</a></p>` : ''; };
   function ligne(o) {
     const id = cle(o), im = vignette(o.id), plus = o.detail;
-    if (im) o = { ...o, detail: () => `<img class="grande" src="${im}" alt="${e(o.nom)}, photo prise dans le jeu">${plus ? plus() : ''}` };
+    if (im) o = { ...o, detail: () => `<img class="grande" src="${im}" alt="${e(o.nom)}, ${E[o.id] ? 'photo réelle' : 'photo prise dans le jeu'}">${espece(o.id)}${plus ? plus() : ''}` };
     if (o.detail) DETAIL[o.id] = o.detail;
     const tete = `${im ? `<img class="vignette" src="${im}" alt="" loading="lazy" decoding="async">` : ''}<span class="noms"><strong>${o.titre}</strong>${o.sous ? `<small>${o.sous}</small>` : ''}</span>${o.droite || ''}`;
     return `<article class="ligne${o.tick !== false && fait(id) ? ' fait' : ''}" data-ligne="${e(o.id)}">
@@ -287,7 +289,7 @@
       <div class="boutons">${t.u || src[1] ? `<a class="bouton" href="${lienSur(t.u || src[1])}" target="_blank" rel="noopener">${ic('book-open')}${e(t.a || t.src[0] === 'Y' ? 'Page d\'origine' : 'Guide : ' + src[0])}</a>` : ''}<label class="bouton">${ic('camera')}${im ? 'Changer le visuel' : 'Ajouter un visuel'}<input type="file" id="photo" data-v="${i}" accept="image/*" class="cache"></label>${im ? `<button class="bouton" data-act="oter-photo" data-v="${i}">${ic('x')}<span>Retirer le visuel</span></button>` : ''}</div></div></div>`, 'tenue');
     D.scrollTop = 0;
   }
-  const ILLUSTRES = new Set([...G.vehicules, ...G.standouts, ...plat(G.animaux, 'l')].map(x => x.id));
+  const ILLUSTRES = new Set([...G.vehicules, ...G.standouts, ...G.armes, ...G.uniques, ...plat(G.animaux, 'l')].map(x => x.id));
   async function ouvrirPhotos(l) {
     const lot = Object.fromEntries(Object.entries(l).filter(([k, v]) => (TENUE[k] || ILLUSTRES.has(k)) && PHOTO.test(v))), n = Object.keys(lot).length;
     try { await ETAT.garderPhotos(lot); rendre(true); annoncer(`${plur(n, 'photo')} sur cet appareil`); } catch { annoncer('Pas assez de place sur cet appareil pour les photos'); }
@@ -414,7 +416,7 @@
       const a = G.uniques.filter(a => garde(F, a.id, a.nom, a.base, a.lieu));
       l = a.length ? `<section class="bloc">${a.map(a => ligne({ ...a, titre: e(a.nom), sous: a.lieu ? e(a.lieu) : '<i>Emplacement pas encore connu</i>', detail: () => info([['Modèle de base', e(a.base)], ['Où la trouver', e(a.lieu) || 'Aucune source fiable pour l\'instant']]) + `<div class="boutons">${bZone(a.lieu, a.nom)}</div>` })).join('')}</section>` : '';
     } else l = `<section class="bloc">${G.equipement.filter(a => garde(F, a.id, a.nom, a.en)).map(a => ligne({ ...a, titre: e(a.nom), sous: `${e(a.en)}${a.lieu ? '. ' + e(a.lieu) : ''}` })).join('')}</section>`;
-    return [banniere('armes', 'Statistiques, prix et emplacements des versions uniques.', IDS.armes) + `<div class="cadre">${outils(F, 'Chercher une arme', f === 'serie' ? tri(F) : '')}${puces([['serie', `De série (${G.armes.length})`], ['uniques', `Uniques (${G.uniques.length})`], ['equip', `Équipement (${G.equipement.length})`]], f)}`, l || rien()];
+    return [banniere('armes', 'Statistiques, prix et emplacements des versions uniques.', IDS.armes) + `<div class="cadre">${outils(F, 'Chercher une arme', f === 'serie' ? tri(F) : '')}${puces([['serie', `De série (${G.armes.length})`], ['uniques', `Uniques (${G.uniques.length})`], ['equip', `Équipement (${G.equipement.length})`]], f)}${invite([...G.armes, ...G.uniques], 'des armes')}`, l || rien()];
   };
   VUES.vehicules = () => {
     const F = filtre('vehicules'); LOTS.length = 0; const ex = F.f.startsWith('x:'), f = ex ? F.f.slice(2) : F.f, L = ex ? G.standouts : G.vehicules;
@@ -427,7 +429,7 @@
   VUES.animaux = () => {
     const F = filtre('animaux'); LOTS.length = 0;
     const l = G.animaux.filter(g => !F.f || g.nom === F.f).map(g => bloc(e(g.nom), g.l.filter(a => garde(F, a.id, a.nom, a.en, a.lieu)).map(a => ligne({ ...a, titre: e(a.nom), sous: [a.nom !== a.en ? e(a.en) : '', e(a.lieu)].filter(Boolean).join('. '), carte: a.lieu && zoneDe(a.lieu) ? `<button class="voir" data-act="zone" data-x="${zoneDe(a.lieu).x}" data-y="${zoneDe(a.lieu).y}" data-titre="${e(a.nom)}" data-nom="${e(zoneDe(a.lieu).n)}" aria-label="Zone sur la carte">${ic('map')}</button>` : '' })).join(''), g.l.map(a => a.id), g.nom === 'Animaux uniques' ? '<p class="intro">Les cibles des indices de Bret. Ils se cachent quand il pleut.</p>' : '')).join('');
-    return [banniere('animaux', 'Pour étudier un animal, approche sans arme et maintiens R1 ou RB.', IDS.animaux) + `<div class="cadre">${outils(F, 'Chercher un animal, en français ou en anglais')}${puces([['', 'Tous'], ...G.animaux.map(g => [g.nom, g.nom])], F.f)}${invite(plat(G.animaux, 'l'), 'des animaux')}`, l || rien()];
+    return [banniere('animaux', 'Pour étudier un animal, approche sans arme et maintiens R1 ou RB.', IDS.animaux) + `<div class="cadre">${outils(F, 'Chercher un animal, en français ou en anglais')}${puces([['', 'Tous'], ...G.animaux.map(g => [g.nom, g.nom])], F.f)}${invite(plat(G.animaux, 'l').filter(a => E[a.id]), 'des animaux')}`, l || rien()];
   };
   VUES.defis = () => {
     const F = filtre('defis'); LOTS.length = 0;
@@ -520,7 +522,7 @@
       <section class="bloc"><div class="tete"><h2>Sauvegarde</h2></div><p class="intro">Un fichier à garder de côté, ou à ouvrir sur un autre appareil.</p><div class="boutons"><button class="bouton" data-act="exporter">${ic('download')}Enregistrer un fichier</button><label class="bouton">${ic('upload')}Ouvrir un fichier<input type="file" id="importer" accept=".json,application/json" class="cache"></label></div></section>
       <section class="bloc credits"><div class="tete"><h2>À propos</h2></div><p>Guide de fan gratuit, sans lien avec Rockstar Games ni Take-Two. Grand Theft Auto est leur marque. Les décors sont des créations originales.</p>
       <p><strong>Précision de la carte.</strong> Les repères utilisent les coordonnées du jeu, relevées par la communauté. Le fond de carte vient de la communauté et montre la carte du jeu de jour : il peut y avoir quelques mètres d'écart. Une zone est indiquée quand le point exact n'est pas publié.</p>
-      <p><strong>Sources.</strong> Lieux : <a href="https://gta6help.com/map/data/" target="_blank" rel="noopener">GTA6Help</a> (CC BY 4.0), <a href="https://jeanropke.github.io/GTAVIMap/" target="_blank" rel="noopener">GTAVIMap de jeanropke</a>, <a href="https://map.gtadb.org" target="_blank" rel="noopener">GTA VI Landmarks Data</a> (CC BY 4.0), Open GTA 6 Map de fbritoferreira (CC BY 4.0). Fond de carte : « GTA VI Map Tiles », version jour, par <a href="https://map.gtadb.org" target="_blank" rel="noopener">gtadb.org</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.fr" target="_blank" rel="noopener">CC BY 4.0</a>), redécoupée, couleurs légèrement renforcées. Coffres : <a href="https://gta6safecode.com/" target="_blank" rel="noopener">GTA6SafeCode</a> (CC BY 4.0), textes traduits. Lecture de la progression : format d'export de <a href="https://github.com/NotHGM/save-garage" target="_blank" rel="noopener">Save Garage</a>. Photos à ouvrir sur l'appareil : images du jeu © Rockstar Games, relevées par <a href="https://gtatown.com" target="_blank" rel="noopener">GTA Town</a>, GTA Wiki et DKSus17 (Save Garage). Icônes <a href="https://lucide.dev" target="_blank" rel="noopener">Lucide</a>, police Archivo.</p><p class="note">Version ${VERSION}. Secrets mis à jour le ${S.derniere_maj ? new Date(S.derniere_maj + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : 'jour inconnu'}.</p></section>`];
+      <p><strong>Sources.</strong> Lieux : <a href="https://gta6help.com/map/data/" target="_blank" rel="noopener">GTA6Help</a> (CC BY 4.0), <a href="https://jeanropke.github.io/GTAVIMap/" target="_blank" rel="noopener">GTAVIMap de jeanropke</a>, <a href="https://map.gtadb.org" target="_blank" rel="noopener">GTA VI Landmarks Data</a> (CC BY 4.0), Open GTA 6 Map de fbritoferreira (CC BY 4.0). Fond de carte : « GTA VI Map Tiles », version jour, par <a href="https://map.gtadb.org" target="_blank" rel="noopener">gtadb.org</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.fr" target="_blank" rel="noopener">CC BY 4.0</a>), redécoupée, couleurs légèrement renforcées. Coffres : <a href="https://gta6safecode.com/" target="_blank" rel="noopener">GTA6SafeCode</a> (CC BY 4.0), textes traduits. Lecture de la progression : format d'export de <a href="https://github.com/NotHGM/save-garage" target="_blank" rel="noopener">Save Garage</a>. Photos à ouvrir sur l'appareil : images du jeu © Rockstar Games, relevées par <a href="https://gtatown.com" target="_blank" rel="noopener">GTA Town</a>, GTA Wiki et DKSus17 (Save Garage). Photos réelles d'animaux : <a href="https://www.inaturalist.org" target="_blank" rel="noopener">iNaturalist</a> et Wikimedia Commons, auteur et licence sous chaque photo, recadrées. Icônes <a href="https://lucide.dev" target="_blank" rel="noopener">Lucide</a>, police Archivo.</p><p class="note">Version ${VERSION}. Secrets mis à jour le ${S.derniere_maj ? new Date(S.derniere_maj + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : 'jour inconnu'}.</p></section>`];
   };
   const ERR = { adresse: 'Cette adresse n\'est pas complète. Elle finit par firebasedatabase.app.', refus: 'La base refuse l\'accès. Vérifie que la règle est bien publiée.', reseau: 'La base ne répond pas. Vérifie ta connexion.' };
   const lierA = async (p, b) => { b.disabled = true; $('#lien-etat').textContent = 'Connexion…'; try { await ETAT.connecter(p); localStorage.removeItem('leonida-code'); fermerFeuille(); annoncer('Appareil relié'); aller('#/reglages'); rendre(); } catch (x) { b.disabled = false; $('#lien-etat').textContent = ERR[x.message] || ERR.reseau; } };
@@ -858,7 +860,7 @@
     if (quoi === 'statut') { if (vue === 'reglages') rendre(true); return; }
     if (quoi === 'photos') {
       if (vue !== 'tenues') {
-        if (!['vehicules', 'animaux'].includes(vue)) return;
+        if (!['vehicules', 'animaux', 'armes'].includes(vue)) return;
         return document.activeElement?.matches('[data-cherche]') ? relister() : rendre(true);
       }
       // Ne rien redessiner pendant qu'une recherche est en cours de frappe : seule la liste change.
