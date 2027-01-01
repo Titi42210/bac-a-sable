@@ -61,7 +61,7 @@ function home(){
   const m=S.fin&&meilleure();$('podium').hidden=!S.fin;
   if(S.fin){const q=rang.slice(0,3),o=q.length===3?[q[1],q[0],q[2]]:q.length===2?[q[1],q[0]]:q;
     $('podium').innerHTML=`<div class="marches">${o.map(({p,rang})=>`<div class="r${rang}"><b>${esc(p.name)}</b><strong>${sum(p)}<small>${rang===1?'1er':rang+'e'}</small></strong></div>`).join('')}</div>${m?`<p class="note" style="margin-top:0">Meilleure manche : ${esc(m.nom)}, ${pl(m.pts,'point')}${S.round>1?' à la manche '+m.manche:''}.</p>`:''}`}
-  $('players').innerHTML=S.players.map((p,i)=>{const d=done(p),moi=invite&&p.k===I.moi,r=rang.find(x=>x.p===p).rang,libre=invite&&!S.players.some(x=>x.k===I.moi);return`<div class="pl ${moi?'moi':''}"><b>${esc(p.name)}${vu&&!seul?`<small>${r===1?'1er':r+'e'}</small>`:''}</b><strong>${sum(p)}</strong><div class="act">${libre?`<button data-moi="${esc(p.k)}" class="main">C'est moi</button>`:invite&&!moi?`<span class="soft">${d?pl(d.pts,'point')+' cette manche':'Pas encore compté'}</span>`:`<button data-go="${i}" class="${d?'':'main'}">${d?'Corriger ('+d.pts+' cette manche)':'Compter'}</button>`}${invite||p.scores.some(Boolean)?'':`<button data-del="${i}" aria-label="Retirer ${esc(p.name)}">Retirer</button>`}</div></div>`}).join('');
+  $('players').innerHTML=S.players.map((p,i)=>{const d=done(p),moi=invite&&p.k===I.moi,r=rang.find(x=>x.p===p).rang,libre=invite&&!S.players.some(x=>x.k===I.moi);return`<div class="pl ${moi?'moi':''}"><b>${esc(p.name)}${pluriel&&(S.venus||[]).includes(p.k)&&!moi?`<small class="lie ${presents().includes(p.k)?'':'non'}">${presents().includes(p.k)?'en ligne':'hors ligne'}</small>`:''}${vu&&!seul?`<small>${r===1?'1er':r+'e'}</small>`:''}</b><strong>${sum(p)}</strong><div class="act">${libre?`<button data-moi="${esc(p.k)}" class="main">C'est moi</button>`:invite&&!moi?`<span class="soft">${d?pl(d.pts,'point')+' cette manche':'Pas encore compté'}</span>`:`<button data-go="${i}" class="${d?'':'main'}">${d?'Corriger ('+d.pts+' cette manche)':'Compter'}</button>`}${invite||p.scores.some(Boolean)?'':`<button data-del="${i}" aria-label="Retirer ${esc(p.name)}">Retirer</button>`}</div></div>`}).join('');
   $('add').hidden=S.players.length>=6||S.fin;$('parity').checked=S.parity;$('reglages').hidden=S.fin;
   $('max').innerHTML=[0,1,2,3,4,5,6].filter(n=>!n||n>=S.round).map(n=>`<button data-m="${n}" aria-pressed="${S.max===n}">${n||'Libre'}</button>`).join('');
   $('next').hidden=!all||S.fin;$('finir').hidden=!all||S.fin;$('rejouer').hidden=$('prolonger').hidden=!S.fin;
@@ -224,7 +224,7 @@ $('shoot').onclick=camera;$('clic').onclick=clic;$('fin').onclick=eteint;
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&flux)eteint()});
 $('add').onsubmit=e=>{e.preventDefault();const n=$('who').value.trim();if(!n)return;if(S.players.some(p=>p.name.toLowerCase()===n.toLowerCase())){$('who').setCustomValidity('Ce prénom est déjà dans la partie.');$('who').reportValidity();return}const k=cle();S.players.push({name:n,scores:[],k});if(I){I.moi=k;agir({t:'joueur',k,nom:n})}$('who').value='';keep();home()};
 $('who').oninput=()=>$('who').setCustomValidity('');
-$('players').onclick=e=>{const d=e.target.dataset;if(d.moi&&I){I.moi=d.moi;keep();home()}if(d.go)openHand(+d.go);if(d.del){S.players.splice(+d.del,1);keep();home()}};
+$('players').onclick=e=>{const d=e.target.dataset;if(d.moi&&I){I.moi=d.moi;keep();home();if(lien&&lien.open)lien.send(JSON.stringify({t:'la',moi:I.moi}))}if(d.go)openHand(+d.go);if(d.del){S.players.splice(+d.del,1);keep();home()}};
 $('parity').onchange=e=>{S.parity=e.target.checked;S.players.forEach(fill);keep();home()};
 $('next').onclick=()=>{S.round++;keep();home();scrollTo(0,0)};
 $('reset').onclick=()=>$('sure').hidden=false;$('no').onclick=()=>$('sure').hidden=true;
@@ -262,7 +262,13 @@ function propre(h){
   if(!h||!Array.isArray(h.rows)||h.rows.length!==4||h.rows.some((r,i)=>!Array.isArray(r)||r.length!==SIZES[i]||r.some(k=>!k||!entier(k.n,1,90))))return null;
   return{rows:h.rows.map(r=>r.map(k=>({n:k.n,c:COL.includes(k.c)?k.c:COL[k.n%5],s:entier(k.s,0,3)?k.s:0,d:false}))),star:h.star===true};
 }
-const publique=()=>({round:S.round,max:S.max,parity:S.parity,fin:S.fin,id:S.id,players:S.players.map(p=>({k:p.k,name:p.name,scores:p.scores.map(d=>d?{hand:d.hand}:null)}))});
+// Qui est relié en ce moment, et qui l'a déjà été : un téléphone en veille se voit tout de suite.
+const presents=()=>I?S.en||[]:[...C].map(c=>c.moi).filter(Boolean);
+function presence(c,moi,tel){
+  // Le même téléphone qui revient remplace son ancienne liaison.
+  if(typeof tel==='string'&&!c.tel){c.tel=tel;let n=0;C.forEach(x=>{if(x!==c&&x.tel===tel){C.delete(x);n++;x.close()}});if(n){diffuse();rafraichit()}}
+  const k=typeof moi==='string'&&S.players.some(p=>p.k===moi)?moi:null;if(c.moi===k)return;c.moi=k;if(k&&!(S.venus||[]).includes(k))S.venus=[...(S.venus||[]),k];keep();rafraichit()}
+const publique=()=>({round:S.round,max:S.max,parity:S.parity,fin:S.fin,id:S.id,en:presents(),venus:S.venus||[],players:S.players.map(p=>({k:p.k,name:p.name,scores:p.scores.map(d=>d?{hand:d.hand}:null)}))});
 const paquet=()=>JSON.stringify({t:'etat',S:publique(),vus});
 function diffuse(force){if(I||!S.code||!C.size)return;const p=paquet();if(p===dernier&&!force)return;dernier=p;C.forEach(c=>{try{c.send(p)}catch{}})}
 const rafraichit=()=>{if(!$('home').hidden)home();else etatLien()};
@@ -273,20 +279,21 @@ function applique(a){
 // Chaque action d'un invité porte un numéro : elle est renvoyée jusqu'à l'accusé de réception, et comptée une seule fois.
 function agir(a){a.id=cle();I.file=[...(I.file||[]),a];keep();pousse()}
 const pousse=()=>{if(lien&&lien.open&&I&&I.file)I.file.forEach(a=>lien.send(JSON.stringify(a)))};
-function recu(c,t){let a;try{a=JSON.parse(t)}catch{return}if(!a||typeof a!=='object')return;
+function recu(c,t){let a;try{a=JSON.parse(t)}catch{return}if(!a||typeof a!=='object')return;if(a.t==='la'||a.t==='salut'){presence(c,a.moi,a.tel);if(a.t==='la')return}
   if(typeof a.id==='string'&&!vus.includes(a.id)){vus=[...vus.slice(-80),a.id.slice(0,40)];applique(a);S.fin=S.fin&&S.players.every(done);keep();rafraichit()}diffuse(true)}
 function etatRecu(t){
   signe=Date.now();if(t===dernier)return;let m;try{m=JSON.parse(t)}catch{return}if(!I||!m||m.t!=='etat'||!m.S||!Array.isArray(m.S.players))return;
   dernier=t;const o=S.open,k=o&&S.players[o.i]&&S.players[o.i].k,ronde=S.round,jeu=S.id,N=m.S;
-  S={players:N.players.slice(0,6).map(p=>({k:String(p.k),name:String(p.name).slice(0,16),scores:(Array.isArray(p.scores)?p.scores:[]).map(d=>{const h=d&&propre(d.hand);return h?{hand:h}:null})})),round:entier(N.round,1,999)?N.round:1,max:entier(N.max,0,99)?N.max:0,parity:N.parity===true,fin:N.fin===true,id:+N.id||0,open:null};
+  S={players:N.players.slice(0,6).map(p=>({k:String(p.k),name:String(p.name).slice(0,16),scores:(Array.isArray(p.scores)?p.scores:[]).map(d=>{const h=d&&propre(d.hand);return h?{hand:h}:null})})),round:entier(N.round,1,999)?N.round:1,max:entier(N.max,0,99)?N.max:0,parity:N.parity===true,fin:N.fin===true,id:+N.id||0,open:null,en:Array.isArray(N.en)?N.en.map(String):[],venus:Array.isArray(N.venus)?N.venus.map(String):[]};
   S.players.forEach(fill);I.file=(I.file||[]).filter(a=>!(m.vus||[]).includes(a.id)&&!(a.t==='score'&&a.manche>S.round));I.file.forEach(applique);
   const i=S.players.findIndex(p=>p.k===k);if(o&&i>=0&&S.round===ronde){o.i=i;S.open=o}
   else if(o){arret();if($('dlg').open)$('dlg').close();vue('home')}
   keep();rafraichit();
 }
+const absents=()=>S.players.filter(p=>(S.venus||[]).includes(p.k)&&!presents().includes(p.k)).map(p=>p.name);
 function etatLien(){
-  const e=$('etat'),ok=I?!!(lien&&lien.open):!!(pair&&pair.open);e.hidden=!I&&!S.code;e.classList.toggle('non',!ok);
-  e.textContent=I?(ok?'Partie '+I.code+', scores en direct':(I.file||[]).length?'Connexion en cours. Ton score partira dès le retour de la liaison.':'Connexion à la partie '+I.code+' en cours…'):!ok?'Ouverture du partage en cours…':C.size?pl(C.size,'téléphone')+' avec toi':'Partage ouvert, en attente des autres téléphones';
+  const e=$('etat'),ok=I?!!(lien&&lien.open):!!(pair&&pair.open);e.hidden=!I&&!S.code;e.classList.toggle('non',!ok||!I&&absents().length>0);
+  e.textContent=I?(ok?'Partie '+I.code+', scores en direct':(I.file||[]).length?'Connexion en cours. Ton score partira dès le retour de la liaison.':'Connexion à la partie '+I.code+' en cours…'):!ok?'Ouverture du partage en cours…':absents().length?liste(absents())+(absents().length>1?' ne sont plus en ligne. Rouvre l\'appli sur leurs téléphones':' n\'est plus en ligne. Rouvre l\'appli sur son téléphone')+' : la liaison reprend seule.':C.size?pl(C.size,'téléphone')+' avec toi':'Partage ouvert, en attente des autres téléphones';
   $('m0').hidden=!!(I||S.code);$('m1').hidden=!S.code||!!I;$('m2').hidden=!I;if(I)$('lettres2').textContent=I.code;
   if(!I&&S.code&&$('lettres').textContent!==S.code){$('lettres').textContent=S.code;dessineQR()}
 }
@@ -298,28 +305,30 @@ async function relie(){
   coupe();if(!I&&!S.code)return;etatLien();
   try{if(!self.Peer)await script('js/peerjs.min.js')}catch{plusTard();return}
   if(!I&&!S.code)return;if(pair)return;
-  const opt={debug:0,...self.IPSO_PEER},p=pair=I?new Peer(opt):new Peer(PREFIXE+S.code,opt),actuel=()=>pair===p;
+  const opt={debug:0,...self.IPSO_PEER},p=pair=I?new Peer(opt):new Peer(PREFIXE+S.code,{...opt,token:S.jeton||(S.jeton=cle())}),actuel=()=>pair===p;
   p.on('error',()=>{if(actuel()&&!(lien&&lien.open)&&!C.size){coupe();plusTard();etatLien()}});
   p.on('disconnected',()=>{if(actuel()&&!p.destroyed)setTimeout(()=>{if(actuel()&&p.disconnected&&!p.destroyed)try{p.reconnect()}catch{}},2000)});
   if(I)p.on('open',()=>{if(!actuel())return;const c=lien=p.connect(PREFIXE+I.code,{reliable:true,serialization:'raw'});
     minuteur=setTimeout(()=>{if(actuel()&&!c.open){coupe();plusTard();etatLien()}},15000);
-    c.on('open',()=>{if(!actuel())return;clearTimeout(minuteur);essai=0;signe=Date.now();c.send('{"t":"salut"}');pousse();etatLien()});
+    c.on('open',()=>{if(!actuel())return;clearTimeout(minuteur);essai=0;signe=Date.now();c.send(JSON.stringify({t:'salut',moi:I.moi,tel:I.tel||(I.tel=cle())}));pousse();etatLien()});
     c.on('data',t=>{if(actuel())etatRecu(t)});c.on('close',()=>{if(actuel()){coupe();plusTard();etatLien()}})});
   else{p.on('open',()=>{if(actuel()){essai=0;etatLien()}});
-    p.on('connection',c=>{if(!actuel()||C.size>=8){c.close();return}c.on('open',()=>{C.add(c);c.vu=Date.now();try{c.send(paquet())}catch{}rafraichit()});c.on('data',t=>{c.vu=Date.now();if(t!=='{"t":"la"}')recu(c,t)});const f=()=>{if(C.delete(c))rafraichit()};c.on('close',f);c.on('error',f)})}
+    p.on('connection',c=>{if(!actuel()||C.size>=8){c.close();return}c.on('open',()=>{C.add(c);c.vu=Date.now();try{c.send(paquet())}catch{}rafraichit()});c.on('data',t=>{c.vu=Date.now();recu(c,t)});const f=()=>{if(C.delete(c)){diffuse();rafraichit()}};c.on('close',f);c.on('error',f)})}
 }
 // Signe de vie : un téléphone muet est considéré comme parti, et l'invité se reconnecte seul.
-setInterval(()=>{if(I&&lien&&lien.open){if(Date.now()-signe>16000&&!document.hidden){coupe();relie()}else{try{lien.send('{"t":"la"}')}catch{}}}
+let battement=Date.now();
+setInterval(()=>{const pause=Date.now()-battement>12000;battement=Date.now();if(pause){C.forEach(c=>c.vu=Date.now()-25000);if(!I&&S.code&&pair&&!C.size){essai=0;relie();return}}
+  if(I&&lien&&lien.open){if(Date.now()-signe>16000&&!document.hidden){coupe();relie()}else{try{lien.send(JSON.stringify({t:'la',moi:I.moi}))}catch{}}}
   else if(!I&&S.code){diffuse(true);C.forEach(c=>{if(Date.now()-c.vu>40000){C.delete(c);c.close();rafraichit()}})}},4000);
-const veille=async()=>{try{if(!I&&S.code&&!document.hidden&&navigator.wakeLock&&!(eveil&&!eveil.released))eveil=await navigator.wakeLock.request('screen')}catch{}};
+const veille=async()=>{try{if((I||S.code)&&!document.hidden&&navigator.wakeLock&&!(eveil&&!eveil.released))eveil=await navigator.wakeLock.request('screen')}catch{}};
 document.addEventListener('visibilitychange',()=>{if(document.hidden||!I&&!S.code)return;veille();if(I?!(lien&&lien.open):!(pair&&pair.open)){essai=0;relie()}});
 $('ouvre').onclick=()=>{S.code=Array.from(crypto.getRandomValues(new Uint32Array(5)),n=>ALPHA[n%ALPHA.length]).join('');S.id=S.id||Date.now();keep();home();relie();veille()};
-$('ferme').onclick=()=>{S.code='';$('lettres').textContent='';coupe();if(eveil)eveil.release().catch(()=>{});eveil=null;keep();home()};
+$('ferme').onclick=()=>{S.code='';S.venus=[];$('lettres').textContent='';coupe();if(eveil)eveil.release().catch(()=>{});eveil=null;keep();home()};
 $('envoie').onclick=async()=>{const u=adresse();try{if(navigator.share)await navigator.share({title:'Partie Ipso '+S.code,url:u});else{await navigator.clipboard.writeText(u);$('envoie').textContent='Lien copié'}}catch{}};
-function rejoint(code){arret();coupe();if(!I){mienne.open=null;keep()}I={code,moi:null,file:[],S:null};S={players:[],round:1,parity:false,open:null,max:0,fin:false,id:0};essai=0;keep();home();$('multi').open=false;relie()}
+function rejoint(code){arret();coupe();if(!I){mienne.open=null;keep()}I={code,tel:cle(),moi:null,file:[],S:null};S={players:[],round:1,parity:false,open:null,max:0,fin:false,id:0};essai=0;keep();home();$('multi').open=false;relie();veille()}
 $('joint').onsubmit=e=>{e.preventDefault();const c=$('code').value.trim().toUpperCase();if(!/^[A-Z]{5}$/.test(c)){$('code').setCustomValidity('Le code contient 5 lettres.');$('code').reportValidity();return}$('code').value='';rejoint(c)};
 $('code').oninput=()=>$('code').setCustomValidity('');
-$('part').onclick=()=>{coupe();I=null;try{localStorage.removeItem(KEY+'-invite')}catch{}S=mienne;S.open=null;keep();$('multi').open=false;home();if(S.code)relie()};
+$('part').onclick=()=>{coupe();if(eveil)eveil.release().catch(()=>{});eveil=null;I=null;try{localStorage.removeItem(KEY+'-invite')}catch{}S=mienne;S.open=null;keep();$('multi').open=false;home();if(S.code){relie();veille()}};
 function invitation(){const m=/^#partie=([A-Z]{5})$/i.exec(location.hash);if(!m)return false;history.replaceState(null,'',location.pathname);const c=m[1].toUpperCase();if(I&&I.code===c||!I&&S.code===c)return false;rejoint(c);return true}
 self.addEventListener('hashchange',invitation);
 const arrive=invitation();if(!arrive&&(I||S.code)){relie();veille()}
