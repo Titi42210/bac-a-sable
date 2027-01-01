@@ -178,7 +178,7 @@ async function camera(){
     flux=f;$('vid').srcObject=f;$('pick').hidden=true;$('vue').hidden=false;$('vue').scrollIntoView({block:'center'});$('vid').play().catch(()=>{});direct(my);
   }catch{if(my===appel){$('secours').hidden=false;say("La caméra n'a pas pu s'ouvrir ici. Autorise-la pour ce site, ou utilise le bouton « Ouvrir l'appareil photo du téléphone ».")}}
 }
-// Lecture en direct : la photo part seule quand les 14 cartes sont lues deux fois de suite à l'identique, sans reflet.
+// Lecture en direct, pour prévenir d'un reflet ou d'une carte oubliée : c'est toujours le joueur qui déclenche.
 async function direct(my){
   const v=$('vid'),vif=()=>flux&&my===appel,dit=t=>{$('live').textContent=t};let w=null,avant='',tours=[[0],[180],[90],[270]],k=0,rates=0;
   dit('Place les 14 cartes dans le cadre.');
@@ -196,8 +196,7 @@ async function direct(my){
         const cle=o.rows.flat().map(a=>a?a.n:'').join();
         if(reflet.length)dit('Reflet sur la ligne '+reflet[0]+' : bouge un peu le téléphone, ou touche « Déclencher ».');
         else if(trou.length)dit(o.trouve+' cartes sur 14. Il en manque sur la ligne '+trou[0]+'.');
-        else if(cle===avant){if(navigator.vibrate)navigator.vibrate(60);eteint();photo(c,o);return}
-        else dit('14 cartes vues, ne bouge plus.');
+        else dit('14 cartes vues : tu peux déclencher.');
         avant=reflet.length||trou.length?'':cle;
       }
       c.width=c.height=0;await new Promise(r=>setTimeout(r,80));
@@ -272,7 +271,7 @@ $('aide').ontoggle=()=>{if($('aide').open&&S.open)conseil()};$('pioche').onsubmi
 $('poser').onclick=()=>{if(!pose)return;const h=S.open.hand;if(pose.gain)h.rows[pose.y][pose.x]=pose.k;h.star=false;pose=null;$('tire').value='';$('place').hidden=true;$('aide').open=false;hand();say("C'est fait, et l'Étoile est retirée. Tu peux valider.");$('msg').scrollIntoView({block:'center'})};
 // ---- Plusieurs téléphones : celui qui partage garde la partie, les autres lui envoient leurs pyramides (liaison directe, PeerJS).
 const PREFIXE='ipso-points-',ALPHA='ABCDEFGHJKMNPQRSTUVWXYZ';
-let pair=null,lien=null,C=new Set(),vus=[],essai=0,minuteur=0,signe=0,eveil=null,dernier='';
+let pair=null,lien=null,C=new Set(),vus=[],motif='',essai=0,minuteur=0,signe=0,eveil=null,dernier='';
 const script=src=>new Promise((ok,non)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>{s.remove();non()};document.head.append(s)});
 const entier=(v,a,b)=>Number.isInteger(v)&&v>=a&&v<=b;
 // Ne garde d'une pyramide reçue que ce qui est attendu.
@@ -289,7 +288,7 @@ function presence(c,moi,tel){
   // Le même téléphone qui revient remplace son ancienne liaison.
   if(typeof tel==='string'&&!c.tel){c.tel=tel;let n=0;C.forEach(x=>{if(x!==c&&x.tel===tel){C.delete(x);n++;x.close()}});if(n){diffuse();rafraichit()}}
   const k=typeof moi==='string'&&S.players.some(p=>p.k===moi)?moi:null;if((c.moi||null)===k)return;if(c.moi)S.venus=(S.venus||[]).filter(x=>x!==c.moi);c.moi=k;if(k&&!(S.venus||[]).includes(k))S.venus=[...(S.venus||[]),k];keep();rafraichit()}
-const publique=()=>({round:S.round,max:S.max,parity:S.parity,fin:S.fin,id:S.id,en:[...presents(),monJoueur()].filter(Boolean),venus:[...(S.venus||[]),monJoueur()].filter(Boolean),players:S.players.map(p=>({k:p.k,name:p.name,scores:p.scores.map(d=>d?{hand:d.hand}:null)}))});
+const publique=()=>({round:S.round,max:S.max,parity:S.parity,fin:S.fin,id:S.id,hote:monJoueur(),en:[...presents(),monJoueur()].filter(Boolean),venus:[...(S.venus||[]),monJoueur()].filter(Boolean),players:S.players.map(p=>({k:p.k,name:p.name,scores:p.scores.map(d=>d?{hand:d.hand}:null)}))});
 const paquet=()=>JSON.stringify({t:'etat',S:publique(),vus});
 function diffuse(force){if(I||!S.code||!C.size)return;const p=paquet();if(p===dernier&&!force)return;dernier=p;C.forEach(c=>{try{c.send(p)}catch{}})}
 const rafraichit=()=>{if(!$('home').hidden)home();else etatLien()};
@@ -305,7 +304,7 @@ function recu(c,t){let a;try{a=JSON.parse(t)}catch{return}if(!a||typeof a!=='obj
 function etatRecu(t){
   signe=Date.now();if(t===dernier)return;let m;try{m=JSON.parse(t)}catch{return}if(!I||!m||m.t!=='etat'||!m.S||!Array.isArray(m.S.players))return;
   dernier=t;const o=S.open,k=o&&S.players[o.i]&&S.players[o.i].k,ronde=S.round,jeu=S.id,N=m.S;
-  S={players:N.players.slice(0,6).map(p=>({k:String(p.k),name:String(p.name).slice(0,16),scores:(Array.isArray(p.scores)?p.scores:[]).map(d=>{const h=d&&propre(d.hand);return h?{hand:h}:null})})),round:entier(N.round,1,999)?N.round:1,max:entier(N.max,0,99)?N.max:0,parity:N.parity===true,fin:N.fin===true,id:+N.id||0,open:null,en:Array.isArray(N.en)?N.en.map(String):[],venus:Array.isArray(N.venus)?N.venus.map(String):[]};
+  S={players:N.players.slice(0,6).map(p=>({k:String(p.k),name:String(p.name).slice(0,16),scores:(Array.isArray(p.scores)?p.scores:[]).map(d=>{const h=d&&propre(d.hand);return h?{hand:h}:null})})),round:entier(N.round,1,999)?N.round:1,max:entier(N.max,0,99)?N.max:0,parity:N.parity===true,fin:N.fin===true,id:+N.id||0,open:null,hote:typeof N.hote==='string'?N.hote:null,en:Array.isArray(N.en)?N.en.map(String):[],venus:Array.isArray(N.venus)?N.venus.map(String):[]};
   S.players.forEach(fill);I.file=(I.file||[]).filter(a=>!(m.vus||[]).includes(a.id)&&!(a.t==='score'&&a.manche>S.round));I.file.forEach(applique);
   const i=S.players.findIndex(p=>p.k===k);if(o&&i>=0&&S.round===ronde){o.i=i;S.open=o}
   else if(o){arret();if($('dlg').open)$('dlg').close();vue('home')}
@@ -313,36 +312,44 @@ function etatRecu(t){
 }
 const absents=()=>S.players.filter(p=>(S.venus||[]).includes(p.k)&&!presents().includes(p.k)).map(p=>p.name);
 function etatLien(){
-  const e=$('etat'),ok=I?!!(lien&&lien.open):!!(pair&&pair.open);e.hidden=!I&&!S.code;e.classList.toggle('non',!ok||!I&&absents().length>0);
-  e.textContent=I?(ok?'Partie '+I.code+', scores en direct':(I.file||[]).length?'Connexion en cours. Ton score partira dès le retour de la liaison.':'Connexion à la partie '+I.code+' en cours…'):!ok?'Ouverture du partage en cours…':absents().length?liste(absents())+(absents().length>1?' ne sont plus en ligne. Rouvre l\'appli sur leurs téléphones':' n\'est plus en ligne. Rouvre l\'appli sur son téléphone')+' : la liaison reprend seule.':C.size?pl(C.size,'téléphone')+' avec toi':'Partage ouvert, en attente des autres téléphones';
+  const e=$('etat'),ok=I?!!(lien&&lien.open):!!(pair&&pair.open)||C.size>0;e.hidden=!I&&!S.code;e.classList.toggle('non',!ok||!I&&absents().length>0);
+  const h=I&&S.players.find(p=>p.k===S.hote),chez=h?' de '+h.name:'';$('relance').hidden=ok||e.hidden;
+  e.textContent=I?(ok?'Partie '+I.code+', scores en direct':(motif==='absent'?"Le téléphone"+chez+" qui partage ne répond pas : l'appli doit y être ouverte à l'écran.":motif==='reseau'?'Pas de réseau pour le moment.':motif==='direct'?'Les deux téléphones se voient, mais la liaison ne passe pas encore.':'Connexion à la partie '+I.code+' en cours…')+((I.file||[]).length?' Tes scores sont gardés et partiront dès la reprise.':'')):!ok?'Ouverture du partage en cours…':absents().length?liste(absents())+(absents().length>1?' ne sont plus en ligne. Rouvre l\'appli sur leurs téléphones':' n\'est plus en ligne. Rouvre l\'appli sur son téléphone')+' : la liaison reprend seule.':C.size?pl(C.size,'téléphone')+' avec toi':'Partage ouvert, en attente des autres téléphones';
   $('m0').hidden=!!(I||S.code);$('m1').hidden=!S.code||!!I;$('m2').hidden=!I;$('change1').hidden=$('change2').hidden=!monJoueur();if(I)$('lettres2').textContent=I.code;
   if(!I&&S.code&&$('lettres').textContent!==S.code){$('lettres').textContent=S.code;dessineQR()}
 }
 const adresse=()=>location.origin+location.pathname+'#partie='+S.code;
 async function dessineQR(){$('qr').innerHTML='';try{if(!self.qrcode)await script('js/qrcode.js');const q=qrcode(0,'M');q.addData(adresse());q.make();$('qr').innerHTML=`<img alt="Code à scanner pour rejoindre la partie ${S.code}" src="${q.createDataURL(8,24)}">`}catch{}}
 const coupe=()=>{clearTimeout(minuteur);const p=pair;pair=lien=null;C=new Set();dernier='';if(p)try{p.destroy()}catch{}};
-const plusTard=()=>{if(!I&&!S.code)return;clearTimeout(minuteur);minuteur=setTimeout(relie,Math.min(10000,1500*++essai))};
+const plusTard=()=>{if(!I&&!S.code)return;clearTimeout(minuteur);minuteur=setTimeout(relie,Math.min(5000,1000*++essai))};
+// Toute tentative a une durée limite : une liaison qui ne répond ni oui ni non est abandonnée et recommencée.
+const rate=p=>{if(pair!==p)return;motif=p.motif||motif;coupe();plusTard();etatLien()};
 async function relie(){
   coupe();if(!I&&!S.code)return;etatLien();
-  try{if(!self.Peer)await script('js/peerjs.min.js')}catch{plusTard();return}
-  if(!I&&!S.code)return;if(pair)return;
+  try{if(!self.Peer)await limite(script('js/peerjs.min.js'),10000)}catch{motif='reseau';plusTard();return}
+  if(!I&&!S.code||pair)return;
   const opt={debug:0,...self.IPSO_PEER},p=pair=I?new Peer(opt):new Peer(PREFIXE+S.code,{...opt,token:S.jeton||(S.jeton=cle())}),actuel=()=>pair===p;
-  p.on('error',()=>{if(actuel()&&!(lien&&lien.open)&&!C.size){coupe();plusTard();etatLien()}});
-  p.on('disconnected',()=>{if(actuel()&&!p.destroyed)setTimeout(()=>{if(actuel()&&p.disconnected&&!p.destroyed)try{p.reconnect()}catch{}},2000)});
-  if(I)p.on('open',()=>{if(!actuel())return;const c=lien=p.connect(PREFIXE+I.code,{reliable:true,serialization:'raw'});
-    minuteur=setTimeout(()=>{if(actuel()&&!c.open){coupe();plusTard();etatLien()}},15000);
-    c.on('open',()=>{if(!actuel())return;clearTimeout(minuteur);essai=0;signe=Date.now();c.send(JSON.stringify({t:'salut',moi:I.moi,tel:I.tel||(I.tel=cle())}));pousse();etatLien()});
-    c.on('data',t=>{if(actuel())etatRecu(t)});c.on('close',()=>{if(actuel()){coupe();plusTard();etatLien()}})});
-  else{p.on('open',()=>{if(actuel()){essai=0;etatLien()}});
+  p.motif='reseau';minuteur=setTimeout(()=>{if(!p.open)rate(p)},10000);
+  p.on('error',e=>{if(!actuel())return;if(e&&e.type==='peer-unavailable')p.motif='absent';if(!(lien&&lien.open)&&!C.size)rate(p)});
+  p.on('disconnected',()=>{if(actuel()&&!p.destroyed)setTimeout(()=>{if(actuel()&&p.disconnected&&!p.destroyed)try{p.reconnect()}catch{}},1000)});
+  if(I)p.on('open',()=>{if(!actuel()||lien)return;p.motif='direct';const c=lien=p.connect(PREFIXE+I.code,{reliable:true,serialization:'raw'});
+    clearTimeout(minuteur);minuteur=setTimeout(()=>{if(!c.open)rate(p)},12000);
+    c.on('open',()=>{if(!actuel())return;clearTimeout(minuteur);essai=0;motif='';signe=Date.now();c.send(JSON.stringify({t:'salut',moi:I.moi,tel:I.tel||(I.tel=cle())}));pousse();etatLien()});
+    c.on('data',t=>{if(actuel())etatRecu(t)});c.on('close',()=>rate(p));c.on('error',()=>rate(p))});
+  else{p.on('open',()=>{if(actuel()){clearTimeout(minuteur);essai=0;motif='';verif=Date.now();etatLien()}});
     p.on('connection',c=>{if(!actuel()||C.size>=8){c.close();return}c.on('open',()=>{C.add(c);c.vu=Date.now();try{c.send(paquet())}catch{}rafraichit()});c.on('data',t=>{c.vu=Date.now();recu(c,t)});const f=()=>{if(C.delete(c)){diffuse();rafraichit()}};c.on('close',f);c.on('error',f)})}
 }
 // Signe de vie : un téléphone muet est considéré comme parti, et l'invité se reconnecte seul.
-let battement=Date.now();
-setInterval(()=>{const pause=Date.now()-battement>12000;battement=Date.now();if(pause){C.forEach(c=>c.vu=Date.now()-25000);if(!I&&S.code&&pair&&!C.size){essai=0;relie();return}}
-  if(I&&lien&&lien.open){if(Date.now()-signe>16000&&!document.hidden){coupe();relie()}else{try{lien.send(JSON.stringify({t:'la',moi:I.moi}))}catch{}}}
-  else if(!I&&S.code){diffuse(true);C.forEach(c=>{if(Date.now()-c.vu>40000){C.delete(c);c.close();rafraichit()}})}},4000);
+// Le téléphone qui partage renouvelle sa mise en relation dès que quelqu'un manque : elle peut mourir sans prévenir après une mise en veille.
+let verif=0;
+setInterval(()=>{const t=Date.now();
+  if(I&&lien&&lien.open){if(t-signe>14000&&!document.hidden){coupe();relie()}else{try{lien.send(JSON.stringify({t:'la',moi:I.moi}))}catch{}}}
+  else if(!I&&S.code){diffuse(true);C.forEach(c=>{if(t-c.vu>25000){C.delete(c);c.close();rafraichit()}});
+    if(!document.hidden&&pair&&pair.open&&absents().length&&t-verif>14000){verif=t;if(C.size)pair.disconnect();else relie()}}},4000);
 const veille=async()=>{try{if((I||S.code)&&!document.hidden&&navigator.wakeLock&&!(eveil&&!eveil.released))eveil=await navigator.wakeLock.request('screen')}catch{}};
-document.addEventListener('visibilitychange',()=>{if(document.hidden||!I&&!S.code)return;veille();if(I?!(lien&&lien.open):!(pair&&pair.open)){essai=0;relie()}});
+let cache=0;
+document.addEventListener('visibilitychange',()=>{if(document.hidden)cache=Date.now();if(document.hidden||!I&&!S.code)return;veille();if(Date.now()-cache>12000||(I?!(lien&&lien.open):!(pair&&pair.open))){essai=0;relie()}});
+$('relance').onclick=()=>{essai=0;motif='';relie()};
 $('change1').onclick=$('change2').onclick=()=>{choisir(null);$('multi').open=false;scrollTo(0,0)};
 $('ouvre').onclick=()=>{S.code=Array.from(crypto.getRandomValues(new Uint32Array(5)),n=>ALPHA[n%ALPHA.length]).join('');S.id=S.id||Date.now();keep();home();relie();veille()};
 $('ferme').onclick=()=>{S.code='';S.venus=[];S.hote=null;$('lettres').textContent='';coupe();if(eveil)eveil.release().catch(()=>{});eveil=null;keep();home()};
