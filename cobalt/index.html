@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Escouade Cobalt</title>
+<meta name="description" content="Fais grossir ton escouade et repousse les vagues : 40 niveaux et un mode infini.">
+<meta name="theme-color" content="#0b1830">
+<!--
+  Escouade Cobalt, jeu original. Les fichiers :
+  niveaux.js  les 40 niveaux, les armes, les ennemis, les améliorations
+  sim.js      les règles      rendu.js, modeles.js, decors.js  la 3D
+  son.js      la musique      app.js  les menus et les commandes
+-->
+<style>
+@font-face{font-family:"Barlow Condensed";font-weight:600;src:url(police-600.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Barlow Condensed";font-weight:700;src:url(police-700.woff2) format("woff2");font-display:swap}
+:root{--nuit:#0b1830;--nuit2:#14284d;--cobalt:#2f6fe0;--clair:#eaf2ff;--doux:#a9bfe4;--jaune:#ffc531;--rouge:#ff5548;color-scheme:dark}
+*{box-sizing:border-box;margin:0}
+[hidden]{display:none!important}
+html,body{height:100%;overflow:hidden;background:var(--nuit);overscroll-behavior:none}
+body{font:600 18px/1.3 "Barlow Condensed",system-ui,sans-serif;color:var(--clair);user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+#scene{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block;opacity:0;transition:opacity .5s}
+.pret #scene{opacity:1}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
+button:disabled{cursor:default}
+button:focus-visible,a:focus-visible{outline:3px solid var(--jaune);outline-offset:3px}
+.ecran{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;padding:max(18px,env(safe-area-inset-top)) 18px max(18px,env(safe-area-inset-bottom));overflow:auto}
+.bas{justify-content:flex-end;background:linear-gradient(#0b183000 30%,#0b1830d9 62%,#0b1830)}
+.voile{background:#0b1830e0;justify-content:safe center}
+.col{width:100%;max-width:440px;display:flex;flex-direction:column;gap:10px}
+h1{font-size:clamp(58px,17vw,92px);line-height:.84;font-weight:700;letter-spacing:-.01em;text-shadow:0 4px 26px #0b1830b0}
+h2{font-size:38px;line-height:1;font-weight:700}
+.intro{color:var(--clair);font-size:20px;margin:6px 0 10px;max-width:22em}
+.gros{display:flex;flex-direction:column;align-items:flex-start;text-align:left;border-radius:14px;padding:13px 18px;background:var(--nuit2);transition:transform .12s,background .15s;min-height:48px}
+.gros b{font-size:25px;line-height:1.1;font-weight:700}.gros span{color:var(--doux);font-size:17px}
+.gros:active,.simple:active{transform:scale(.975)}
+.principal.gros{background:var(--jaune);color:#1a1405}.principal.gros span{color:#54420a}
+.deux{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.dispo span{color:var(--jaune)}
+.pied{display:flex;justify-content:space-between;align-items:center;margin-top:4px}
+.simple{min-height:44px;padding:8px 4px;color:var(--doux);text-decoration:none;display:inline-flex;align-items:center}
+.simple:hover{color:var(--clair)}
+.plein{text-align:center;align-items:center;font-size:23px;font-weight:700;width:100%}
+.tete{display:flex;justify-content:space-between;align-items:center;gap:12px}
+#mondes{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+#mondes button{min-height:48px;border-radius:11px;background:var(--nuit2);color:var(--doux);font-size:17px;line-height:1.05;padding:6px 4px}
+#mondes [aria-selected=true]{background:var(--cobalt);color:#fff}
+#liste{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.niv{display:grid;grid-template-columns:auto 1fr;column-gap:11px;text-align:left;background:var(--nuit2);border-radius:12px;padding:10px 12px;align-items:center;min-height:66px}
+.niv b{font-size:31px;font-weight:700;grid-row:1/3;min-width:31px;font-variant-numeric:tabular-nums}.niv span{line-height:1.05}.niv i{font-style:normal;color:var(--doux);font-size:16px}
+.niv.boss{background:#5a1a2c}.niv.boss i{color:#f0b3bd}.niv:disabled{opacity:.45}
+em{font-style:normal;color:#ffffff38}em.oui{color:var(--jaune)}
+#amelios{display:flex;flex-direction:column;gap:8px}
+.am{position:relative;display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:left;background:var(--nuit2);border-radius:12px;padding:10px 14px 15px;overflow:hidden}
+.am span{display:flex;flex-direction:column}.am b{font-size:22px;font-weight:700;line-height:1.15}.am small{font-size:16px;color:var(--doux)}.am .apres{color:#8fe3ff}
+.am u{text-decoration:none;font-size:22px;font-weight:700;background:var(--jaune);color:#1a1405;border-radius:9px;padding:6px 12px;min-width:66px;text-align:center}
+.am:disabled u{background:#ffffff1c;color:var(--doux)}
+.am i{position:absolute;left:0;bottom:0;height:5px;width:var(--v);background:var(--cobalt)}
+#bourse{font-size:24px;color:var(--jaune);font-weight:700}
+#resultat .col,#pause .col{text-align:center;gap:12px}
+#resTitre{font-size:54px}#resEt{font-size:72px;line-height:.9}
+#resEt em.oui{display:inline-block;animation:saute .45s var(--d) backwards cubic-bezier(.2,1.6,.4,1)}
+@keyframes saute{from{transform:scale(0) rotate(-40deg)}}
+#resStats{display:grid;grid-template-columns:repeat(3,1fr);margin:6px 0}#resStats b{display:block;font-size:36px;line-height:1;font-weight:700}#resStats span{color:var(--doux)}
+#cartes{display:flex;flex-direction:column;gap:10px}#cartes button{text-align:left;background:var(--nuit2);border-radius:14px;padding:15px 18px;display:flex;flex-direction:column;transition:transform .12s,background .15s}#cartes b{font-size:26px;font-weight:700}#cartes span{color:var(--doux)}#cartes button:hover,#cartes button:focus-visible{background:var(--cobalt)}#cartes button:hover span,#cartes button:focus-visible span{color:#fff}
+#hud{position:fixed;inset:0;pointer-events:none}#hud button{pointer-events:auto}
+#haut{position:absolute;top:max(12px,env(safe-area-inset-top));left:14px;right:14px;display:flex;align-items:center;gap:14px}
+#avance{flex:1;max-width:330px}#avance b{font-size:21px;font-weight:700;text-shadow:0 1px 5px #0b1830cc}.jauge{height:9px;border-radius:9px;background:#0b183099;overflow:hidden}.jauge i{display:block;height:100%;background:var(--jaune);transform-origin:0;transform:scaleX(0);border-radius:9px}
+#bPause{width:48px;height:48px;border-radius:13px;background:#0b1830b3;display:grid;place-items:center;margin-left:auto}#bPause::before{content:"";width:16px;height:18px;border:solid #fff;border-width:0 5px}
+#boss{position:absolute;top:calc(max(12px,env(safe-area-inset-top)) + 62px);left:50%;transform:translateX(-50%);width:min(78%,420px);text-align:center}#boss b{font-size:25px;font-weight:700;text-shadow:0 2px 8px #0b1830}#boss .jauge{height:13px}#boss i{background:var(--rouge)}
+#nb{position:absolute;left:0;top:0;font-size:29px;line-height:1;font-weight:700;background:var(--cobalt);color:#fff;padding:3px 11px 4px;border-radius:10px;font-variant-numeric:tabular-nums;will-change:transform}
+#bFrappe{position:absolute;right:16px;bottom:max(22px,calc(env(safe-area-inset-bottom) + 10px));width:82px;height:82px;border-radius:50%;background:conic-gradient(var(--jaune) calc(var(--c)*360deg),#0b1830b8 0);display:grid;place-items:center}
+#bFrappe span{width:68px;height:68px;border-radius:50%;background:var(--nuit2);display:grid;place-items:center;font-size:17px;line-height:1;text-align:center;color:var(--doux)}
+#bFrappe.pret span{background:var(--jaune);color:#1a1405;animation:bat 1s infinite}@keyframes bat{50%{transform:scale(1.07)}}
+#armeNom{position:absolute;left:16px;bottom:max(26px,calc(env(safe-area-inset-bottom) + 14px));font-size:20px;background:#0b1830b3;border-radius:10px;padding:7px 13px}
+#annonce{position:absolute;top:21%;left:16px;right:16px;text-align:center;opacity:0;transform:translateY(12px);transition:opacity .25s,transform .25s;text-shadow:0 2px 12px #0b1830,0 0 3px #0b1830}#annonce.vu{opacity:1;transform:none}#annonce b{display:block;font-size:clamp(40px,11vw,60px);line-height:.95;font-weight:700}#annonce span{font-size:21px}
+#geste{position:absolute;left:50%;bottom:16%;width:150px;height:44px;margin-left:-75px}#geste::before{content:"";position:absolute;left:50%;width:44px;height:44px;margin-left:-22px;border-radius:50%;background:#ffffffd9;animation:glisse 1.5s infinite ease-in-out alternate}@keyframes glisse{from{transform:translateX(-62px)}to{transform:translateX(62px)}}
+#flottants{position:fixed;inset:0;pointer-events:none;overflow:hidden}#flottants div{position:absolute;opacity:0;font-weight:700;font-size:38px;color:var(--jaune);text-shadow:0 2px 0 #4a3300,0 0 9px #0b1830}#flottants .moins{color:var(--rouge);font-size:28px;text-shadow:0 2px 0 #4a0a10}
+.erreur{margin:auto;max-width:22em;font-size:22px}
+@media (min-width:800px){.bas{align-items:flex-start;justify-content:center;padding-left:7vw;background:linear-gradient(90deg,#0b1830,#0b1830cc 26%,#0b183000 56%)}#niveaux .col{max-width:600px}}
+@media (max-height:620px){h1{font-size:54px}.intro{display:none}}
+@media (prefers-reduced-motion:reduce){#bFrappe.pret span,#resEt em.oui{animation:none}}
+</style>
+</head>
+<body>
+<canvas id="scene" aria-label="Terrain de jeu"></canvas>
+<div id="flottants" aria-hidden="true"><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div></div>
+
+<div id="hud" hidden>
+  <div id="haut"><div id="avance"><b></b><div class="jauge"><i></i></div></div><button id="bPause" aria-label="Pause"></button></div>
+  <div id="boss" hidden><b></b><div class="jauge"><i></i></div></div>
+  <div id="nb"></div><div id="annonce" role="status"><b></b><span></span></div><div id="geste" hidden></div>
+  <div id="armeNom"></div><button id="bFrappe"><span>Frappe aérienne</span></button>
+</div>
+
+<main>
+<section id="accueil" class="ecran bas" hidden><div class="col">
+  <h1>Escouade Cobalt</h1><p class="intro">Recrute, choisis ta voie et repousse l’armée rouge.</p>
+  <button id="continuer" class="gros principal"><b></b><span></span></button>
+  <button id="infini" class="gros"><b>Mode infini</b><span></span></button>
+  <div class="deux"><button id="aNiveaux" class="gros"><b>Niveaux</b><span></span></button><button id="aArsenal" class="gros"><b>Arsenal</b><span></span></button></div>
+  <div class="pied"><a class="simple" href="../index.html">Retour au site</a><button class="simple bSon"></button></div>
+</div></section>
+
+<section id="niveaux" class="ecran voile" hidden><div class="col">
+  <div class="tete"><h2>Niveaux</h2><button class="simple retour">Retour</button></div>
+  <div id="mondes" role="tablist"></div><p id="mondeSous" style="color:var(--doux)"></p><div id="liste"></div>
+</div></section>
+
+<section id="arsenal" class="ecran voile" hidden><div class="col">
+  <div class="tete"><h2>Arsenal</h2><span id="bourse"></span></div><div id="amelios"></div><button class="gros plein retour">Retour</button>
+</div></section>
+
+<section id="bonus" class="ecran voile" hidden><div class="col"><h2 id="bonusTitre"></h2><p style="color:var(--doux)">Choisis un renfort pour la suite.</p><div id="cartes"></div></div></section>
+
+<section id="pause" class="ecran voile" hidden><div class="col"><h2>Pause</h2>
+  <button id="reprendre" class="gros principal plein">Reprendre</button><button id="recommencer" class="gros plein">Recommencer</button><button id="quitter" class="gros plein">Quitter la partie</button><button class="simple bSon" style="justify-content:center"></button>
+</div></section>
+
+<section id="resultat" class="ecran voile" hidden><div class="col"><div id="resEt"></div><h2 id="resTitre"></h2><p id="resMot"></p><div id="resStats"></div>
+  <button id="resSuite" class="gros principal plein"></button><button id="resRejouer" class="gros plein">Rejouer</button><div class="deux"><button id="resArsenal" class="gros plein">Arsenal</button><button id="resMenu" class="gros plein">Menu</button></div>
+</div></section>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>
