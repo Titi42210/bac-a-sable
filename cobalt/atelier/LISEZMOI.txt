@@ -1,0 +1,4 @@
+Ces programmes Python fabriquent les modeles 3D et les matieres du jeu (dossier ../modeles).
+Le jeu n'en a pas besoin pour fonctionner : ils servent seulement a modifier une forme ou une couleur.
+soldats.py : les personnages    engins.py : vehicules, boss, caisses, armes, decors    sols.py : routes, eau, effets
+sdf.py : l'outil de sculpture   emballe.py : range le tout dans ../modeles
