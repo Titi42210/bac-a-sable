@@ -6,7 +6,7 @@ export class Son {
   demarre() {
     if (this.c) { if (this.c.state === 'suspended') this.c.resume(); return; } const K = window.AudioContext || window.webkitAudioContext; if (!K) return;
     const c = this.c = new K(), co = c.createDynamicsCompressor(); this.g = c.createGain(); this.g.gain.value = this.actif ? .8 : 0; this.g.connect(co); co.connect(c.destination); this.mu = c.createGain(); this.mu.gain.value = .5; this.mu.connect(this.g); this.fx = c.createGain(); this.fx.gain.value = .55; this.fx.connect(this.g);
-    const b = this.b = c.createBuffer(1, c.sampleRate, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; const q = new Musique(c, this.mu); q.prepare().then(() => { q.t = c.currentTime + .1; this.mus = q; this.tic = setInterval(() => this.prevoit(), 60); }).catch(() => {}); // sans musique, le jeu continue
+    const b = this.b = c.createBuffer(1, c.sampleRate, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; const q = new Musique(c, this.mu, matchMedia('(pointer:coarse)').matches); q.prepare().then(() => { q.t = c.currentTime + .1; this.mus = q; this.tic = setInterval(() => this.prevoit(), 60); }).catch(e => console.error('Musique indisponible', e)); // sans musique, le jeu continue
   }
   coupe(a) { this.actif = a; if (this.g) this.g.gain.setTargetAtTime(a ? .8 : 0, this.c.currentTime, .03); }
   veille(v) { if (this.c) v ? this.c.suspend() : this.c.resume(); }

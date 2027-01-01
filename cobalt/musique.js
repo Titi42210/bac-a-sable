@@ -1,7 +1,7 @@
 // Musique militaire composée pour le jeu et jouée en direct : aucun morceau existant, aucun fichier son.
 // Les instruments sont fabriqués une seule fois au démarrage, puis rejoués, ce qui ne charge pas le téléphone.
 // Le morceau avance par parties de 4 mesures tirées au sort (jamais deux fois la même de suite) et suit la tension du combat.
-const N = m => 440 * Math.pow(2, (m - 69) / 12), SR = 44100, hz = m => Math.pow(2, m / 12);
+const N = m => 440 * Math.pow(2, (m - 69) / 12), hz = m => Math.pow(2, m / 12);
 // Accords : [décalage de la basse, tierce]. i mineur, VI, VII, iv, bII (couleur sombre), v
 const i = [0, 3], VI = [-4, 4], VII = [-2, 4], iv = [5, 3], bII = [1, 4], v = [-5, 3];
 const MONDES = [ // note de base, tempo, suites d'accords propres à chaque décor
@@ -28,7 +28,7 @@ const CHANTS = [
 ];
 const hasard = l => l[Math.floor(Math.random() * l.length)];
 
-async function echantillons() {
+async function echantillons(SR) { // SR : cadence audio de l'appareil (44 100 ou 48 000), obligatoire pour la réverbération
   const S = {}, F = [];
   const fait = (nom, d, f) => F.push((async () => { const c = new OfflineAudioContext(1, Math.ceil(SR * d), SR); await f(c, outils(c)); const b = await c.startRendering(), x = b.getChannelData(0); let p = 0; for (const q of x) p = Math.max(p, Math.abs(q)); const n = x.length, q = Math.min(900, n); for (let k = 0; k < n; k++) x[k] *= (k > n - q ? (n - k) / q : 1) / (p || 1); S[nom] = b; })());
   const br = (c, d) => { const b = c.createBuffer(1, Math.ceil(SR * d), SR), x = b.getChannelData(0); for (let k = 0; k < x.length; k++) x[k] = Math.random() * 2 - 1; return b; };
@@ -67,9 +67,10 @@ async function echantillons() {
 }
 
 export class Musique {
-  constructor(c, sortie) { this.c = c; this.s = c.createGain(); const bas = c.createBiquadFilter(), haut = c.createBiquadFilter(); bas.type = 'highpass'; bas.frequency.value = 42; haut.type = 'highshelf'; haut.frequency.value = 900; haut.gain.value = 4; this.s.connect(bas); bas.connect(haut); haut.connect(sortie); // plus de présence sur un haut-parleur de téléphone
+  constructor(c, sortie, petit) { // petit : haut-parleur de téléphone, qui ne rend pas les graves
+    this.c = c; this.s = c.createGain(); const bas = c.createBiquadFilter(), haut = c.createBiquadFilter(); bas.type = 'highpass'; bas.frequency.value = petit ? 130 : 42; haut.type = 'highshelf'; haut.frequency.value = 900; haut.gain.value = petit ? 7 : 4; if (petit) this.s.gain.value = 1.5; this.s.connect(bas); bas.connect(haut); haut.connect(sortie); // plus de présence sur un haut-parleur de téléphone
      this.ech = c.createConvolver(); this.env = c.createGain(); this.env.gain.value = .5; this.env.connect(this.ech); this.ech.connect(this.s); this.pas = 0; this.m = 0; this.mode = 'menu'; this.tension = 0; this.niv = 0; this.der = {}; this.partie = null; }
-  async prepare() { this.S = await echantillons(); this.ech.buffer = this.S.rev; return this; }
+  async prepare() { this.S = await echantillons(this.c.sampleRate); this.ech.buffer = this.S.rev; return this; }
   // joue un son : v volume, d demi-tons, p position gauche-droite, e part de réverbération, l durée maximale
   coup(n, t, v, { d = 0, p = 0, e = .25, l = 0 } = {}) {
     const c = this.c, s = c.createBufferSource(), g = c.createGain(); s.buffer = this.S[n]; s.playbackRate.value = hz(d); g.gain.value = v; if (l) { g.gain.setValueAtTime(v, t + l); g.gain.linearRampToValueAtTime(.0001, t + l + .12); }
