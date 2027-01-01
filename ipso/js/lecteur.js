@@ -93,7 +93,7 @@ function pyramide(G) {
   best.rows.forEach((l, r) => { if (l.length !== TAILLES[r]) return; const m = l.map((q, i) => q.u - i * p), c = med(m); l.forEach((q, i) => { if (q.q.c.length === 1 && Math.abs(m[i] - c) > .3 * h) q.q.decale = true; }); });
   // Où devrait se trouver chaque carte manquante : utile quand un reflet l'a délavée.
   const t = best.a * Math.PI / 180, manque = []; cases.forEach((l, r) => l.forEach((q, i) => { const z = best.rows[r]; if (q || !z.length) return; const u = cx + (i - (l.length - 1) / 2) * p, v = z.reduce((e, f) => e + f.v, 0) / z.length; manque.push({ r, i, h, x: u * Math.cos(t) - v * Math.sin(t), y: u * Math.sin(t) + v * Math.cos(t) }); }));
-  return { cases, manque, trouve, a: best.a, pas: p, note: trouve - best.cout * .5 };
+  return { cases, manque, cx, trouve, a: best.a, pas: p, note: trouve - best.cout * .5 };
 }
 const teinte = (r, g, b) => { const m = Math.max(r, g, b), n = Math.min(r, g, b), c = m - n; let h = 0; if (c) h = m === r ? ((g - b) / c + 6) % 6 : m === g ? (b - r) / c + 2 : (r - g) / c + 4; return [h * 60, m ? c / m : 0, m]; };
 const famille = (h, s, v) => s < .42 || v < .25 ? -1 : h >= 312 || h < 6 ? 1 : h < 37 ? 0 : h < 70 ? 2 : h < 160 ? 3 : h < 232 && v > .33 ? 4 : -1;
@@ -108,15 +108,31 @@ function couleur(im, G, a) {
   for (let u = -1.42; u <= 1.42; u += .035) for (let v = -1.42; v <= 1.42; v += .035) { const m = Math.max(Math.abs(u), Math.abs(v)); if (m < .95) continue; const f = lit(u, v); if (f >= 0) n[f] += m < 1.3 ? 1 : .4; }
   const q = Math.max(...n.slice(1)); if (q > .2 * n.reduce((p, q) => p + q, 0)) n[0] *= .3; // une table en bois ressemble à de l'orange
   const tot = n.reduce((p, q) => p + q, 0), p = n.map(q => (q + 8) / (tot + 40));
-  return p;
+  G.bl = bl; return p;
+}
+// Carte Étoile : une carte crème sans numéro, posée juste au-dessus de la première ligne. Rend true, false, ou null si on ne peut pas dire.
+function carteEtoile(im, P, T) {
+  const { width: w, height: h, data: d } = im, L = P.cases.map(l => l.filter(Boolean)), t = P.a * Math.PI / 180, c = Math.cos(t), s = Math.sin(t), V = q => -q.x * s + q.y * c, U = q => q.x * c + q.y * s;
+  const G = [...L[0], ...L[1], ...L[2]].filter(q => !q.reflet && q.bl); if (!L[0].length || G.length < 3) return null;
+  const C = 2.55 * med(G.map(q => q.h)), bl = [0, 1, 2].map(k => med(G.map(q => q.bl[k]))), v0 = med(L[0].map(V)), cx = P.cx; let best = null;
+  const clair = (u, v) => { const x = Math.round(u * c - v * s), y = Math.round(u * s + v * c); if (x < 0 || y < 0 || x >= w || y >= h) return -1; const i = (y * w + x) * 4, [, S, B] = teinte(d[i] / bl[0], d[i + 1] / bl[1], d[i + 2] / bl[2]); return S < .25 && B > .52 ? 1 : 0; };
+  for (let du = -.7; du <= .71; du += .1) for (let dv = .9; dv <= 2.1; dv += .1) {
+    const u0 = cx + du * C, v = v0 - dv * C; let a = 0, n = 0, e = 0, m = 0, hors = 0;
+    for (let i = -6; i <= 6; i++) for (let j = -6; j <= 6; j++) { const q = clair(u0 + i * .07 * C, v + j * .07 * C); if (q < 0) hors++; else { a += q; n++; } }
+    for (let i = -6; i <= 6; i++) for (const o of [-.62, .62]) for (const [x, y] of [[i * .09, o], [o, i * .09]]) { const q = clair(u0 + x * C, v + y * C); if (q >= 0) { e += q; m++; } }
+    if (hors > 30 || !n || !m) continue; const z = a / n - e / m; if (!best || z > best.z) best = { z, a: a / n, e: e / m, u: u0, v };
+  }
+  if (!best) return null;
+  const chiffre = T.some(q => Math.max(...q.p.slice(0, 10)) > .9 && q.h > .25 * C && Math.abs(U(q) - best.u) < .45 * C && Math.abs(V(q) - best.v) < .45 * C);
+  return !chiffre && best.z > .45 && best.a > .6 ? true : best.z < .3 ? false : null;
 }
 function passe(im) { const T = taches(im), G = groupes(T); return { im, P: pyramide(G), T }; }
 function reduit(im, max) { const s = Math.max(im.width, im.height) / max; if (s <= 1) return im; const W = Math.round(im.width / s), H = Math.round(im.height / s), o = new Uint8ClampedArray(W * H * 4); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = ((y * s | 0) * im.width + (x * s | 0)) * 4, j = (y * W + x) * 4; for (let k = 0; k < 4; k++) o[j + k] = im.data[i + k]; } return { width: W, height: H, data: o }; }
-function analyse(im) {
+function analyse(im, sens = [0, 90, 270, 180]) {
   im = reduit(im, 1800); let b = null;
-  for (const r of [0, 90, 270, 180]) { const q = passe(tourne(im, r)); if (q.P && (!b || q.P.note > b.P.note)) b = q; if (b && b.P.trouve === 14 && b.P.note > 13 && b.T.reduce((s, t) => s + Math.max(...t.p), 0) / b.T.length > .9) break; }
+  for (const r of sens) { const q = passe(tourne(im, r)); if (q.P && (!b || q.P.note > b.P.note)) { b = q; b.r = r; } if (b && b.P.trouve === 14 && b.P.note > 13 && b.T.reduce((s, t) => s + Math.max(...t.p), 0) / b.T.length > .9) break; }
   if (!b || b.P.trouve < 4) return { trouve: 0, rows: [] };
-  if (Math.abs(b.P.a) >= 4) { const q = passe(tourne(b.im, -b.P.a)); if (q.P && q.P.note >= b.P.note) b = q; }
+  if (Math.abs(b.P.a) >= 4) { const q = passe(tourne(b.im, -b.P.a)); if (q.P && q.P.note >= b.P.note) { q.r = b.r; b = q; } }
   for (const m of b.P.manque) {
     const c = Math.round(m.h * 1.6), x0 = Math.max(0, Math.round(m.x) - c), y0 = Math.max(0, Math.round(m.y) - c), w = Math.min(b.im.width, Math.round(m.x) + c) - x0, h = Math.min(b.im.height, Math.round(m.y) + c) - y0; if (w < c || h < c) continue;
     const o = new Uint8ClampedArray(w * h * 4); for (let y = 0; y < h; y++) o.set(b.im.data.subarray(((y0 + y) * b.im.width + x0) * 4, ((y0 + y) * b.im.width + x0 + w) * 4), y * w * 4);
@@ -129,9 +145,9 @@ function analyse(im) {
     // Les chiffres proposent, la couleur du bord départage (elle correspond au numéro modulo 5).
     n.sort((a, c) => c[1] - a[1]); const p = couleur(b.im, G, b.P.a); const brut = n[0]; n.forEach(q => q[1] += Math.log(p[q[0] % 5])); n.sort((a, c) => c[1] - a[1]);
     const c = p.indexOf(Math.max(...p)), sur = n[0][1] - n[1][1] > 2 && brut[0] === n[0][0] && c === n[0][0] % 5 && p[c] > .4  && !G.decale && !G.reflet;
-    return { n: n[0][0], c: COL[n[0][0] % 5], s: ETOILES(n[0][0]), sure: sur };
+    return { n: n[0][0], c: COL[n[0][0] % 5], s: ETOILES(n[0][0]), sure: sur, reflet: !!G.reflet };
   }));
-  return { trouve: b.P.trouve, rows };
+  return { trouve: b.P.trouve, sens: b.r, rows, etoile: carteEtoile(b.im, b.P, b.T) };
 }
 g.Lecteur = { ETOILES, charge, analyse };
 })(typeof self !== 'undefined' ? self : globalThis);
